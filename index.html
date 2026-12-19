@@ -124,6 +124,32 @@
   header .out{background:none;border:1px solid #ffffff33;color:#ddd;border-radius:7px;padding:4px 9px;font-size:12px;cursor:pointer;margin-left:8px}
   body{padding-bottom:env(safe-area-inset-bottom)}
   header nav button{white-space:nowrap}
+  .cal-head{display:flex;align-items:center;gap:8px;margin-bottom:14px;flex-wrap:wrap}
+  .cal-head .ttl{font-size:18px;font-weight:700;min-width:120px;text-align:center}
+  .cal-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));border-top:1px solid var(--line);border-left:1px solid var(--line)}
+  .cal-grid .dow{padding:6px;font-size:12px;color:var(--sub);text-align:center;border-right:1px solid var(--line);border-bottom:1px solid var(--line);background:#faf9f6}
+  .cal-grid .dow.sun,.cal-day.sun .dnum{color:var(--high)} .cal-grid .dow.sat,.cal-day.sat .dnum{color:var(--accent)}
+  .cal-day{min-height:96px;padding:4px 5px;border-right:1px solid var(--line);border-bottom:1px solid var(--line);cursor:pointer;background:#fff;overflow:hidden}
+  .cal-day:hover{background:#faf9f6}
+  .cal-day.other{background:#f7f6f2} .cal-day.other .dnum{opacity:.45}
+  .cal-day.today .dnum{background:var(--ink);color:#fff;border-radius:999px;padding:0 7px}
+  .cal-day.sel{outline:2px solid var(--accent);outline-offset:-2px}
+  .dnum{font-size:12.5px;font-weight:600;display:inline-block;margin-bottom:3px}
+  .ev{display:block;font-size:11.5px;line-height:1.35;padding:1px 6px;border-radius:4px;margin-top:2px;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer}
+  .ev.more{background:none;color:var(--sub);padding-left:2px}
+  .ev-row{display:flex;gap:10px;align-items:flex-start;padding:10px 0;border-top:1px solid var(--line);cursor:pointer}
+  .ev-row:first-child{border-top:0}
+  .ev-dot{width:10px;height:10px;border-radius:3px;margin-top:5px;flex-shrink:0}
+  .legend{display:flex;flex-wrap:wrap;gap:10px;font-size:12px;color:var(--sub);margin-top:10px}
+  .legend span{display:inline-flex;align-items:center;gap:5px}
+  .year{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:14px}
+  .ym{background:#fff;border:1px solid var(--line);border-radius:var(--r);padding:12px 14px;display:flex;flex-direction:column}
+  .ym h3{margin:0 0 8px;font-size:15px;display:flex;justify-content:space-between;align-items:center;cursor:pointer}
+  .ym.now{border-color:var(--ink);box-shadow:0 0 0 1px var(--ink)}
+  .ym .core{background:#fbf6ea;border-radius:7px;padding:7px 9px;font-size:12.5px;margin-bottom:8px;white-space:pre-wrap;cursor:pointer;min-height:30px}
+  .ym .core.empty{background:#f6f5f1;color:#aaa}
+  .ym .li{font-size:12.5px;padding:3px 0;display:flex;gap:7px;cursor:pointer}
+  .ym .li .d{color:var(--sub);min-width:64px}
   @media (max-width:900px){
     .grid,.split,.board{grid-template-columns:1fr}
     header{flex-wrap:wrap;height:auto;padding:10px 14px 6px;gap:6px 12px}
@@ -139,6 +165,7 @@
     table,thead,tbody,tr,td{display:block} thead{display:none}
     tr{border-bottom:1px solid var(--line);padding:8px 0} td{border:0;padding:3px 0}
     .list{max-height:260px}
+    .cal-day{min-height:58px;padding:3px} .ev{font-size:0;height:6px;padding:0;margin-top:2px} .ev.more{display:none}
   }
 </style>
 </head>
@@ -232,7 +259,8 @@ function showLogin(msg) {
 
 /* ---------- 상태 ---------- */
 const S = { data: null, view: 'today', catFilter: '', showDone: false, taskFilter: 'all', studentSel: null, studentQ: '', studentTeacher: '' };
-const CAT_ORDER = ['미납·미등록', '마감 임박', '재등록', '정지 재개', '상담', '점검', '업무', '레슨 기록', '안내문'];
+const CAT_ORDER = ['미납·미등록', '마감 임박', '재등록', '정지 재개', '상담', '행사', '점검', '업무', '레슨 기록', '안내문'];
+const EV_TYPES = { '모의고사': '#c0392b', '특강': '#8e44ad', '방학 프로그램': '#1f4e79', '공연·행사': '#1e8449', '홍보': '#b9770e', '휴원': '#5d6d7e', '기타': '#7f8c8d' };
 const LEVEL_TXT = { high: '긴급', mid: '확인', low: '참고' };
 
 /* ---------- DOM 도우미 ---------- */
@@ -289,6 +317,14 @@ function derivedAlerts() {
       title: c['항목'] + (c['장소'] ? ' · ' + c['장소'] : ''),
       text: st.left < 0 ? '점검일 ' + (-st.left) + '일 지남 (마지막 ' + md(parseD(c['마지막점검일'])) + ')' : st.left === 0 ? '오늘 점검일' : '내일 점검일', check: c, derived: true });
   });
+  (S.data.events || []).forEach(e => {
+    const st = parseD(e['시작일']), en = parseD(e['종료일'] || e['시작일']); if (!st || !en) return;
+    const t = todayD(), toStart = dd(t, st);
+    if (dd(t, en) < 0 || toStart > 3) return;
+    const when = toStart > 0 ? 'D-' + toStart + ' (' + md(st) + ')' : (toStart === 0 ? '오늘 시작' : '진행 중 (~' + md(en) + ')');
+    out.push({ key: 'ev|' + e.id, cat: '행사', level: toStart <= 0 ? 'mid' : 'low', student: '', teacher: e['담당'],
+      title: e['제목'], text: (e['종류'] || '행사') + ' · ' + when + (e['메모'] ? ' · ' + e['메모'] : ''), event: e, derived: true });
+  });
   S.data.tasks.filter(t => t['상태'] !== '완료').forEach(t => {
     const d = /^\d{4}-\d{2}-\d{2}$/.test(t['마감']) ? parseD(t['마감']) : null; if (!d) return;
     const left = dd(todayD(), d); if (left > 0) return;
@@ -307,12 +343,12 @@ function allAlerts() {
 function render() {
   renderNav();
   const m = $('main'); m.textContent = '';
-  const v = { today: viewToday, tasks: viewTasks, checks: viewChecks, students: viewStudents, settings: viewSettings }[S.view] || viewToday;
+  const v = { today: viewToday, calendar: viewCalendar, tasks: viewTasks, checks: viewChecks, students: viewStudents, settings: viewSettings }[S.view] || viewToday;
   m.appendChild(v());
 }
 function renderNav() {
   const open = allAlerts().filter(a => !a.done && a.level === 'high').length;
-  const tabs = [['today', '오늘 챙길 것', open], ['tasks', '업무'], ['checks', '정기 점검'], ['students', '수강생']];
+  const tabs = [['today', '오늘 챙길 것', open], ['calendar', '달력'], ['tasks', '업무'], ['checks', '정기 점검'], ['students', '수강생']];
   if (S.data.me.role === '원장') tabs.push(['settings', '설정']);
   const nav = $('nav'); nav.textContent = '';
   tabs.forEach(([k, label, cnt]) => nav.appendChild(el('button', { class: S.view === k ? 'on' : '', onclick: () => { S.view = k; render(); } }, label, cnt ? el('span', { class: 'cnt' }, cnt) : null)));
@@ -329,6 +365,7 @@ function alertItem(a) {
   const acts = el('div', { class: 'acts' });
   if (a.check && !a.done) acts.appendChild(el('button', { class: 'btn ok', onclick: () => completeCheck(a.check) }, '점검 완료'));
   if (a.task) acts.appendChild(el('button', { class: 'btn', onclick: () => editTask(a.task) }, '열기'));
+  if (a.event) acts.appendChild(el('button', { class: 'btn', onclick: () => editEvent(a.event) }, '열기'));
   const link = safeLink(a.link);
   if (link) acts.appendChild(el('a', { class: 'btn', href: link, target: '_blank' }, '시트'));
   if (!a.derived) {
@@ -658,6 +695,149 @@ function loadStudent(box) {
   }).catch(e => { box.textContent = ''; box.appendChild(el('div', { class: 'empty' }, (e && e.message) || '불러오지 못했어요.')); });
 }
 
+/* ---------- 달력 ---------- */
+function evColor(e) { return EV_TYPES[e['종류']] || EV_TYPES['기타']; }
+function eventsOn(d) {
+  const key = iso(d);
+  return (S.data.events || []).filter(e => e['시작일'] <= key && (e['종료일'] || e['시작일']) >= key)
+    .sort((a, b) => (a['시작일'] < b['시작일'] ? -1 : a['시작일'] > b['시작일'] ? 1 : a['제목'].localeCompare(b['제목'])));
+}
+function eventsInMonth(y, m) { // m: 0~11
+  const first = iso(new Date(y, m, 1)), last = iso(new Date(y, m + 1, 0));
+  return (S.data.events || []).filter(e => e['시작일'] <= last && (e['종료일'] || e['시작일']) >= first)
+    .sort((a, b) => a['시작일'] < b['시작일'] ? -1 : a['시작일'] > b['시작일'] ? 1 : 0);
+}
+function evRange(e) {
+  const st = parseD(e['시작일']), en = parseD(e['종료일'] || e['시작일']);
+  return e['종료일'] && e['종료일'] !== e['시작일'] ? md(st) + '~' + md(en) : md(st);
+}
+function monthNote(y, m) { const k = y + '-' + String(m + 1).padStart(2, '0'); const r = (S.data.monthNotes || []).find(x => x['월'] === k); return r ? r['내용'] : ''; }
+
+function viewCalendar() {
+  const t = todayD();
+  if (S.calYear == null) { S.calYear = t.getFullYear(); S.calMonth = t.getMonth(); S.calMode = 'month'; S.calSel = iso(t); }
+  const modeBtns = el('div', { class: 'chips', style: 'margin:0' },
+    el('button', { class: 'chip' + (S.calMode === 'month' ? ' on' : ''), onclick: () => { S.calMode = 'month'; render(); } }, '월간'),
+    el('button', { class: 'chip' + (S.calMode === 'year' ? ' on' : ''), onclick: () => { S.calMode = 'year'; render(); } }, '1년 보기'));
+  return S.calMode === 'year' ? calYearView(modeBtns) : calMonthView(modeBtns);
+}
+
+function calMonthView(modeBtns) {
+  const y = S.calYear, m = S.calMonth, t = todayD();
+  const move = n => { const d = new Date(y, m + n, 1); S.calYear = d.getFullYear(); S.calMonth = d.getMonth(); render(); };
+  const head = el('div', { class: 'cal-head' },
+    el('button', { class: 'btn', onclick: () => move(-1) }, '◀'), el('div', { class: 'ttl' }, y + '년 ' + (m + 1) + '월'), el('button', { class: 'btn', onclick: () => move(1) }, '▶'),
+    el('button', { class: 'btn ghost', onclick: () => { S.calYear = t.getFullYear(); S.calMonth = t.getMonth(); S.calSel = iso(t); render(); } }, '오늘'),
+    el('div', { class: 'sp', style: 'flex:1' }), modeBtns,
+    isStaff() ? el('button', { class: 'btn pri', onclick: () => editEvent({ '시작일': S.calSel || iso(t) }) }, '+ 행사 추가') : null);
+  const grid = el('div', { class: 'cal-grid' }, ['일', '월', '화', '수', '목', '금', '토'].map((d, i) => el('div', { class: 'dow' + (i === 0 ? ' sun' : i === 6 ? ' sat' : '') }, d)));
+  const start = new Date(y, m, 1 - new Date(y, m, 1).getDay());
+  const weeks = Math.ceil((new Date(y, m, 1).getDay() + new Date(y, m + 1, 0).getDate()) / 7);
+  for (let i = 0; i < weeks * 7; i++) {
+    const d = new Date(start.getFullYear(), start.getMonth(), start.getDate() + i), key = iso(d), evs = eventsOn(d);
+    const cell = el('div', { class: 'cal-day' + (d.getMonth() !== m ? ' other' : '') + (key === iso(t) ? ' today' : '') + (key === S.calSel ? ' sel' : '') + (d.getDay() === 0 ? ' sun' : d.getDay() === 6 ? ' sat' : ''),
+      onclick: () => { S.calSel = key; render(); }, ondblclick: () => { if (isStaff()) editEvent({ '시작일': key }); } },
+      el('span', { class: 'dnum' }, d.getDate()),
+      evs.slice(0, 3).map(e => el('span', { class: 'ev', style: 'background:' + evColor(e), title: e['제목'], onclick: ev => { ev.stopPropagation(); S.calSel = key; editEvent(e); } }, e['제목'])),
+      evs.length > 3 ? el('span', { class: 'ev more' }, '+' + (evs.length - 3) + '개') : null);
+    grid.appendChild(cell);
+  }
+  const legend = el('div', { class: 'legend' }, Object.keys(EV_TYPES).map(k => el('span', null, el('i', { class: 'ev-dot', style: 'margin:0;background:' + EV_TYPES[k] }), k)));
+  const left = el('div', { class: 'panel' }, head, grid, legend);
+
+  // 오른쪽: 선택한 날 + 이달의 핵심 + 이번 달 행사
+  const selD = parseD(S.calSel) || t;
+  const dayEvs = eventsOn(selD);
+  const dayBox = el('div', { class: 'panel' }, el('h2', null, md(selD) + ' (' + '일월화수목금토'[selD.getDay()] + ')', el('span', { class: 'n' }, dayEvs.length ? dayEvs.length + '개' : '')),
+    dayEvs.length ? dayEvs.map(evRow) : el('div', { class: 'muted' }, '이날 행사가 없어요.'),
+    isStaff() ? el('button', { class: 'btn', style: 'margin-top:10px', onclick: () => editEvent({ '시작일': iso(selD) }) }, '+ 이날 행사 추가') : null);
+  const right = el('div', { class: 'stack' }, dayBox, monthCorePanel(y, m),
+    el('div', { class: 'panel' }, el('h2', null, (m + 1) + '월 행사', el('span', { class: 'n' }, eventsInMonth(y, m).length + '개')),
+      eventsInMonth(y, m).length ? eventsInMonth(y, m).map(evRow) : el('div', { class: 'muted' }, '이번 달 행사가 아직 없어요.')));
+  return el('div', { class: 'grid' }, left, right);
+}
+
+function evRow(e) {
+  return el('div', { class: 'ev-row', onclick: () => editEvent(e) },
+    el('i', { class: 'ev-dot', style: 'background:' + evColor(e) }),
+    el('div', { style: 'flex:1;min-width:0' }, el('div', null, el('b', null, e['제목'])),
+      el('div', { class: 'muted' }, [evRange(e), e['종류'], e['담당'] ? '담당 ' + e['담당'] : ''].filter(Boolean).join(' · ')),
+      e['메모'] ? el('div', { class: 'muted', style: 'white-space:pre-wrap' }, e['메모']) : null));
+}
+
+function monthCorePanel(y, m) {
+  const txt = monthNote(y, m);
+  return el('div', { class: 'panel' }, el('h2', null, (m + 1) + '월 핵심'),
+    el('div', { class: 'core' + (txt ? '' : ' empty'), style: 'background:#fbf6ea;border-radius:8px;padding:10px 12px;white-space:pre-wrap;cursor:' + (isStaff() ? 'pointer' : 'default'),
+      onclick: () => { if (isStaff()) editMonthNote(y, m); } }, txt || (isStaff() ? '이달에 꼭 챙길 큰 방향을 적어두세요. (눌러서 쓰기)' : '아직 없어요.')));
+}
+
+function calYearView(modeBtns) {
+  const y = S.calYear, t = todayD();
+  const head = el('div', { class: 'cal-head' },
+    el('button', { class: 'btn', onclick: () => { S.calYear--; render(); } }, '◀'), el('div', { class: 'ttl' }, y + '년'), el('button', { class: 'btn', onclick: () => { S.calYear++; render(); } }, '▶'),
+    el('div', { class: 'sp', style: 'flex:1' }), modeBtns,
+    isStaff() ? el('button', { class: 'btn pri', onclick: () => editEvent({ '시작일': iso(new Date(y, t.getFullYear() === y ? t.getMonth() : 0, t.getFullYear() === y ? t.getDate() : 1)) }) }, '+ 행사 추가') : null);
+  const grid = el('div', { class: 'year' });
+  for (let m = 0; m < 12; m++) {
+    const evs = eventsInMonth(y, m), note = monthNote(y, m);
+    grid.appendChild(el('div', { class: 'ym' + (y === t.getFullYear() && m === t.getMonth() ? ' now' : '') },
+      el('h3', { onclick: () => { S.calMonth = m; S.calMode = 'month'; S.calSel = iso(new Date(y, m, 1)); render(); } }, (m + 1) + '월', el('span', { class: 'muted' }, evs.length ? evs.length + '개 ›' : '›')),
+      el('div', { class: 'core' + (note ? '' : ' empty'), onclick: () => { if (isStaff()) editMonthNote(y, m); } }, note || (isStaff() ? '이달의 핵심 적기' : '-')),
+      evs.length ? evs.map(e => el('div', { class: 'li', onclick: () => editEvent(e) }, el('i', { class: 'ev-dot', style: 'margin-top:4px;background:' + evColor(e) }), el('span', { class: 'd' }, evRange(e)), el('span', null, e['제목'])))
+        : el('div', { class: 'muted' }, '행사 없음')));
+  }
+  return el('div', { class: 'panel' }, head, grid);
+}
+
+function editEvent(e) {
+  const can = isStaff();
+  const f = {
+    title: el('input', { type: 'text', value: e['제목'] || '', placeholder: '예: 입시반 모의고사' }),
+    start: el('input', { type: 'date', value: e['시작일'] || iso(todayD()) }),
+    end: el('input', { type: 'date', value: e['종료일'] || e['시작일'] || iso(todayD()) }),
+    type: el('select', null, Object.keys(EV_TYPES).map(k => el('option', { value: k, selected: (e['종류'] || '기타') === k ? 'selected' : null }, k))),
+    owner: el('input', { type: 'text', value: e['담당'] || '', placeholder: '담당 (선택)' }),
+    memo: el('textarea', null, e['메모'] || ''),
+  };
+  f.start.addEventListener('change', () => { if (!f.end.value || f.end.value < f.start.value) f.end.value = f.start.value; });
+  if (!can) Object.values(f).forEach(x => x.disabled = true);
+  openModal(e.id ? (can ? '행사 수정' : '행사') : '행사 추가', [
+    el('label', null, '행사 이름'), f.title,
+    el('div', { style: 'display:grid;grid-template-columns:1fr 1fr;gap:10px' },
+      el('div', null, el('label', null, '시작일'), f.start), el('div', null, el('label', null, '종료일 (하루면 그대로)'), f.end),
+      el('div', null, el('label', null, '종류'), f.type), el('div', null, el('label', null, '담당'), f.owner)),
+    el('label', null, '메모'), f.memo,
+    e.id && e['작성자'] ? el('div', { class: 'muted', style: 'margin-top:10px' }, e['작성자'] + ' · ' + (e['작성일시'] || '') + ' 작성') : null,
+  ], [
+    e.id && can ? el('button', { class: 'btn ghost danger', onclick: () => { if (confirm('"' + e['제목'] + '" 행사를 지울까요?')) api('apiDeleteEvent', e.id).then(() => { S.data.events = S.data.events.filter(x => x.id !== e.id); closeModal(); render(); toast('지웠어요'); }).catch(fail); } }, '삭제') : null,
+    el('div', { class: 'sp' }), el('button', { class: 'btn', onclick: closeModal }, can ? '취소' : '닫기'),
+    can ? el('button', { class: 'btn pri', onclick: () => {
+      const obj = Object.assign({}, e, { '제목': f.title.value, '시작일': f.start.value, '종료일': f.end.value, '종류': f.type.value, '담당': f.owner.value, '메모': f.memo.value });
+      api('apiSaveEvent', obj).then(saved => {
+        S.data.events = S.data.events || [];
+        const i = S.data.events.findIndex(x => x.id === saved.id);
+        if (i >= 0) S.data.events[i] = saved; else S.data.events.push(saved);
+        S.calSel = saved['시작일']; const d = parseD(saved['시작일']); if (S.calMode === 'month' && d) { S.calYear = d.getFullYear(); S.calMonth = d.getMonth(); }
+        closeModal(); render(); toast('저장했어요');
+      }).catch(fail);
+    } }, '저장') : null,
+  ]);
+  if (can) setTimeout(() => f.title.focus(), 50);
+}
+
+function editMonthNote(y, m) {
+  const k = y + '-' + String(m + 1).padStart(2, '0');
+  const ta = el('textarea', { placeholder: '예: 겨울방학 특강 홍보 시작, 입시반 모의고사 준비' }, monthNote(y, m));
+  openModal(y + '년 ' + (m + 1) + '월 핵심', [el('div', { class: 'muted' }, '이달에 학원이 집중할 큰 방향을 적어두세요. 비우고 저장하면 지워져요.'), ta],
+    [el('div', { class: 'sp' }), el('button', { class: 'btn', onclick: closeModal }, '취소'),
+     el('button', { class: 'btn pri', onclick: () => api('apiSaveMonthNote', k, ta.value).then(saved => {
+       S.data.monthNotes = (S.data.monthNotes || []).filter(x => x['월'] !== k); if (saved) S.data.monthNotes.push(saved);
+       closeModal(); render(); toast('저장했어요');
+     }).catch(fail) }, '저장')]);
+  setTimeout(() => ta.focus(), 50);
+}
+
 /* ---------- 설정 ---------- */
 function viewSettings() {
   const wrap = el('div', { class: 'stack' });
@@ -738,6 +918,13 @@ const Mock = {
         { id: 'c2', '항목': '피아노 조율 확인', '장소': '피아노방', '주기일': '180', '마지막점검일': '2026-09-01', '담당': '', '메모': '', '사용': 'TRUE' },
         { id: 'c3', '항목': '에어컨 필터 청소', '장소': '전체', '주기일': '30', '마지막점검일': '2026-11-18', '담당': '직원A', '메모': '', '사용': 'TRUE' },
       ],
+      events: [
+        { id: 'e1', '시작일': '2026-12-21', '종료일': '2026-12-21', '제목': '입시반 모의고사', '종류': '모의고사', '담당': '원장', '메모': '시창청음·화성학 포함', '작성자': '원장', '작성일시': '12/1 10:00' },
+        { id: 'e2', '시작일': '2027-01-04', '종료일': '2027-02-26', '제목': '겨울방학 앙상블 특강', '종류': '방학 프로그램', '담당': '직원A', '메모': '', '작성자': '원장', '작성일시': '12/1 10:00' },
+        { id: 'e3', '시작일': '2026-12-18', '종료일': '2026-12-31', '제목': '뮤지컬 클래스 당근 광고', '종류': '홍보', '담당': '', '메모': '', '작성자': '원장', '작성일시': '12/1 10:00' },
+        { id: 'e4', '시작일': '2026-12-25', '종료일': '2026-12-25', '제목': '성탄절 휴원', '종류': '휴원', '담당': '', '메모': '', '작성자': '원장', '작성일시': '12/1 10:00' },
+      ],
+      monthNotes: [{ '월': '2026-12', '내용': '겨울방학 프로그램 홍보 / 입시반 모의고사' }],
       students: [{ name: '학생B', teacher: '선생님A', subject: '베이스', cls: '취미', status: '수강중' }, { name: '학생F', teacher: '선생님A', subject: '베이스', cls: '취미', status: '수강중' }, { name: '학생A', teacher: '원장', subject: '드럼', cls: '취미', status: '수강중' }],
     };
   },
@@ -750,6 +937,9 @@ const Mock = {
   apiSaveTask(t) { return Object.assign({ id: t.id || 't' + Date.now(), '작성일': '12/18', '작성자': '원장' }, t); },
   apiSaveCheck(c) { return Object.assign({ id: c.id || 'c' + Date.now() }, c); },
   apiCompleteCheck() { return '2026-12-18'; },
+  apiSaveEvent(e) { return Object.assign({ id: e.id || 'e' + Date.now(), '작성자': '원장', '작성일시': '방금' }, e, { '종료일': e['종료일'] || e['시작일'] }); },
+  apiDeleteEvent() { return true; },
+  apiSaveMonthNote(k, t) { return t ? { '월': k, '내용': t } : null; },
   apiCheckLog() { return [{ '일시': '12/1 10:12', '처리자': '직원A', '메모': '스네어 헤드 교체 필요' }]; },
 };
 
