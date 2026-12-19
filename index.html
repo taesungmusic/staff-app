@@ -137,6 +137,9 @@
   .dnum{font-size:12.5px;font-weight:600;display:inline-block;margin-bottom:3px}
   .ev{display:block;font-size:11.5px;line-height:1.35;padding:1px 6px;border-radius:4px;margin-top:2px;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer}
   .ev.more{background:none;color:var(--sub);padding-left:2px}
+  .cal-day.hol .dnum{color:var(--high)}
+  .hname{display:block;font-size:11px;line-height:1.3;color:var(--high);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .hname.obs{color:var(--sub)}
   .ev-row{display:flex;gap:10px;align-items:flex-start;padding:10px 0;border-top:1px solid var(--line);cursor:pointer}
   .ev-row:first-child{border-top:0}
   .ev-dot{width:10px;height:10px;border-radius:3px;margin-top:5px;flex-shrink:0}
@@ -165,7 +168,7 @@
     table,thead,tbody,tr,td{display:block} thead{display:none}
     tr{border-bottom:1px solid var(--line);padding:8px 0} td{border:0;padding:3px 0}
     .list{max-height:260px}
-    .cal-day{min-height:58px;padding:3px} .ev{font-size:0;height:6px;padding:0;margin-top:2px} .ev.more{display:none}
+    .cal-day{min-height:58px;padding:3px} .ev{font-size:0;height:6px;padding:0;margin-top:2px} .ev.more{display:none} .hname{font-size:9.5px}
   }
 </style>
 </head>
@@ -711,6 +714,9 @@ function evRange(e) {
   const st = parseD(e['시작일']), en = parseD(e['종료일'] || e['시작일']);
   return e['종료일'] && e['종료일'] !== e['시작일'] ? md(st) + '~' + md(en) : md(st);
 }
+function showHol() { try { return localStorage.getItem('ts_hol') !== 'off'; } catch (e) { return true; } }
+function setShowHol(on) { try { localStorage.setItem('ts_hol', on ? 'on' : 'off'); } catch (e) {} S.holOn = on; render(); }
+function holidaysOn(key) { if (!(S.holOn ?? showHol())) return []; return (S.data.holidays || []).filter(h => h.date === key); }
 function monthNote(y, m) { const k = y + '-' + String(m + 1).padStart(2, '0'); const r = (S.data.monthNotes || []).find(x => x['월'] === k); return r ? r['내용'] : ''; }
 
 function viewCalendar() {
@@ -722,22 +728,27 @@ function viewCalendar() {
   return S.calMode === 'year' ? calYearView(modeBtns) : calMonthView(modeBtns);
 }
 
+function holToggle() {
+  const on = S.holOn ?? showHol();
+  return el('button', { class: 'chip' + (on ? ' on' : ''), title: '구글 공휴일 달력 표시 켜기/끄기', onclick: () => setShowHol(!on) }, on ? '공휴일 표시 켜짐' : '공휴일 표시 꺼짐');
+}
 function calMonthView(modeBtns) {
   const y = S.calYear, m = S.calMonth, t = todayD();
   const move = n => { const d = new Date(y, m + n, 1); S.calYear = d.getFullYear(); S.calMonth = d.getMonth(); render(); };
   const head = el('div', { class: 'cal-head' },
     el('button', { class: 'btn', onclick: () => move(-1) }, '◀'), el('div', { class: 'ttl' }, y + '년 ' + (m + 1) + '월'), el('button', { class: 'btn', onclick: () => move(1) }, '▶'),
     el('button', { class: 'btn ghost', onclick: () => { S.calYear = t.getFullYear(); S.calMonth = t.getMonth(); S.calSel = iso(t); render(); } }, '오늘'),
-    el('div', { class: 'sp', style: 'flex:1' }), modeBtns,
+    el('div', { class: 'sp', style: 'flex:1' }), holToggle(), modeBtns,
     isStaff() ? el('button', { class: 'btn pri', onclick: () => editEvent({ '시작일': S.calSel || iso(t) }) }, '+ 행사 추가') : null);
   const grid = el('div', { class: 'cal-grid' }, ['일', '월', '화', '수', '목', '금', '토'].map((d, i) => el('div', { class: 'dow' + (i === 0 ? ' sun' : i === 6 ? ' sat' : '') }, d)));
   const start = new Date(y, m, 1 - new Date(y, m, 1).getDay());
   const weeks = Math.ceil((new Date(y, m, 1).getDay() + new Date(y, m + 1, 0).getDate()) / 7);
   for (let i = 0; i < weeks * 7; i++) {
-    const d = new Date(start.getFullYear(), start.getMonth(), start.getDate() + i), key = iso(d), evs = eventsOn(d);
-    const cell = el('div', { class: 'cal-day' + (d.getMonth() !== m ? ' other' : '') + (key === iso(t) ? ' today' : '') + (key === S.calSel ? ' sel' : '') + (d.getDay() === 0 ? ' sun' : d.getDay() === 6 ? ' sat' : ''),
+    const d = new Date(start.getFullYear(), start.getMonth(), start.getDate() + i), key = iso(d), evs = eventsOn(d), hols = holidaysOn(key);
+    const cell = el('div', { class: 'cal-day' + (d.getMonth() !== m ? ' other' : '') + (key === iso(t) ? ' today' : '') + (key === S.calSel ? ' sel' : '') + (d.getDay() === 0 ? ' sun' : d.getDay() === 6 ? ' sat' : '') + (hols.some(h => h.off) ? ' hol' : ''),
       onclick: () => { S.calSel = key; render(); }, ondblclick: () => { if (isStaff()) editEvent({ '시작일': key }); } },
       el('span', { class: 'dnum' }, d.getDate()),
+      hols.map(h => el('span', { class: 'hname' + (h.off ? '' : ' obs'), title: h.name }, h.name)),
       evs.slice(0, 3).map(e => el('span', { class: 'ev', style: 'background:' + evColor(e), title: e['제목'], onclick: ev => { ev.stopPropagation(); S.calSel = key; editEvent(e); } }, e['제목'])),
       evs.length > 3 ? el('span', { class: 'ev more' }, '+' + (evs.length - 3) + '개') : null);
     grid.appendChild(cell);
@@ -748,7 +759,9 @@ function calMonthView(modeBtns) {
   // 오른쪽: 선택한 날 + 이달의 핵심 + 이번 달 행사
   const selD = parseD(S.calSel) || t;
   const dayEvs = eventsOn(selD);
+  const dayHols = holidaysOn(iso(selD));
   const dayBox = el('div', { class: 'panel' }, el('h2', null, md(selD) + ' (' + '일월화수목금토'[selD.getDay()] + ')', el('span', { class: 'n' }, dayEvs.length ? dayEvs.length + '개' : '')),
+    dayHols.map(h => el('div', { style: 'color:' + (h.off ? 'var(--high)' : 'var(--sub)') + ';font-weight:600;margin-bottom:6px' }, (h.off ? '🎌 ' : '') + h.name + (h.off ? ' (공휴일)' : ' (기념일)'))),
     dayEvs.length ? dayEvs.map(evRow) : el('div', { class: 'muted' }, '이날 행사가 없어요.'),
     isStaff() ? el('button', { class: 'btn', style: 'margin-top:10px', onclick: () => editEvent({ '시작일': iso(selD) }) }, '+ 이날 행사 추가') : null);
   const right = el('div', { class: 'stack' }, dayBox, monthCorePanel(y, m),
@@ -776,14 +789,18 @@ function calYearView(modeBtns) {
   const y = S.calYear, t = todayD();
   const head = el('div', { class: 'cal-head' },
     el('button', { class: 'btn', onclick: () => { S.calYear--; render(); } }, '◀'), el('div', { class: 'ttl' }, y + '년'), el('button', { class: 'btn', onclick: () => { S.calYear++; render(); } }, '▶'),
-    el('div', { class: 'sp', style: 'flex:1' }), modeBtns,
+    el('div', { class: 'sp', style: 'flex:1' }), holToggle(), modeBtns,
     isStaff() ? el('button', { class: 'btn pri', onclick: () => editEvent({ '시작일': iso(new Date(y, t.getFullYear() === y ? t.getMonth() : 0, t.getFullYear() === y ? t.getDate() : 1)) }) }, '+ 행사 추가') : null);
   const grid = el('div', { class: 'year' });
   for (let m = 0; m < 12; m++) {
     const evs = eventsInMonth(y, m), note = monthNote(y, m);
+    const mk = y + '-' + String(m + 1).padStart(2, '0');
+    const offs = (S.holOn ?? showHol()) ? (S.data.holidays || []).filter(h => h.off && h.date.slice(0, 7) === mk) : [];
+    const holLine = offs.length ? el('div', { class: 'muted', style: 'color:var(--high);font-size:12px;margin-bottom:6px' }, '🎌 ' + offs.reduce((acc, h) => { const last = acc[acc.length - 1]; if (last && last.name === h.name) last.to = h.date; else acc.push({ name: h.name, from: h.date, to: h.date }); return acc; }, []).map(r => (+r.from.slice(5, 7)) + '/' + (+r.from.slice(8)) + (r.to !== r.from ? '~' + (+r.to.slice(8)) : '') + ' ' + r.name).join(', ')) : null;
     grid.appendChild(el('div', { class: 'ym' + (y === t.getFullYear() && m === t.getMonth() ? ' now' : '') },
       el('h3', { onclick: () => { S.calMonth = m; S.calMode = 'month'; S.calSel = iso(new Date(y, m, 1)); render(); } }, (m + 1) + '월', el('span', { class: 'muted' }, evs.length ? evs.length + '개 ›' : '›')),
       el('div', { class: 'core' + (note ? '' : ' empty'), onclick: () => { if (isStaff()) editMonthNote(y, m); } }, note || (isStaff() ? '이달의 핵심 적기' : '-')),
+      holLine,
       evs.length ? evs.map(e => el('div', { class: 'li', onclick: () => editEvent(e) }, el('i', { class: 'ev-dot', style: 'margin-top:4px;background:' + evColor(e) }), el('span', { class: 'd' }, evRange(e)), el('span', null, e['제목'])))
         : el('div', { class: 'muted' }, '행사 없음')));
   }
@@ -925,6 +942,7 @@ const Mock = {
         { id: 'e4', '시작일': '2026-12-25', '종료일': '2026-12-25', '제목': '성탄절 휴원', '종류': '휴원', '담당': '', '메모': '', '작성자': '원장', '작성일시': '12/1 10:00' },
       ],
       monthNotes: [{ '월': '2026-12', '내용': '겨울방학 프로그램 홍보 / 입시반 모의고사' }],
+      holidays: [{ date: '2026-12-25', name: '크리스마스', off: true }, { date: '2026-12-22', name: '동지', off: false }, { date: '2026-10-03', name: '개천절', off: true }, { date: '2026-10-05', name: '추석 연휴', off: true }, { date: '2026-10-06', name: '추석 연휴', off: true }],
       students: [{ name: '학생B', teacher: '선생님A', subject: '베이스', cls: '취미', status: '수강중' }, { name: '학생F', teacher: '선생님A', subject: '베이스', cls: '취미', status: '수강중' }, { name: '학생A', teacher: '원장', subject: '드럼', cls: '취미', status: '수강중' }],
     };
   },
