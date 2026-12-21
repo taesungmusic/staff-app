@@ -104,7 +104,7 @@
   .modal{background:#fff;border-radius:12px;width:min(520px,92vw);padding:22px;max-height:90vh;overflow:auto}
   .modal h3{margin:0 0 14px}
   .modal label{display:block;font-size:12.5px;color:var(--sub);margin:10px 0 4px}
-  .modal input[type=text],.modal input[type=date],.modal input[type=number],.modal input[type=email],.modal select,.modal textarea{width:100%}
+  .modal input[type=text],.modal input[type=date],.modal input[type=number],.modal input[type=email],.modal input[type=url],.modal select,.modal textarea{width:100%}
   .modal textarea{min-height:80px;border:1px solid var(--line);border-radius:7px;padding:8px}
   .modal .foot{display:flex;gap:8px;justify-content:flex-end;margin-top:18px}
   .modal .foot .sp{flex:1}
@@ -176,6 +176,12 @@
 .lk b{font-size:15px}.lk .u{font-size:12px;color:#888;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .lk .m{font-size:12px;color:#666}.lk .pin{position:absolute;top:8px;right:10px;font-size:12px;color:#c9a227}
 .lk-edit{display:flex;gap:6px;margin-top:4px}
+.tpl{border:1px solid #e3e3e3;border-radius:10px;background:#fff;padding:12px 14px;margin:8px 0}
+.tpl .tt{display:flex;align-items:center;gap:8px}.tpl .tt b{font-size:15px}
+.tpl pre{white-space:pre-wrap;word-break:break-word;font:inherit;font-size:13px;color:#444;margin:8px 0;max-height:7.5em;overflow:hidden}
+.tpl.open pre{max-height:none}
+.modal textarea.big{min-height:220px}
+.ph{background:#fff3c4;border-radius:3px}
 </style>
 </head>
 <body>
@@ -352,13 +358,13 @@ function allAlerts() {
 function render() {
   renderNav();
   const m = $('main'); m.textContent = '';
-  const v = { today: viewToday, calendar: viewCalendar, links: viewLinks, tasks: viewTasks, checks: viewChecks, students: viewStudents, settings: viewSettings }[S.view] || viewToday;
+  const v = { today: viewToday, calendar: viewCalendar, links: viewLinks, templates: viewTemplates, tasks: viewTasks, checks: viewChecks, students: viewStudents, settings: viewSettings }[S.view] || viewToday;
   m.appendChild(v());
 }
 function renderNav() {
   const open = allAlerts().filter(a => !a.done && a.level === 'high').length;
   const tabs = [['today', '오늘 챙길 것', open], ['calendar', '달력'], ['tasks', '업무'], ['checks', '정기 점검'], ['students', '수강생']];
-  if (isStaff()) tabs.push(['links', '바로가기']);
+  if (isStaff()) tabs.push(['templates', '안내문구'], ['links', '바로가기']);
   if (S.data.me.role === '원장') tabs.push(['settings', '설정']);
   const nav = $('nav'); nav.textContent = '';
   tabs.forEach(([k, label, cnt]) => nav.appendChild(el('button', { class: S.view === k ? 'on' : '', onclick: () => { S.view = k; render(); } }, label, cnt ? el('span', { class: 'cnt' }, cnt) : null)));
@@ -376,6 +382,7 @@ function alertItem(a) {
   if (a.check && !a.done) acts.appendChild(el('button', { class: 'btn ok', onclick: () => completeCheck(a.check) }, '점검 완료'));
   if (a.task) acts.appendChild(el('button', { class: 'btn', onclick: () => editTask(a.task) }, '열기'));
   if (a.event) acts.appendChild(el('button', { class: 'btn', onclick: () => editEvent(a.event) }, '열기'));
+  if (isStaff() && a.student && TPL_FOR_CAT[a.cat] && !a.done) acts.appendChild(el('button', { class: 'btn', onclick: () => pickTemplate(a) }, '안내 보내기'));
   const link = safeLink(a.link);
   if (link) acts.appendChild(el('a', { class: 'btn', href: link, target: '_blank' }, '시트'));
   if (!a.derived) {
@@ -862,6 +869,113 @@ function editMonthNote(y, m) {
   setTimeout(() => ta.focus(), 50);
 }
 
+/* ---------- 안내문구 (추가·수정·삭제는 원장만) ---------- */
+const TPL_CATS = ['기본 안내', '재등록', '마감 임박', '정지 재개', '미납', '공지', '기타'];
+const TPL_FOR_CAT = { '미납·미등록': '미납', '마감 임박': '마감 임박', '재등록': '재등록', '정지 재개': '정지 재개', '상담': '기본 안내' };
+const TPL_KEYS = ['이름', '선생님', '과목', '마감일', '진행', '회차', '날짜'];
+const DEFAULT_TEMPLATES = [
+  { '제목': '수강료 안내', '분류': '기본 안내', '내용': '[태성실용음악학원 수강료 안내]\n정규 개인레슨은 주 1회 50분, 4회 기준이에요.\n\n· 취미반: 18만 원 (2027년 1월부터 20만 원)\n· 전문반: 25만 원\n· 입시반: 32만 원\n\n※ 미디·뮤지컬은 전문반부터 수강할 수 있어요.\n궁금한 점은 편하게 문의 주세요.' },
+  { '제목': '수강 과목 안내', '분류': '기본 안내', '내용': '[태성실용음악학원 수강 과목]\n드럼 · 기타 · 베이스 · 피아노 · 보컬 · 랩 · 뮤지컬 · 작곡 · 미디 · 시창청음 · 화성학 · 앙상블\n\n배우고 싶은 과목을 말씀해 주시면 상담 일정을 잡아 드릴게요.' },
+  { '제목': '연습실 이용 안내', '분류': '기본 안내', '내용': '[연습실 이용 안내]\n하루 최대 이용 시간이에요.\n· 취미반: 2시간\n· 전문반: 3시간\n· 입시반: 4시간\n· 그룹: 1시간\n\n예약은 연습실 예약 시트에서 해 주세요.' },
+  { '제목': '오시는 길', '분류': '기본 안내', '내용': '[오시는 길]\n주소: (주소를 넣어 주세요)\n\n건물 주차가 어려워서 대중교통 이용을 권해 드려요.' },
+  { '제목': '운영시간 안내', '분류': '기본 안내', '내용': '[운영시간]\n· 평일(월~금): 오전 11시 ~ 밤 10시\n· 토요일: 오전 9시 ~ 오후 3시\n· 일요일·공휴일: 휴원' },
+  { '제목': '상담 신청 안내', '분류': '기본 안내', '내용': '상담을 원하시면 아래 내용을 남겨 주세요. 확인 후 연락드릴게요.\n1. 이름\n2. 배우고 싶은 과목\n3. 상담 가능한 요일과 시간' },
+  { '제목': '재등록 안내', '분류': '재등록', '내용': '안녕하세요, 태성실용음악학원입니다.\n{이름} 학생 {과목} 레슨이 이번 회차 {진행} 진행됐어요.\n다음 회차 재등록 부탁드립니다. 감사합니다.' },
+  { '제목': '마감 임박 안내', '분류': '마감 임박', '내용': '안녕하세요, 태성실용음악학원입니다.\n{이름} 학생 이번 회차 레슨 마감일이 {마감일}이에요.\n남은 레슨 일정은 {선생님} 선생님과 맞춰 주세요. 감사합니다.' },
+  { '제목': '레슨 재개 안내', '분류': '정지 재개', '내용': '안녕하세요, 태성실용음악학원입니다.\n{이름} 학생 레슨 재개 일정 확인차 연락드려요.\n다시 시작하실 날짜를 알려 주시면 {선생님} 선생님과 시간 맞춰 드릴게요.' },
+  { '제목': '수강료 확인 안내', '분류': '미납', '내용': '안녕하세요, 태성실용음악학원입니다.\n{이름} 학생 {과목} 수강료 확인 부탁드려요.\n이미 납부하셨다면 이 메시지는 넘겨 주세요. 감사합니다.' },
+  { '제목': '휴원 공지', '분류': '공지', '내용': '[휴원 안내]\n{날짜}은 휴원이에요.\n레슨 일정은 담당 선생님과 조정해 주세요. 감사합니다.' },
+];
+function tplSorted(list) {
+  return (list || []).slice().sort((a, b) => TPL_CATS.indexOf(a['분류']) - TPL_CATS.indexOf(b['분류']) || (+a['순서'] || 999) - (+b['순서'] || 999) || String(a['제목']).localeCompare(String(b['제목']), 'ko'));
+}
+function viewTemplates() {
+  const boss = S.data.me.role === '원장';
+  const list = tplSorted(S.data.templates);
+  const panel = el('div', { class: 'panel' },
+    el('div', { class: 'toolbar' }, el('h2', { style: 'margin:0' }, '안내문구'), el('div', { class: 'sp' }),
+      boss ? el('button', { class: 'btn pri', onclick: () => editTemplate({}) }, '+ 문구 추가') : null),
+    el('p', { class: 'muted' }, '"복사"를 누르고 카톡이나 문자에 붙여 넣으세요. 핸드폰에서는 "보내기"로 카톡·문자를 바로 열 수 있어요. {이름} 같은 칸은 보내기 전에 채워져요.'));
+  if (!list.length) {
+    panel.appendChild(el('div', { class: 'empty' }, '아직 문구가 없어요.'));
+    if (boss) panel.appendChild(el('button', { class: 'btn pri', onclick: addDefaultTemplates }, '기본 문구 ' + DEFAULT_TEMPLATES.length + '개 넣기'));
+  }
+  const cats = TPL_CATS.concat([...new Set(list.map(t => t['분류']))].filter(c => c && TPL_CATS.indexOf(c) < 0));
+  cats.forEach(c => {
+    const g = list.filter(t => (t['분류'] || '기타') === c); if (!g.length) return;
+    panel.appendChild(el('div', { class: 'group' }, el('h3', null, c + ' · ' + g.length), g.map(t => {
+      const box = el('div', { class: 'tpl' });
+      box.append(el('div', { class: 'tt' }, el('b', null, t['제목']), el('div', { class: 'sp', style: 'flex:1' }),
+          el('button', { class: 'btn ghost', onclick: () => box.classList.toggle('open') }, '전체 보기')),
+        el('pre', null, t['내용']),
+        el('div', { class: 'acts' },
+          el('button', { class: 'btn pri', onclick: () => useTemplate(t, {}) }, '복사·보내기'),
+          boss ? el('button', { class: 'btn', onclick: () => editTemplate(t) }, '수정') : null,
+          boss ? el('button', { class: 'btn ghost danger', onclick: () => deleteTemplate(t) }, '삭제') : null));
+      return box;
+    })));
+  });
+  return panel;
+}
+function addDefaultTemplates() {
+  api('apiAddTemplates', DEFAULT_TEMPLATES.map((t, i) => Object.assign({ '순서': String(i + 1) }, t)))
+    .then(saved => { S.data.templates = (S.data.templates || []).concat(saved); render(); toast('기본 문구를 넣었어요. "오시는 길"에 주소를 꼭 채워 주세요.'); }).catch(fail);
+}
+function editTemplate(t) {
+  const f = {
+    title: el('input', { type: 'text', value: t['제목'] || '', placeholder: '예: 수강료 안내' }),
+    cat: el('select', null, TPL_CATS.map(c => el('option', { value: c, selected: (t['분류'] || '기본 안내') === c ? 'selected' : null }, c))),
+    body: el('textarea', { class: 'big', placeholder: '보낼 문구를 적어 주세요.' }, t['내용'] || ''),
+  };
+  openModal(t.id ? '문구 수정' : '문구 추가',
+    [el('label', null, '제목'), f.title, el('label', null, '분류'), f.cat, el('label', null, '내용'), f.body,
+     el('div', { class: 'muted' }, '자동으로 채울 칸: ' + TPL_KEYS.map(k => '{' + k + '}').join(' ') + '  — 알림에서 "안내 보내기"를 누르면 학생 정보로 채워져요.')],
+    [el('div', { class: 'sp' }), el('button', { class: 'btn', onclick: closeModal }, '취소'),
+     el('button', { class: 'btn pri', onclick: () => api('apiSaveTemplate', { id: t.id || '', '제목': f.title.value, '분류': f.cat.value, '내용': f.body.value, '순서': t['순서'] || '' })
+       .then(saved => { S.data.templates = (S.data.templates || []).filter(x => x.id !== saved.id); S.data.templates.push(saved); closeModal(); render(); toast('저장했어요'); }).catch(fail) }, '저장')]);
+  setTimeout(() => f.title.focus(), 50);
+}
+function deleteTemplate(t) {
+  if (!confirm('"' + t['제목'] + '" 문구를 지울까요?')) return;
+  api('apiDeleteTemplate', t.id).then(() => { S.data.templates = (S.data.templates || []).filter(x => x.id !== t.id); render(); toast('지웠어요'); }).catch(fail);
+}
+function fillTemplate(text, vals) {
+  return String(text).replace(/\{([^{}\n]{1,10})\}/g, (m, k) => vals[k] ? vals[k] : m);
+}
+function copyText(text) {
+  if (navigator.clipboard && window.isSecureContext) return navigator.clipboard.writeText(text);
+  const ta = el('textarea', { style: 'position:fixed;left:-9999px' }, text); document.body.appendChild(ta); ta.select();
+  try { document.execCommand('copy'); } finally { ta.remove(); }
+  return Promise.resolve();
+}
+/** 문구를 보여 주고 고친 뒤 복사하거나 보내기 */
+function useTemplate(t, vals) {
+  const ta = el('textarea', { class: 'big' }, fillTemplate(t['내용'], vals || {}));
+  const warn = el('div', { class: 'muted' });
+  const check = () => { const left = ta.value.match(/\{[^{}\n]{1,10}\}/g); warn.textContent = left ? '아직 안 채운 칸이 있어요: ' + [...new Set(left)].join(' ') + ' — 직접 고쳐 주세요.' : ''; warn.style.color = left ? '#b25b00' : ''; };
+  ta.addEventListener('input', check); check();
+  const foot = [el('div', { class: 'sp' }), el('button', { class: 'btn', onclick: closeModal }, '닫기')];
+  if (navigator.share) foot.push(el('button', { class: 'btn', onclick: () => navigator.share({ text: ta.value }).catch(() => {}) }, '보내기 (카톡·문자)'));
+  foot.push(el('button', { class: 'btn pri', onclick: () => copyText(ta.value).then(() => toast('복사했어요. 카톡이나 문자에 붙여 넣으세요.')).catch(() => toast('복사하지 못했어요. 글을 길게 눌러 직접 복사해 주세요.', true)) }, '복사'));
+  openModal(t['제목'], [el('div', { class: 'muted' }, '보내기 전에 내용을 고칠 수 있어요. (여기서 고친 건 저장되지 않아요)'), ta, warn], foot);
+}
+/** 알림에서 '안내 보내기' — 학생 정보로 칸을 채움 */
+function pickTemplate(a) {
+  const want = TPL_FOR_CAT[a.cat];
+  const all = tplSorted(S.data.templates);
+  if (!all.length) { toast(S.data.me.role === '원장' ? '먼저 "안내문구" 메뉴에서 문구를 넣어 주세요.' : '아직 등록된 안내문구가 없어요.', true); return; }
+  const list = all.filter(t => t['분류'] === want).concat(all.filter(t => t['분류'] !== want));
+  api('apiGetStudent', a.student, a.teacher).catch(() => ({})).then(s => {
+    s = s || {};
+    const vals = { '이름': a.student, '선생님': s['선생님'] || a.teacher || '', '과목': s['과목'] || '', '마감일': s['마감일'] || '', '진행': s['진행'] || '', '회차': s['현재회차'] || '' };
+    openModal(a.student + ' · 보낼 문구 고르기', [el('div', { class: 'muted' }, '"' + a.cat + '" 알림에 맞는 문구가 위에 있어요.'),
+      el('div', null, list.map(t => el('div', { class: 'tpl' },
+        el('div', { class: 'tt' }, el('b', null, t['제목']), el('span', { class: 'muted' }, t['분류']), el('div', { style: 'flex:1' }),
+          el('button', { class: 'btn ' + (t['분류'] === want ? 'pri' : ''), onclick: () => useTemplate(t, vals) }, '이 문구 쓰기')))))],
+      [el('div', { class: 'sp' }), el('button', { class: 'btn', onclick: closeModal }, '닫기')]);
+  });
+}
+
 /* ---------- 바로가기 (추가·수정·삭제는 원장만) ---------- */
 const LINK_CATS = ['결제', '구글 시트', '홍보·상담', '기타'];
 function viewLinks() {
@@ -1001,6 +1115,7 @@ const Mock = {
         { id: 'e3', '시작일': '2026-12-18', '종료일': '2026-12-31', '제목': '뮤지컬 클래스 당근 광고', '종류': '홍보', '담당': '', '메모': '', '작성자': '원장', '작성일시': '12/1 10:00' },
         { id: 'e4', '시작일': '2026-12-25', '종료일': '2026-12-25', '제목': '성탄절 휴원', '종류': '휴원', '담당': '', '메모': '', '작성자': '원장', '작성일시': '12/1 10:00' },
       ],
+      templates: [],
       links: [{ id: 'l1', '이름': '결제선생', '주소': 'https://example.com/payssam', '분류': '결제', '고정': '예', '메모': '청구서 보내기' }, { id: 'l2', '이름': '종합자료', '주소': 'https://docs.google.com/spreadsheets/d/example', '분류': '구글 시트', '고정': '', '메모': '' }],
       monthNotes: [{ '월': '2026-12', '내용': '겨울방학 프로그램 홍보 / 입시반 모의고사' }],
       holidays: [{ date: '2026-12-25', name: '크리스마스', off: true }, { date: '2026-12-22', name: '동지', off: false }, { date: '2026-10-03', name: '개천절', off: true }, { date: '2026-10-05', name: '추석 연휴', off: true }, { date: '2026-10-06', name: '추석 연휴', off: true }],
@@ -1020,6 +1135,9 @@ const Mock = {
   apiDeleteEvent() { return true; },
   apiSaveLink(l) { if (!/^https?:\/\//.test(l['주소'])) l['주소'] = 'https://' + l['주소']; return Object.assign({}, l, { id: l.id || 'l' + Date.now() }); },
   apiDeleteLink() { return true; },
+  apiAddTemplates(list) { return list.map((t, i) => Object.assign({ id: 'p' + i + Date.now() }, t)); },
+  apiSaveTemplate(t) { return Object.assign({}, t, { id: t.id || 'p' + Date.now() }); },
+  apiDeleteTemplate() { return true; },
   apiSaveMonthNote(k, t) { return t ? { '월': k, '내용': t } : null; },
   apiCheckLog() { return [{ '일시': '12/1 10:12', '처리자': '직원A', '메모': '스네어 헤드 교체 필요' }]; },
 };
