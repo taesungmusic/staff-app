@@ -182,6 +182,23 @@
 .tpl.open pre{max-height:none}
 .modal textarea.big{min-height:220px}
 .ph{background:#fff3c4;border-radius:3px}
+.chat .clist{height:380px;overflow-y:auto;background:#f7f6f2;border-radius:10px;padding:10px;display:flex;flex-direction:column;gap:8px}
+.chat.full .clist{height:calc(100vh - 260px);min-height:320px}
+.cm{max-width:86%;align-self:flex-start}
+.cm.me{align-self:flex-end}
+.cm .who{font-size:11.5px;color:#777;margin:0 4px 2px}
+.cm.me .who{text-align:right}
+.cm .bub{background:#fff;border:1px solid #e6e4dd;border-radius:12px;padding:7px 11px;white-space:pre-wrap;word-break:break-word;font-size:14px}
+.cm.me .bub{background:#fdf3d6;border-color:#f0e0a8}
+.cm .tag{font-size:11px;color:#2f7d4a;margin:2px 4px 0}
+.cm .cact{display:none;gap:8px;margin:2px 4px 0;font-size:11.5px}
+.cm.me .cact{justify-content:flex-end}
+.cm:hover .cact,.cm.sel .cact{display:flex}
+.cm .cact a{color:#4a6fa5;cursor:pointer}.cm .cact a.del{color:#c0392b}
+.cday{align-self:center;font-size:11px;color:#999;margin:4px 0}
+.cin{display:flex;gap:8px;margin-top:10px;align-items:flex-end}
+.cin textarea{flex:1;resize:none;min-height:42px;max-height:140px;border:1px solid var(--line);border-radius:10px;padding:9px 10px;background:#fff}
+.newcnt{display:inline-block;background:#c0392b;color:#fff;border-radius:9px;font-size:11px;padding:0 6px;margin-left:6px;vertical-align:middle}
 </style>
 </head>
 <body>
@@ -358,12 +375,14 @@ function allAlerts() {
 function render() {
   renderNav();
   const m = $('main'); m.textContent = '';
-  const v = { today: viewToday, calendar: viewCalendar, links: viewLinks, templates: viewTemplates, tasks: viewTasks, checks: viewChecks, students: viewStudents, settings: viewSettings }[S.view] || viewToday;
+  const v = { today: viewToday, chat: () => chatPanel(true), calendar: viewCalendar, links: viewLinks, templates: viewTemplates, tasks: viewTasks, checks: viewChecks, students: viewStudents, settings: viewSettings }[S.view] || viewToday;
   m.appendChild(v());
 }
 function renderNav() {
   const open = allAlerts().filter(a => !a.done && a.level === 'high').length;
-  const tabs = [['today', '오늘 챙길 것', open], ['calendar', '달력'], ['tasks', '업무'], ['checks', '정기 점검'], ['students', '수강생']];
+  const tabs = [['today', '오늘 챙길 것', open]];
+  if (isStaff()) tabs.push(['chat', '채팅', chatUnread()]);
+  tabs.push(['calendar', '달력'], ['tasks', '업무'], ['checks', '정기 점검'], ['students', '수강생']);
   if (isStaff()) tabs.push(['templates', '안내문구'], ['links', '바로가기']);
   if (S.data.me.role === '원장') tabs.push(['settings', '설정']);
   const nav = $('nav'); nav.textContent = '';
@@ -416,7 +435,8 @@ function viewToday() {
   if (doneCnt) left.appendChild(el('button', { class: 'btn ghost', onclick: () => { S.showDone = !S.showDone; render(); } }, S.showDone ? '처리한 알림 숨기기' : '처리한 알림 ' + doneCnt + '개 보기'));
 
   const right = el('div', { class: 'stack' });
-  if (isStaff()) right.appendChild(inboxPanel());
+  if (isStaff()) right.appendChild(chatPanel(false));
+  if (isStaff() && S.data.inbox.length) right.appendChild(inboxPanel());
   right.appendChild(myTasksPanel());
   return el('div', { class: 'grid' }, left, right);
 }
@@ -428,8 +448,8 @@ function inboxPanel() {
     ta.disabled = true;
     api('apiAddInbox', v).then(row => { S.data.inbox.push(row); ta.value = ''; render(); toast('메모를 남겼어요'); }).catch(fail).finally(() => ta.disabled = false);
   }
-  const box = el('div', { class: 'panel' }, el('h2', null, '빠른 메모함', el('span', { class: 'n' }, S.data.inbox.length ? '정리 안 된 메모 ' + S.data.inbox.length + '개' : '')),
-    el('div', { class: 'quick' }, ta, el('button', { class: 'btn pri', onclick: save }, '저장')));
+  const box = el('div', { class: 'panel' }, el('h2', null, '이전 빠른 메모', el('span', { class: 'n' }, '정리 안 된 메모 ' + S.data.inbox.length + '개')),
+    el('div', { class: 'muted' }, '이제 메모는 채팅에 남겨 주세요. 남은 메모만 정리하면 이 칸은 사라져요.'));
   const list = el('div', { style: 'margin-top:12px' });
   if (!S.data.inbox.length) list.appendChild(el('div', { class: 'muted' }, '정리할 메모가 없어요.'));
   S.data.inbox.slice().reverse().forEach(m => list.appendChild(el('div', { class: 'memo' },
@@ -442,6 +462,101 @@ function inboxPanel() {
       el('button', { class: 'btn ghost danger', onclick: () => { if (confirm('이 메모를 지울까요?')) resolveInbox(m, 'delete'); } }, '삭제')))));
   box.appendChild(list);
   return box;
+}
+
+/* ---------- 직원 채팅 ---------- */
+function chatSeenTs() { try { return +localStorage.getItem('ts_chat_seen') || 0; } catch (e) { return 0; } }
+function markChatSeen() {
+  const c = S.data && S.data.chat; if (!c || !c.length) return;
+  const last = +c[c.length - 1].ts;
+  if (last > chatSeenTs()) { try { localStorage.setItem('ts_chat_seen', String(last)); } catch (e) {} }
+}
+function chatUnread() {
+  if (!S.data || !S.data.chat) return 0;
+  const seen = chatSeenTs(); const me = S.data.me.name;
+  return S.data.chat.filter(m => +m.ts > seen && m['작성자'] !== me).length;
+}
+function chatPanel(full) {
+  const ta = el('textarea', { rows: 1, placeholder: '메시지나 메모 입력 (Enter 보내기)' });
+  const grow = () => { ta.style.height = 'auto'; ta.style.height = Math.min(ta.scrollHeight, 140) + 'px'; };
+  ta.addEventListener('input', grow);
+  ta.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && e.keyCode !== 229) { e.preventDefault(); send(); } });
+  function send() {
+    const v = ta.value.trim(); if (!v || ta.disabled) return;
+    ta.disabled = true;
+    api('apiSendChat', v).then(r => {
+      ta.value = ''; grow();
+      S.data.chat = (S.data.chat || []).concat([r.msg]); S.data.chatVer = r.ver;
+      renderChatList(true);
+    }).catch(fail).finally(() => { ta.disabled = false; ta.focus(); });
+  }
+  const list = el('div', { class: 'clist', id: 'chatList' });
+  const head = el('h2', null, '직원 채팅', el('span', { class: 'n' }, full ? '' : el('a', { style: 'cursor:pointer;color:var(--sub)', onclick: () => { S.view = 'chat'; render(); } }, '크게 보기')));
+  const p = el('div', { class: 'panel chat' + (full ? ' full' : '') }, head, list,
+    el('div', { class: 'cin' }, ta, el('button', { class: 'btn pri', onclick: send }, '보내기')),
+    el('div', { class: 'muted', style: 'margin-top:6px;font-size:12px' }, '글에 마우스를 올리거나 누르면 "업무로" · "학생 메모로" 옮길 수 있어요.'));
+  setTimeout(() => renderChatList(true), 0);
+  return p;
+}
+function renderChatList(toBottom) {
+  const list = $('chatList'); if (!list) return;
+  const nearBottom = list.scrollHeight - list.scrollTop - list.clientHeight < 60;
+  list.textContent = '';
+  const me = S.data.me.name, boss = S.data.me.role === '원장';
+  const msgs = S.data.chat || [];
+  if (!msgs.length) list.appendChild(el('div', { class: 'cday' }, '아직 대화가 없어요. 첫 글을 남겨 보세요.'));
+  let lastDay = '';
+  msgs.forEach(m => {
+    const day = String(m['일시']).split(' ')[0];
+    if (day !== lastDay) { list.appendChild(el('div', { class: 'cday' }, day)); lastDay = day; }
+    const mine = m['작성자'] === me;
+    const box = el('div', { class: 'cm' + (mine ? ' me' : ''), onclick: e => { if (e.target.tagName !== 'A') box.classList.toggle('sel'); } },
+      el('div', { class: 'who' }, (mine ? '' : m['작성자'] + ' · ') + String(m['일시']).split(' ')[1]),
+      el('div', { class: 'bub' }, m['내용']),
+      m['정리'] ? el('div', { class: 'tag' }, '✓ ' + m['정리']) : null,
+      el('div', { class: 'cact' },
+        el('a', { onclick: () => chatToTask(m) }, '업무로'),
+        el('a', { onclick: () => chatToStudent(m) }, '학생 메모로'),
+        el('a', { onclick: () => copyText(m['내용']).then(() => toast('복사했어요')) }, '복사'),
+        (mine || boss) ? el('a', { class: 'del', onclick: () => deleteChat(m) }, '삭제') : null));
+    list.appendChild(box);
+  });
+  if (toBottom || nearBottom) list.scrollTop = list.scrollHeight;
+  if (document.visibilityState === 'visible') markChatSeen();
+  renderNav();
+}
+function chatAfter(r, msg) { if (r && r.ver) S.data.chatVer = ''; return pollChat().then(() => { closeModal(); toast(msg); }); }
+function chatToTask(m) {
+  const text = el('textarea', null, m['내용']);
+  const owner = el('select', null, userOptions('', true));
+  const due = el('input', { type: 'date' });
+  const imp = el('input', { type: 'checkbox' });
+  openModal('채팅 → 업무로 옮기기', [el('label', null, '내용'), text,
+    el('div', { style: 'display:grid;grid-template-columns:1fr 1fr;gap:10px' }, el('div', null, el('label', null, '책임자'), owner), el('div', null, el('label', null, '마감'), due)),
+    el('label', { style: 'display:flex;gap:6px;align-items:center;color:var(--ink)' }, imp, '중요')],
+    [el('div', { class: 'sp' }), el('button', { class: 'btn', onclick: closeModal }, '취소'),
+     el('button', { class: 'btn pri', onclick: () => api('apiChatMove', m.ts, 'task', { text: text.value, owner: owner.value, due: due.value, important: imp.checked })
+       .then(r => reloadQuiet().then(() => chatAfter(r, '업무로 옮겼어요'))).then(render).catch(fail) }, '업무로 옮기기')]);
+}
+function chatToStudent(m) {
+  const inp = el('input', { type: 'text', list: 'dlStu3', placeholder: '학생 이름' });
+  openModal('채팅 → 학생 메모로 옮기기', [el('div', { class: 'muted', style: 'white-space:pre-wrap' }, m['내용']), el('label', null, '학생'), inp, studentDatalist('dlStu3')],
+    [el('div', { class: 'sp' }), el('button', { class: 'btn', onclick: closeModal }, '취소'),
+     el('button', { class: 'btn pri', onclick: () => { const v = inp.value.trim(); if (!v) return toast('학생을 골라 주세요', true);
+       api('apiChatMove', m.ts, 'student', { student: v }).then(r => chatAfter(r, v + ' 메모로 옮겼어요')).catch(fail); } }, '옮기기')]);
+  setTimeout(() => inp.focus(), 50);
+}
+function deleteChat(m) {
+  if (!confirm('이 글을 지울까요?')) return;
+  api('apiDeleteChat', m.ts).then(r => chatAfter(r, '지웠어요')).catch(fail);
+}
+let chatBusy = false;
+function pollChat() {
+  if (chatBusy || !S.data || !isStaff()) return Promise.resolve();
+  chatBusy = true;
+  return api('apiChatSince', S.data.chatVer || '').then(r => {
+    if (!r.same) { S.data.chat = r.chat || []; S.data.chatVer = r.ver; renderChatList(false); }
+  }).catch(() => {}).finally(() => { chatBusy = false; });
 }
 
 function myTasksPanel() {
@@ -593,7 +708,7 @@ function viewChecks() {
   return el('div', { class: 'panel' }, bar, items.length ? table : el('div', { class: 'empty' }, '점검 항목이 없어요. "+ 점검 항목"으로 추가하세요.'));
 }
 function completeCheck(c) {
-  const memo = el('textarea', { placeholder: '특이사항이 있으면 적어 주세요. (예: 스네어 헤드 교체 필요) — 적으면 빠른 메모함에도 남아요.' });
+  const memo = el('textarea', { placeholder: '특이사항이 있으면 적어 주세요. (예: 스네어 헤드 교체 필요) — 적으면 직원 채팅에도 남아요.' });
   openModal(c['항목'] + ' 점검 완료', [el('div', { class: 'muted' }, (c['장소'] || '') + ' · ' + c['주기일'] + '일마다'), el('label', null, '메모 (선택)'), memo],
     [el('div', { class: 'sp' }), el('button', { class: 'btn', onclick: closeModal }, '취소'),
      el('button', { class: 'btn ok', onclick: () => api('apiCompleteCheck', c.id, memo.value).then(day => { c['마지막점검일'] = day; return memo.value.trim() ? reloadQuiet() : null; }).then(() => { closeModal(); render(); toast('점검 완료로 기록했어요'); }).catch(fail) }, '완료 기록')]);
@@ -1116,6 +1231,8 @@ const Mock = {
         { id: 'e4', '시작일': '2026-12-25', '종료일': '2026-12-25', '제목': '성탄절 휴원', '종류': '휴원', '담당': '', '메모': '', '작성자': '원장', '작성일시': '12/1 10:00' },
       ],
       templates: [],
+      chat: [{ ts: '1', '일시': '12/18 13:55', '작성자': '직원A', '내용': '3번방 드럼 스네어 소리 이상해요', '정리': '' }, { ts: '2', '일시': '12/18 14:02', '작성자': '원장', '내용': '학생H 어머님 연락 — 마감된 줄 아심.\n스케줄 다시 잡아서 알려드려야 함', '정리': '업무로 옮김 · 원장' }],
+      chatVer: 'v1',
       links: [{ id: 'l1', '이름': '결제선생', '주소': 'https://example.com/payssam', '분류': '결제', '고정': '예', '메모': '청구서 보내기' }, { id: 'l2', '이름': '종합자료', '주소': 'https://docs.google.com/spreadsheets/d/example', '분류': '구글 시트', '고정': '', '메모': '' }],
       monthNotes: [{ '월': '2026-12', '내용': '겨울방학 프로그램 홍보 / 입시반 모의고사' }],
       holidays: [{ date: '2026-12-25', name: '크리스마스', off: true }, { date: '2026-12-22', name: '동지', off: false }, { date: '2026-10-03', name: '개천절', off: true }, { date: '2026-10-05', name: '추석 연휴', off: true }, { date: '2026-10-06', name: '추석 연휴', off: true }],
@@ -1138,6 +1255,10 @@ const Mock = {
   apiAddTemplates(list) { return list.map((t, i) => Object.assign({ id: 'p' + i + Date.now() }, t)); },
   apiSaveTemplate(t) { return Object.assign({}, t, { id: t.id || 'p' + Date.now() }); },
   apiDeleteTemplate() { return true; },
+  apiChatSince(v) { return { ver: 'v1', same: true }; },
+  apiSendChat(t) { return { msg: { ts: String(Date.now()), '일시': '12/18 14:30', '작성자': '원장', '내용': t, '정리': '' }, ver: 'v1' }; },
+  apiChatMove() { return { ver: 'v1' }; },
+  apiDeleteChat() { return { ver: 'v1' }; },
   apiSaveMonthNote(k, t) { return t ? { '월': k, '내용': t } : null; },
   apiCheckLog() { return [{ '일시': '12/1 10:12', '처리자': '직원A', '메모': '스네어 헤드 교체 필요' }]; },
 };
@@ -1145,6 +1266,14 @@ const Mock = {
 /* ---------- 시작 ---------- */
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
 if (PREVIEW || loadToken()) reloadAll(); else showLogin();
+// 채팅: 화면을 보고 있을 때만 몇 초마다 새 글 확인 (채팅이 보이면 5초, 아니면 20초)
+let chatTick = 0;
+setInterval(() => {
+  if (!S.data || document.visibilityState !== 'visible' || (!PREVIEW && Date.now() > AUTH.exp - 60000)) return;
+  chatTick++;
+  if ($('chatList') || chatTick % 4 === 0) pollChat();
+}, 5000);
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && S.data) pollChat(); });
 setInterval(() => {
   if (!S.data || $('modalBg').classList.contains('show') || document.visibilityState !== 'visible') return;
   if (!PREVIEW && Date.now() > AUTH.exp - 60000) return;
