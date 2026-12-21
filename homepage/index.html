@@ -1,0 +1,429 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>태성실용음악학원</title>
+<meta name="description" content="서울 동대문구 답십리 태성실용음악학원 — 보컬, 기타, 베이스, 드럼, 피아노, 작곡, 미디, 앙상블 1:1 개인레슨, 취미·전문·입시반">
+<!-- 테스트 기간에는 검색에 안 나오게 막아둠. 오픈할 때 이 줄을 지워요 -->
+<meta name="robots" content="noindex, nofollow">
+<link rel="icon" href="img/logo_black.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@300;400;500;700&family=Cormorant+Garamond:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root{--navy:#0f1d45;--navy2:#1b2d63;--ink:#222;--gray:#666;--line:#e5e5e5;--bg:#f7f7f7;--accent:#1b2d63}
+*{box-sizing:border-box;margin:0;padding:0}
+html{scroll-behavior:smooth}
+body{font-family:'Noto Sans KR',sans-serif;color:var(--ink);line-height:1.7;font-size:15px;background:#fff;word-break:keep-all}
+a{color:inherit;text-decoration:none}
+img{max-width:100%;display:block}
+.wrap{max-width:1200px;margin:0 auto;padding:0 20px}
+
+/* 상단 */
+.topbar{background:#fff;border-bottom:1px solid var(--line);font-size:12px}
+.topbar .wrap{display:flex;justify-content:flex-end;gap:16px;height:34px;align-items:center;color:var(--gray)}
+.topbar a:hover{color:var(--ink)}
+header{position:sticky;top:0;z-index:50;background:#fff;border-bottom:1px solid var(--line)}
+header .wrap{display:flex;align-items:center;justify-content:space-between;height:84px}
+.logo img{height:62px;width:auto}
+nav>ul{display:flex;list-style:none;gap:8px}
+nav>ul>li{position:relative}
+nav>ul>li>a{display:block;padding:30px 22px;font-weight:500;font-size:16px}
+nav>ul>li:hover>a{color:var(--accent)}
+nav .sub{display:none;position:absolute;top:100%;left:50%;transform:translateX(-50%);background:#fff;border:1px solid var(--line);border-top:2px solid var(--accent);list-style:none;min-width:150px;text-align:center;padding:6px 0;box-shadow:0 6px 20px rgba(0,0,0,.06)}
+nav>ul>li:hover .sub{display:block}
+nav .sub a{display:block;padding:8px 14px;font-size:14px;color:var(--gray)}
+nav .sub a:hover{color:var(--accent);background:var(--bg)}
+.burger{display:none;background:none;border:0;width:40px;height:40px;cursor:pointer}
+.burger span{display:block;height:2px;background:var(--navy);margin:7px 6px}
+
+/* 메인 슬라이드 */
+.hero{position:relative;height:560px;overflow:hidden}
+.slide{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;opacity:0;transition:opacity 1s}
+.slide.on{opacity:1}
+.slide.s1{background:#fff;color:#222}
+.slide.s2{background:#4c4c4c;color:#fff}
+.slide h2{font-family:'Cormorant Garamond',serif;font-weight:400;font-size:64px;line-height:1.05;text-align:center}
+.slide h2 small{display:block;font-size:40px}
+.slide img{height:180px;width:auto;margin-top:36px}
+.hero .arrow{position:absolute;top:50%;transform:translateY(-50%);width:44px;height:44px;border:1px solid rgba(128,128,128,.5);background:rgba(255,255,255,.15);cursor:pointer;font-size:22px;color:#888;z-index:2}
+.hero .prev{left:30px}.hero .next{right:30px}
+
+/* 메인 남색 영역 */
+.mainbox{background:radial-gradient(ellipse at 30% 20%,#2a3f80 0%,var(--navy) 55%,#08112b 100%);padding:60px 0}
+.card{background:#fff;padding:34px 36px}
+.card h3{font-size:20px;font-weight:500;margin-bottom:18px}
+.card h3 a:hover{color:var(--accent)}
+.newslist li{list-style:none;display:flex;justify-content:space-between;font-size:14px;padding:5px 0;color:#444}
+.newslist li a:hover{text-decoration:underline}
+.newslist li span{color:#999;font-size:13px}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:20px;margin-top:20px}
+.card .bar{width:34px;height:2px;background:#222;margin:-6px 0 18px}
+.card p{color:var(--gray);font-size:14px}
+.card .more{display:inline-block;margin-top:18px;font-size:13px;border:1px solid #ccc;padding:6px 16px}
+.card .more:hover{border-color:var(--accent);color:var(--accent)}
+.slogan{text-align:center;padding:70px 20px;background:var(--bg)}
+.slogan h3{font-size:26px;font-weight:500;margin-bottom:14px}
+.slogan p{color:var(--gray)}
+
+/* 서브 페이지 */
+.subvisual{height:260px;background:linear-gradient(rgba(10,20,50,.55),rgba(10,20,50,.55)),radial-gradient(ellipse at 70% 30%,#3a4f90,#0f1d45 70%);color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center}
+.subvisual h2{font-size:34px;font-weight:500}
+.subvisual p{font-family:'Cormorant Garamond',serif;font-size:22px;opacity:.85}
+.subnav{border-bottom:1px solid var(--line)}
+.subnav .wrap{display:flex;justify-content:space-between;align-items:center;height:56px;font-size:13px;color:#999}
+.subnav .tabs{display:flex;gap:4px}
+.subnav .tabs a{padding:16px 16px;font-size:14px;color:var(--gray)}
+.subnav .tabs a.on{color:var(--accent);font-weight:500;border-bottom:2px solid var(--accent)}
+.page{padding:70px 0 90px;min-height:50vh}
+.page h3.title{font-size:30px;font-weight:500;text-align:center;margin-bottom:50px}
+.page h3.title:after{content:"";display:block;width:36px;height:2px;background:var(--ink);margin:14px auto 0}
+
+/* 학원소개 */
+.values{display:grid;grid-template-columns:repeat(3,1fr);gap:24px}
+.values .v{border:1px solid var(--line);padding:36px 30px}
+.values .num{font-family:'Cormorant Garamond',serif;font-size:38px;color:var(--accent)}
+.values h4{font-size:22px;letter-spacing:2px;margin:4px 0 10px}
+.values .q{font-weight:500;margin-bottom:12px}
+.values p{color:var(--gray);font-size:14px}
+.closing{text-align:center;margin-top:60px;color:var(--gray)}
+.closing b{display:block;font-family:'Cormorant Garamond',serif;font-size:24px;color:var(--ink);font-weight:500;margin-bottom:10px;letter-spacing:2px}
+
+/* 프로그램 */
+.classes{display:grid;grid-template-columns:repeat(3,1fr);gap:24px}
+.classes .c{background:var(--bg);padding:36px 30px;border-top:3px solid var(--accent)}
+.classes h4{font-size:22px}
+.classes h4 small{display:block;font-family:'Cormorant Garamond',serif;font-size:16px;color:#999;letter-spacing:2px}
+.classes .subj{margin:16px 0 10px;font-weight:500;font-size:14px}
+.classes p{color:var(--gray);font-size:14px;margin-bottom:6px}
+.fee{max-width:640px;margin:50px auto 0;border-collapse:collapse;width:100%;font-size:15px}
+.fee th,.fee td{border-bottom:1px solid var(--line);padding:12px 14px;text-align:left}
+.fee th{background:var(--bg);font-weight:500;width:55%}
+.note{font-size:13px;color:#999;text-align:center;margin-top:10px}
+
+/* 수강과목 */
+.subjects{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
+.subjects div{border:1px solid var(--line);padding:30px;text-align:center}
+.subjects b{display:block;font-size:19px;font-weight:500}
+.subjects span{font-family:'Cormorant Garamond',serif;color:#999;letter-spacing:2px}
+
+/* 강사 */
+.filter{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;margin-bottom:40px}
+.filter button{border:1px solid #ccc;background:#fff;padding:8px 20px;font-size:14px;cursor:pointer;font-family:inherit}
+.filter button.on{background:var(--navy);border-color:var(--navy);color:#fff}
+.teacher{display:grid;grid-template-columns:220px 1fr;gap:40px;padding:40px 0;border-bottom:1px solid var(--line)}
+.teacher .ph{width:220px;height:220px;border-radius:50%;overflow:hidden;background:#eee}
+.teacher .ph img{width:100%;height:100%;object-fit:cover}
+.teacher h4{font-size:22px;font-weight:500;margin-bottom:12px}
+.teacher h4 strong{color:var(--accent);font-weight:500;font-size:16px;margin-left:8px}
+.teacher h5{font-size:15px;margin:14px 0 4px}
+.teacher ul{list-style:none;font-size:14px;color:var(--gray)}
+.teacher li:before{content:"· "}
+.teacher .fold{max-height:260px;overflow:hidden;position:relative}
+.teacher .fold:after{content:"";position:absolute;left:0;right:0;bottom:0;height:60px;background:linear-gradient(transparent,#fff)}
+.teacher .fold.open{max-height:none}.teacher .fold.open:after{display:none}
+.teacher .toggle{margin-top:8px;font-size:13px;border:0;background:none;color:var(--accent);cursor:pointer;font-family:inherit}
+
+/* 게시판 */
+.board{border-top:2px solid var(--ink);list-style:none}
+.board li{display:flex;justify-content:space-between;padding:18px 10px;border-bottom:1px solid var(--line)}
+.board li a:hover{color:var(--accent)}
+.board li span{color:#999;font-size:13px}
+.post h4{font-size:22px;font-weight:500;padding-bottom:14px;border-bottom:2px solid var(--ink)}
+.post .meta{font-size:13px;color:#999;padding:10px 0;border-bottom:1px solid var(--line)}
+.post .body{padding:30px 0;white-space:pre-line;min-height:200px}
+.btn{display:inline-block;background:var(--navy);color:#fff;padding:12px 36px;border:0;font-size:15px;cursor:pointer;font-family:inherit}
+.btn:hover{background:var(--navy2)}
+.btn.line{background:#fff;color:var(--ink);border:1px solid #ccc}
+
+/* 오시는길 */
+.map{width:100%;height:420px;border:0;background:#eee}
+.maplinks{display:flex;gap:8px;margin:14px 0 30px;flex-wrap:wrap}
+.maplinks a{border:1px solid #ccc;padding:8px 16px;font-size:14px}
+.maplinks a:hover{border-color:var(--accent);color:var(--accent)}
+.info{border-top:2px solid var(--ink);width:100%;border-collapse:collapse}
+.info th,.info td{border-bottom:1px solid var(--line);padding:16px 14px;text-align:left;font-size:15px}
+.info th{width:160px;background:var(--bg);font-weight:500}
+
+/* 상담문의 */
+.form{max-width:760px;margin:0 auto;border-top:2px solid var(--ink)}
+.form .row{display:grid;grid-template-columns:150px 1fr;border-bottom:1px solid var(--line)}
+.form label.h{background:var(--bg);padding:16px 14px;font-weight:500;font-size:14px}
+.form label.h em{color:#d33;font-style:normal}
+.form .f{padding:10px 14px;display:flex;flex-wrap:wrap;gap:8px 18px;align-items:center}
+.form input[type=text],.form input[type=tel],.form textarea{width:100%;border:1px solid #ccc;padding:10px;font-size:15px;font-family:inherit}
+.form textarea{height:120px;resize:vertical}
+.form .f label{font-size:14px;display:flex;align-items:center;gap:4px;cursor:pointer}
+.agree{max-width:760px;margin:24px auto;font-size:13px;color:var(--gray)}
+.agree .box{border:1px solid var(--line);padding:14px;height:110px;overflow:auto;background:var(--bg);margin-bottom:10px}
+.center{text-align:center}
+.msg{max-width:760px;margin:16px auto 0;text-align:center;font-size:15px}
+
+/* 시설 */
+.empty{text-align:center;color:#999;padding:60px 0;border:1px dashed #ccc}
+
+/* 아래쪽 */
+.hours{background:var(--navy);color:#fff;text-align:center;padding:44px 20px}
+.hours h4{font-family:'Cormorant Garamond',serif;font-size:24px;letter-spacing:4px;font-weight:500;margin-bottom:10px}
+.hours p{opacity:.9}
+footer{background:#1a1a1a;color:#999;font-size:13px;padding:40px 0}
+footer .wrap{display:flex;gap:40px;align-items:flex-start}
+footer img{height:56px;width:auto;opacity:.8}
+footer .links{margin-top:10px;display:flex;gap:16px}
+footer .links a:hover{color:#fff}
+.kakao{position:fixed;right:24px;top:180px;z-index:40;background:#fee500;border-radius:8px;padding:14px 16px;text-align:center;font-size:12px;box-shadow:0 4px 14px rgba(0,0,0,.15);width:180px}
+.kakao .talk{display:inline-block;background:#3c1e1e;color:#fee500;border-radius:50%;width:38px;height:38px;line-height:38px;font-weight:700;font-size:11px}
+.kakao p{margin:6px 0 8px;color:#3c1e1e;line-height:1.4}
+.kakao a{display:block;background:#3c1e1e;color:#fff;padding:5px;border-radius:4px}
+.kakao .x{position:absolute;top:2px;right:6px;background:none;border:0;cursor:pointer;color:#3c1e1e}
+.totop{position:fixed;right:24px;bottom:24px;width:50px;height:50px;background:var(--navy);color:#fff;border:0;font-size:20px;cursor:pointer;z-index:40}
+.mobilebar{display:none}
+
+/* 핸드폰 화면 */
+@media(max-width:900px){
+  .topbar{display:none}
+  header .wrap{height:64px}
+  .logo img{height:46px}
+  .burger{display:block}
+  nav{display:none;position:absolute;top:64px;left:0;right:0;background:#fff;border-bottom:1px solid var(--line);max-height:calc(100vh - 64px);overflow:auto}
+  nav.open{display:block}
+  nav>ul{flex-direction:column;gap:0}
+  nav>ul>li>a{padding:14px 20px;border-bottom:1px solid var(--line)}
+  nav .sub{display:block;position:static;transform:none;border:0;box-shadow:none;text-align:left;padding:0 0 8px 20px}
+  .hero{height:380px}
+  .slide h2{font-size:40px}.slide h2 small{font-size:26px}
+  .slide img{height:110px;margin-top:24px}
+  .hero .arrow{display:none}
+  .two,.values,.classes,.subjects{grid-template-columns:1fr}
+  .subjects{grid-template-columns:1fr 1fr}
+  .teacher{grid-template-columns:1fr;gap:16px;text-align:left}
+  .teacher .ph{width:160px;height:160px;margin:0 auto}
+  .teacher h4{text-align:center}
+  .subnav .crumb{display:none}
+  .subnav .tabs{overflow-x:auto;width:100%}
+  .subnav .tabs a{white-space:nowrap}
+  .form .row{grid-template-columns:1fr}
+  .form label.h{padding:10px 14px}
+  .info th{width:100px}
+  footer .wrap{flex-direction:column;gap:14px}
+  .kakao{display:none}
+  .mobilebar{display:grid;grid-template-columns:1fr 1fr 1fr;position:fixed;left:0;right:0;bottom:0;z-index:45;background:#fff;border-top:1px solid var(--line)}
+  .mobilebar a{text-align:center;padding:12px 0;font-size:14px;font-weight:500}
+  .mobilebar a.k{background:#fee500}.mobilebar a.c{background:var(--navy);color:#fff}
+  body{padding-bottom:50px}
+  .totop{bottom:64px;width:42px;height:42px}
+}
+</style>
+</head>
+<body>
+
+<div class="topbar"><div class="wrap">
+  <a href="https://instagram.com/taesungmusicacademy" target="_blank" rel="noopener">Instagram</a>
+  <a href="https://blog.naver.com/tsmusic1" target="_blank" rel="noopener">Blog</a>
+  <a href="tel:02-6449-7875">02-6449-7875</a>
+</div></div>
+
+<header><div class="wrap">
+  <a class="logo" href="#/"><img src="img/logo_black.png" alt="태성실용음악학원"></a>
+  <button class="burger" aria-label="메뉴" onclick="document.querySelector('nav').classList.toggle('open')"><span></span><span></span><span></span></button>
+  <nav><ul>
+    <li><a href="#/about">태성실용음악학원</a><ul class="sub"><li><a href="#/about">학원소개</a></li><li><a href="#/facility">시설소개</a></li><li><a href="#/location">오시는길</a></li></ul></li>
+    <li><a href="#/program">교육과정</a><ul class="sub"><li><a href="#/program">프로그램</a></li><li><a href="#/subjects">수강과목</a></li><li><a href="#/teachers">강사소개</a></li></ul></li>
+    <li><a href="#/news">학원소식</a><ul class="sub"><li><a href="#/news">공지 &amp; 소식</a></li></ul></li>
+    <li><a href="#/contact">COMMUNITY</a><ul class="sub"><li><a href="#/contact">상담문의</a></li></ul></li>
+  </ul></nav>
+</div></header>
+
+<main id="app"></main>
+
+<div class="hours"><h4>OPENING HOURS</h4><p>평일 AM 11:00 ~ PM 10:00<br>토요일 AM 9:00 ~ PM 3:00</p></div>
+<footer><div class="wrap">
+  <img src="img/logo_white.png" alt="">
+  <div>
+    주소 : (02624) 서울특별시 동대문구 답십리로 276 4층 태성실용음악학원<br>
+    회사명 : 태성실용음악학원 | 대표 : 지태성 | 사업자등록번호 : 204-93-40299 | Tel : <a href="tel:02-6449-7875">02-6449-7875</a><br>
+    © 태성실용음악학원. All rights reserved.
+    <div class="links"><a href="#/privacy">개인정보처리방침</a><a href="https://instagram.com/taesungmusicacademy" target="_blank" rel="noopener">Instagram</a><a href="https://blog.naver.com/tsmusic1" target="_blank" rel="noopener">Blog</a></div>
+  </div>
+</div></footer>
+
+<div class="kakao" id="kakao"><button class="x" onclick="this.parentNode.remove()" aria-label="닫기">×</button>
+  <span class="talk">TALK</span><p>안녕하세요<br>태성실용음악학원입니다 :)</p>
+  <a href="http://pf.kakao.com/_xcNBxjl" target="_blank" rel="noopener">카카오톡 채널 바로가기</a></div>
+<button class="totop" onclick="scrollTo(0,0)" aria-label="맨 위로">↑</button>
+<div class="mobilebar"><a href="tel:02-6449-7875">전화하기</a><a class="k" href="http://pf.kakao.com/_xcNBxjl" target="_blank" rel="noopener">카톡상담</a><a class="c" href="#/contact">상담신청</a></div>
+
+<script src="teachers.js"></script>
+<script>
+/* ===== 상담 신청이 들어갈 주소 (구글 연결 후 여기에 넣어요) ===== */
+const FORM_URL = '';
+
+/* ===== 학원 소식 (새 글은 맨 위에 추가) ===== */
+const NEWS = [
+  {id:2, date:'2023.05.11', title:'태성실용음악학원 블로그주소 안내입니다', body:'안녕하세요 태성실용음악학원입니다 :)\n\n<a href="https://blog.naver.com/tsmusic1" target="_blank" rel="noopener" style="color:#1b2d63;text-decoration:underline">https://blog.naver.com/tsmusic1</a>'},
+  {id:1, date:'2023.02.23', title:'수강료안내문', body:'* 수강료안내\n\n모든과목(드럼,베이스,기타,피아노,보컬,미디,앙상블) 월4회 주1회 50분수업\n\n취미반(50분) - 180,000\n전문반(50분) - 250,000\n입시반(50분) - 320,000\n그룹레슨(60분) - 100,000\n미디그룹레슨(60분) - 150,000'}
+];
+
+const SUBJECTS = [['보컬','VOCAL'],['기타','GUITAR'],['베이스','BASS'],['드럼','DRUM'],['피아노','PIANO'],['작곡','COMPOSE'],['미디','MIDI'],['앙상블','ENSEMBLE'],['음악이론','THEORY']];
+
+const GROUPS = {
+  about:{name:'태성실용음악학원', tabs:[['about','학원소개'],['facility','시설소개'],['location','오시는길']]},
+  edu:{name:'교육과정', tabs:[['program','프로그램'],['subjects','수강과목'],['teachers','강사소개']]},
+  news:{name:'학원소식', tabs:[['news','공지 & 소식']]},
+  comm:{name:'COMMUNITY', tabs:[['contact','상담문의']]},
+  etc:{name:'안내', tabs:[['privacy','개인정보처리방침']]}
+};
+const PAGE_GROUP = {about:'about',facility:'about',location:'about',program:'edu',subjects:'edu',teachers:'edu',news:'news',contact:'comm',privacy:'etc'};
+
+function esc(s){return s.replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]))}
+function subTop(page,title){
+  const g=GROUPS[PAGE_GROUP[page]];
+  return `<section class="subvisual"><h2>${g.name}</h2><p>Taesung Music Academy</p></section>
+  <div class="subnav"><div class="wrap"><div class="tabs">${g.tabs.map(([k,n])=>`<a href="#/${k}" class="${k===page?'on':''}">${esc(n)}</a>`).join('')}</div>
+  <div class="crumb">HOME &gt; ${g.name} &gt; ${esc(title)}</div></div></div>`;
+}
+
+const PAGES = {
+home(){
+  return `<section class="hero">
+    <div class="slide s1 on"><h2>Taesung<small>Music Academy</small></h2><img src="img/logo_black.png" alt=""></div>
+    <div class="slide s2"><h2>Taesung<small>Music Academy</small></h2><img src="img/logo_white.png" alt=""></div>
+    <button class="arrow prev" onclick="slide(-1)" aria-label="이전">‹</button><button class="arrow next" onclick="slide(1)" aria-label="다음">›</button>
+  </section>
+  <section class="mainbox"><div class="wrap">
+    <div class="card"><h3><a href="#/news">태성실용음악학원 소식 +</a></h3><ul class="newslist">
+      ${NEWS.slice(0,5).map(n=>`<li><a href="#/news/${n.id}">${esc(n.title)}</a><span>${n.date}</span></li>`).join('')}</ul></div>
+    <div class="two">
+      <div class="card"><h3>오시는 길</h3><div class="bar"></div><p><b style="color:#222">태성실용음악학원</b><br>찾아오시는 길입니다.<br>서울 동대문구 답십리로 276 4층</p><a class="more" href="#/location">자세히 보기</a></div>
+      <div class="card"><h3>상담문의</h3><div class="bar"></div><p>태성실용음악의 문을 두드리세요!<br>상담 신청을 남겨주시면 빠르게 연락드릴게요.<br>Tel. 02-6449-7875</p><a class="more" href="#/contact">상담 신청하기</a></div>
+    </div>
+  </div></section>
+  <section class="slogan"><h3>언제나 당신과 함께 하겠습니다.</h3><p>태성실용음악은 여러분의 "꿈"이 되겠습니다.<br>그리고 미래를 "함께" 이끌어 나가겠습니다.<br>태성실용음악은 당신의 "미래"를 응원합니다.</p></section>`;
+},
+about(){
+  return subTop('about','학원소개')+`<section class="page"><div class="wrap"><h3 class="title">학원소개</h3>
+  <div class="values">
+    <div class="v"><div class="num">01</div><h4>DREAM</h4><p class="q">우리의 '꿈'을 펼치기 위한 MUSIC ACADEMY!</p><p>'꿈'을 먹고 '꿈'을 꾸며 자라나는 청소년들, 젊은 나이 '꿈'을 못이뤄 뒤늦게 못다핀 '꿈'을 이루고픈 청년들, 취미로라도 '꿈'의 날개를 펼치고 싶은 장년들, 모두 '태성실용음악학원'으로 오세요. 그 '꿈'을 이룰 수 있도록 최대한 도와드리겠습니다.</p></div>
+    <div class="v"><div class="num">02</div><h4>FUTURE</h4><p class="q">우리의 '미래'를 함께하고 열어갈 MUSIC ACADEMY!</p><p>'준비된 사람이 기회를 얻는다' 라고 모두들 들어보셨나요? '태성실용음악학원'에서 '미래'를 열어갈 사람이 될 준비를 해보세요! 늦었다고 생각했을 때가 가장 빠를 때입니다. 지금 늦었다고 생각해 포기하지 말고 지금부터 '태성실용음악학원'과 '미래'를 함께하세요!</p></div>
+    <div class="v"><div class="num">03</div><h4>FAMILY</h4><p class="q">우리와 '한가족' 처럼 지낼 MUSIC ACADEMY!</p><p>우리 '가족'과 같은 선생님과 함께 편안하고 즐거운 분위기 속에서 좋은 결과를 낼 수 있도록 선생님들 모두가 열심히 노력하고 있으니, '태성실용음악학원' 의 '가족'이 되어보세요!</p></div>
+  </div>
+  <div class="closing"><b>TAESUNG MUSIC ACADEMY</b>언제나 여러분들과 함께 하겠습니다.<br>태성실용음악학원은 여러분의 '꿈'이 되겠습니다.<br>그리고 미래를 '함께' 이끌어 나가겠습니다.<br>태성실용음악학원은 당신의 '미래'를 응원합니다.</div>
+  </div></section>`;
+},
+facility(){
+  return subTop('facility','시설소개')+`<section class="page"><div class="wrap"><h3 class="title">시설소개</h3>
+  <div class="empty">시설 사진을 준비 중입니다.</div></div></section>`;
+},
+location(){
+  const q=encodeURIComponent('서울특별시 동대문구 답십리로 276');
+  return subTop('location','오시는길')+`<section class="page"><div class="wrap"><h3 class="title">오시는길</h3>
+  <iframe class="map" loading="lazy" src="https://maps.google.com/maps?q=${q}&z=17&output=embed" title="지도"></iframe>
+  <div class="maplinks">
+    <a href="https://map.naver.com/p/search/${encodeURIComponent('태성실용음악학원')}" target="_blank" rel="noopener">네이버 지도로 보기</a>
+    <a href="https://map.kakao.com/?q=${encodeURIComponent('태성실용음악학원')}" target="_blank" rel="noopener">카카오맵으로 보기</a>
+  </div>
+  <table class="info"><tr><th>주소</th><td>(우:02624) 서울특별시 동대문구 답십리로 276 4층 태성실용음악학원</td></tr>
+  <tr><th>문의전화</th><td><a href="tel:02-6449-7875">02-6449-7875</a></td></tr>
+  <tr><th>운영시간</th><td>평일 오전 11:00 ~ 오후 10:00 / 토요일 오전 9:00 ~ 오후 3:00</td></tr></table>
+  </div></section>`;
+},
+program(){
+  const box=(t,e,subj,ps)=>`<div class="c"><h4><small>${e}</small>${t}</h4><p class="subj">수강과목 : ${subj}</p>${ps.map(p=>`<p>${p}</p>`).join('')}</div>`;
+  return subTop('program','프로그램')+`<section class="page"><div class="wrap"><h3 class="title">TAESUNG MUSIC ACADEMY CLASS</h3>
+  <div class="classes">
+    ${box('취미과정','CLASS','기타, 베이스, 보컬, 피아노, 드럼, 작곡, 앙상블',['수업진행은 개인레슨 1:1 레슨으로 진행됩니다.','선생님과 1:1 개인레슨으로 학생에게 부족한 부분을 잡아서 체계적인 레슨이 진행되며, 수강생이 하고싶은 곡들을 선생님과 상의하여 맞춤 레슨받는 형식으로 진행됩니다.'])}
+    ${box('전문과정 (입시과정)','CLASS','기타, 베이스, 보컬, 피아노, 드럼, 작곡, 미디, 앙상블',['수업진행은 개인레슨 1:1 레슨으로 진행됩니다.','실용음악과 진학 또는 전문적으로 배우길 희망하는 클래스입니다.','실용음악 입시준비 과정으로 기초부터 학생의 수준에 맞게 레슨이 진행되거나, 전문반 과정으로 프로뮤지션이 되기위한 레슨으로 진행됩니다.'])}
+    ${box('그룹레슨','CLASS','기타, 베이스, 보컬, 피아노, 드럼, 작곡, 미디, 앙상블',['수업진행은 그룹레슨으로 진행됩니다.','다른사람의 연주도 보면서 동기부여가 되고, 혼자연습하는것보다 그룹레슨으로 같이 재미있게 수업할수있는 레슨으로 진행됩니다.'])}
+  </div>
+  <div class="center" style="margin-top:50px"><a class="btn" href="#/contact">상담 신청하기</a></div>
+  </div></section>`;
+},
+subjects(){
+  return subTop('subjects','수강과목')+`<section class="page"><div class="wrap"><h3 class="title">수강과목</h3>
+  <div class="subjects">${SUBJECTS.map(([k,e])=>`<div><b>${k}</b><span>${e}</span></div>`).join('')}</div>
+  <p class="note" style="margin-top:30px">모든 과목 1:1 개인레슨 · 취미반 / 전문반 / 입시반 · 그룹레슨</p>
+  </div></section>`;
+},
+teachers(){
+  const cats=[['all','ALL'],['vocal','VOCAL'],['guitar','GUITAR'],['bass','BASS'],['drum','DRUM'],['piano','PIANO'],['midi','MIDI / COMPOSE']];
+  const body=t=>{let h='',open=false;t.body.trim().split('\n').forEach(l=>{l=l.trim();if(!l)return;if(l.startsWith('## ')){if(open){h+='</ul>';open=false}h+=`<h5>${esc(l.slice(3))}</h5>`}else{if(!open){h+='<ul>';open=true}h+=`<li>${esc(l.replace(/^- /,''))}</li>`}});if(open)h+='</ul>';return h};
+  return subTop('teachers','강사소개')+`<section class="page"><div class="wrap"><h3 class="title">강사소개</h3>
+  <div class="filter">${cats.map(([k,n])=>`<button data-c="${k}" class="${k==='all'?'on':''}">${n}</button>`).join('')}</div>
+  <div id="tlist">${TEACHERS.map(t=>`<div class="teacher" data-cat="${t.cat}"><div class="ph"><img loading="lazy" src="img/teachers/${t.img}.jpg" alt="${esc(t.name)} 선생님"></div>
+    <div><h4>${esc(t.name)} 선생님<strong>${esc(t.role)}</strong></h4><div class="fold">${body(t)}</div><button class="toggle">더보기 ▼</button></div></div>`).join('')}</div>
+  </div></section>`;
+},
+news(id){
+  if(id){const n=NEWS.find(x=>String(x.id)===id); if(n) return subTop('news','공지 & 소식')+`<section class="page"><div class="wrap"><div class="post"><h4>${esc(n.title)}</h4><div class="meta">태성실용음악학원 | ${n.date}</div><div class="body">${n.body}</div></div><a class="btn line" href="#/news">목록</a></div></section>`;}
+  return subTop('news','공지 & 소식')+`<section class="page"><div class="wrap"><h3 class="title">공지 &amp; 소식</h3>
+  <ul class="board">${NEWS.map(n=>`<li><a href="#/news/${n.id}">${esc(n.title)}</a><span>${n.date}</span></li>`).join('')}</ul></div></section>`;
+},
+contact(){
+  const chk=(name,arr,type='checkbox')=>arr.map(v=>`<label><input type="${type}" name="${name}" value="${v}"> ${v}</label>`).join('');
+  return subTop('contact','상담문의')+`<section class="page"><div class="wrap"><h3 class="title">상담문의</h3>
+  <form id="cform" onsubmit="return sendForm(event)">
+  <div class="form">
+    <div class="row"><label class="h">이름 <em>*</em></label><div class="f"><input type="text" name="이름" required maxlength="30"></div></div>
+    <div class="row"><label class="h">성별</label><div class="f">${chk('성별',['남자','여자'],'radio')}</div></div>
+    <div class="row"><label class="h">나이</label><div class="f"><input type="text" name="나이" maxlength="10" style="max-width:140px"></div></div>
+    <div class="row"><label class="h">연락처 <em>*</em></label><div class="f"><input type="tel" name="연락처" required placeholder="010-0000-0000" maxlength="20"></div></div>
+    <div class="row"><label class="h">수강과목</label><div class="f">${chk('수강과목',['보컬','피아노','베이스','기타','드럼','앙상블','미디','작곡'])}</div></div>
+    <div class="row"><label class="h">수강클래스</label><div class="f">${chk('수강클래스',['취미반','전문반','입시반'])}</div></div>
+    <div class="row"><label class="h">문의내용</label><div class="f"><textarea name="문의내용" maxlength="1000"></textarea></div></div>
+  </div>
+  <div class="agree"><b>개인정보 수집 및 이용에 관한 안내</b><div class="box">
+    1. 수집 항목 : 이름, 성별, 나이, 연락처, 문의내용<br>2. 수집 목적 : 수강 상담 및 안내 연락<br>3. 보관 기간 : 상담 완료 후 1년 (요청 시 즉시 삭제)<br>4. 동의를 거부할 수 있으며, 거부 시 온라인 상담 신청이 어렵습니다. 전화(02-6449-7875)로도 상담 가능합니다.
+  </div><label><input type="checkbox" name="동의" required> 개인정보 수집 및 이용에 대해 동의합니다.</label></div>
+  <input type="text" name="website" tabindex="-1" autocomplete="off" style="position:absolute;left:-9999px" aria-hidden="true">
+  <div class="center"><button class="btn" type="submit" id="sbtn">상담접수</button></div>
+  <div class="msg" id="fmsg"></div>
+  </form></div></section>`;
+},
+privacy(){
+  return subTop('privacy','개인정보처리방침')+`<section class="page"><div class="wrap" style="max-width:800px"><h3 class="title">개인정보처리방침</h3>
+  <p>태성실용음악학원(이하 '학원')은 상담 신청을 위해 아래와 같이 개인정보를 처리합니다.</p><br>
+  <p><b>1. 수집 항목</b><br>이름, 성별, 나이, 연락처, 문의내용</p><br>
+  <p><b>2. 수집 목적</b><br>수강 상담 및 안내 연락</p><br>
+  <p><b>3. 보관 기간</b><br>상담 완료 후 1년간 보관하며, 기간이 지나거나 본인이 요청하면 지체 없이 삭제합니다.</p><br>
+  <p><b>4. 제3자 제공</b><br>수집한 개인정보는 다른 곳에 제공하지 않습니다.</p><br>
+  <p><b>5. 문의</b><br>개인정보 관련 문의 : 태성실용음악학원 02-6449-7875</p>
+  </div></section>`;
+}
+};
+
+let si=0,timer;
+function slide(d){const s=document.querySelectorAll('.slide');if(!s.length)return;s[si].classList.remove('on');si=(si+d+s.length)%s.length;s[si].classList.add('on');clearInterval(timer);timer=setInterval(()=>slide(1),5000)}
+
+function route(){
+  const [page,id]=location.hash.replace(/^#\/?/,'').split('/');
+  const p=PAGES[page]?page:'home';
+  document.getElementById('app').innerHTML=PAGES[p](id);
+  document.querySelector('nav').classList.remove('open');
+  window.scrollTo(0,0);
+  clearInterval(timer); si=0; if(p==='home') timer=setInterval(()=>slide(1),5000);
+  if(p==='teachers'){
+    document.querySelectorAll('.filter button').forEach(b=>b.onclick=()=>{document.querySelectorAll('.filter button').forEach(x=>x.classList.toggle('on',x===b));const c=b.dataset.c;document.querySelectorAll('.teacher').forEach(t=>t.style.display=(c==='all'||t.dataset.cat.split(' ').includes(c))?'':'none')});
+    document.querySelectorAll('.teacher').forEach(t=>{const f=t.querySelector('.fold'),b=t.querySelector('.toggle');if(f.scrollHeight<=270){b.remove();f.classList.add('open');return}b.onclick=()=>{f.classList.toggle('open');b.textContent=f.classList.contains('open')?'접기 ▲':'더보기 ▼'}});
+  }
+}
+window.addEventListener('hashchange',route); route();
+
+async function sendForm(e){
+  e.preventDefault();
+  const f=e.target, msg=document.getElementById('fmsg'), btn=document.getElementById('sbtn');
+  if(f.website.value) return false;
+  const fd=new FormData(f), data={};
+  for(const [k,v] of fd){ if(k==='website'||k==='동의')continue; data[k]=data[k]?data[k]+', '+v:v }
+  if(!FORM_URL){ msg.innerHTML='<b>[테스트 중]</b> 상담 신청이 잘 입력됐어요. 아직 알림 연결 전이라 실제로 보내지지는 않았어요.<br><small style="color:#999">'+esc(JSON.stringify(data))+'</small>'; return false }
+  btn.disabled=true; btn.textContent='보내는 중...';
+  try{
+    await fetch(FORM_URL,{method:'POST',mode:'no-cors',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(data)});
+    f.reset(); msg.innerHTML='상담 신청이 접수되었습니다. 빠르게 연락드릴게요. 감사합니다 :)';
+  }catch(err){ msg.innerHTML='전송에 실패했어요. 전화(02-6449-7875)나 카카오톡으로 문의해 주세요.' }
+  btn.disabled=false; btn.textContent='상담접수';
+  return false;
+}
+</script>
+</body>
+</html>
