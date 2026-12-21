@@ -1,0 +1,313 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>홈페이지 관리 | 태성실용음악학원</title>
+<link rel="icon" href="../img/logo_black.png">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700&display=swap" rel="stylesheet">
+<script src="https://accounts.google.com/gsi/client" async defer></script>
+<style>
+:root{--navy:#0f1d45;--line:#e3e3e3;--bg:#f5f6f8;--gray:#666;--red:#c83737;--green:#2a8a4a}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:'Noto Sans KR',sans-serif;background:var(--bg);color:#222;font-size:15px;line-height:1.6}
+button,input,textarea,select{font-family:inherit;font-size:15px}
+header{background:var(--navy);color:#fff;display:flex;align-items:center;justify-content:space-between;padding:0 20px;height:58px;position:sticky;top:0;z-index:10}
+header b{font-weight:500}
+header a,header button{color:#fff;background:none;border:1px solid rgba(255,255,255,.4);padding:5px 12px;border-radius:4px;cursor:pointer;font-size:13px;text-decoration:none;margin-left:6px}
+.login{max-width:420px;margin:90px auto;background:#fff;padding:40px 30px;text-align:center;border-radius:8px;box-shadow:0 4px 20px rgba(0,0,0,.06)}
+.login img{height:80px;margin:0 auto 14px;display:block}
+.login h1{font-size:20px;font-weight:500;margin-bottom:6px}
+.login p{color:var(--gray);font-size:14px;margin-bottom:24px}
+#gbtn{display:flex;justify-content:center}
+.err{color:var(--red);font-size:14px;margin-top:14px}
+nav{display:flex;gap:4px;background:#fff;border-bottom:1px solid var(--line);padding:0 12px;overflow-x:auto;position:sticky;top:58px;z-index:9}
+nav button{background:none;border:0;padding:14px 14px;cursor:pointer;color:var(--gray);white-space:nowrap;border-bottom:2px solid transparent}
+nav button.on{color:var(--navy);font-weight:700;border-bottom-color:var(--navy)}
+main{max-width:900px;margin:0 auto;padding:24px 16px 120px}
+h2{font-size:20px;font-weight:500;margin-bottom:4px}
+.help{color:var(--gray);font-size:13px;margin-bottom:18px}
+.card{background:#fff;border:1px solid var(--line);border-radius:8px;padding:16px;margin-bottom:12px}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.row .grow{flex:1;min-width:0}
+label.f{display:block;font-size:13px;color:var(--gray);margin:10px 0 4px}
+input[type=text],input[type=date],textarea,select{width:100%;border:1px solid #ccc;border-radius:4px;padding:9px 10px;background:#fff}
+textarea{min-height:120px;resize:vertical}
+.btn{background:var(--navy);color:#fff;border:0;border-radius:4px;padding:9px 18px;cursor:pointer}
+.btn.line{background:#fff;color:#222;border:1px solid #ccc}
+.btn.red{background:#fff;color:var(--red);border:1px solid #e3b5b5}
+.btn.sm{padding:5px 10px;font-size:13px}
+.btn:disabled{opacity:.5;cursor:default}
+.title{font-weight:500}
+.muted{color:#999;font-size:13px}
+.thumb{width:64px;height:64px;border-radius:50%;object-fit:cover;background:#eee;flex:none}
+.sq{width:120px;height:90px;object-fit:cover;background:#eee;border-radius:4px;flex:none}
+.bar{position:fixed;left:0;right:0;bottom:0;background:#fff;border-top:1px solid var(--line);padding:12px 16px;display:flex;justify-content:center;gap:10px;align-items:center;z-index:20}
+.bar .state{font-size:14px;color:var(--gray)}
+.bar .state.dirty{color:var(--red);font-weight:500}
+.toast{position:fixed;left:50%;top:70px;transform:translateX(-50%);background:#222;color:#fff;padding:10px 18px;border-radius:6px;z-index:50;font-size:14px;display:none}
+.cat{display:inline-flex;gap:4px;align-items:center;margin-right:10px;font-size:14px}
+.consult.done{opacity:.55}
+.consult .msg{white-space:pre-wrap;background:var(--bg);padding:8px 10px;border-radius:4px;margin-top:6px;font-size:14px}
+.badge{display:inline-block;font-size:12px;padding:1px 8px;border-radius:10px;background:#e8ecf6;color:var(--navy);margin-left:6px}
+.badge.ok{background:#e3f3e8;color:var(--green)}
+.switch{display:flex;align-items:center;gap:8px;font-size:15px;cursor:pointer}
+.switch input{width:20px;height:20px}
+table.fees{width:100%;border-collapse:collapse}
+table.fees td{padding:4px}
+.notice{background:#fff8e1;border:1px solid #f0dc9b;padding:12px 14px;border-radius:6px;font-size:14px;margin-bottom:16px}
+</style>
+</head>
+<body>
+<div id="root"></div>
+<div class="toast" id="toast"></div>
+<script src="../teachers.js?v=3"></script>
+<script src="../data.js?v=3"></script>
+<script>
+const CFG = window.HP_CONFIG;
+let token = sessionStorage.getItem('hp_token') || '';
+let me = sessionStorage.getItem('hp_me') || '';
+let DATA = null, tab = 'news', dirty = {};
+const $ = s => document.querySelector(s);
+const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const src = u => !u ? '' : /^(https?:|data:)/.test(u) ? u : '../' + u;
+function toast(t, ms = 2200) { const e = $('#toast'); e.textContent = t; e.style.display = 'block'; clearTimeout(e._t); e._t = setTimeout(() => e.style.display = 'none', ms); }
+
+async function api(action, extra = {}) {
+  if (!CFG.API_URL) throw new Error('아직 홈페이지 엔진이 연결되지 않았어요');
+  const r = await fetch(CFG.API_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(Object.assign({ action, token }, extra)) });
+  const j = await r.json();
+  if (!j.ok) {
+    if (/로그인/.test(j.error || '')) { logout(true); }
+    throw new Error(j.error || '실패했어요');
+  }
+  return j;
+}
+
+/* ---------- 로그인 ---------- */
+function showLogin(err) {
+  $('#root').innerHTML = `<div class="login"><img src="../img/logo_black.png" alt=""><h1>홈페이지 관리</h1>
+  <p>관리자 구글 계정으로 로그인해 주세요.</p><div id="gbtn"></div>
+  ${!CFG.API_URL ? '<div class="err">아직 홈페이지 엔진이 연결되지 않았어요. (연결 후 사용할 수 있어요)</div>' : ''}
+  ${err ? `<div class="err">${esc(err)}</div>` : ''}</div>`;
+  const draw = () => {
+    if (!window.google || !google.accounts) return setTimeout(draw, 200);
+    google.accounts.id.initialize({ client_id: CFG.CLIENT_ID, callback: onLogin, auto_select: true });
+    google.accounts.id.renderButton($('#gbtn'), { theme: 'outline', size: 'large', text: 'signin_with', locale: 'ko' });
+  };
+  draw();
+}
+async function onLogin(res) {
+  token = res.credential;
+  try {
+    const j = await api('whoami');
+    me = j.email; sessionStorage.setItem('hp_token', token); sessionStorage.setItem('hp_me', me);
+    await load();
+  } catch (e) { token = ''; showLogin(e.message); }
+}
+function logout(expired) {
+  token = ''; me = ''; sessionStorage.removeItem('hp_token'); sessionStorage.removeItem('hp_me');
+  if (window.google && google.accounts) google.accounts.id.disableAutoSelect();
+  showLogin(expired ? '로그인이 만료됐어요. 다시 로그인해 주세요.' : '');
+}
+
+async function load() {
+  $('#root').innerHTML = '<div class="login"><p>불러오는 중...</p></div>';
+  const j = await api('get');
+  const base = JSON.parse(JSON.stringify(window.DEFAULT_DATA));
+  DATA = Object.assign(base, j.data || {});
+  DATA._fromSheet = Object.keys(j.data || {});
+  frame();
+}
+
+/* ---------- 화면 틀 ---------- */
+const TABS = [['news', '공지 & 소식'], ['consult', '상담 신청'], ['teachers', '강사 소개'], ['facility', '시설 사진'], ['fees', '수강료'], ['popup', '첫 화면 팝업']];
+function frame() {
+  $('#root').innerHTML = `<header><b>홈페이지 관리</b><div><a href="../" target="_blank">홈페이지 보기</a><button onclick="logout()">로그아웃</button></div></header>
+  <nav>${TABS.map(([k, n]) => `<button data-t="${k}" class="${k === tab ? 'on' : ''}">${n}</button>`).join('')}</nav>
+  <main id="main"></main>
+  <div class="bar" id="bar"></div>`;
+  document.querySelectorAll('nav button').forEach(b => b.onclick = () => {
+    if (dirty[tab] && !confirm('저장하지 않은 내용이 있어요. 그래도 다른 메뉴로 갈까요?')) return;
+    if (dirty[tab]) { delete dirty[tab]; load().then(() => { tab = b.dataset.t; frame(); }); return; }
+    tab = b.dataset.t; frame();
+  });
+  render();
+}
+function bar() {
+  if (tab === 'consult') { $('#bar').style.display = 'none'; return; }
+  $('#bar').style.display = 'flex';
+  $('#bar').innerHTML = `<span class="state ${dirty[tab] ? 'dirty' : ''}">${dirty[tab] ? '저장 안 된 변경이 있어요' : '저장된 상태예요'}</span>
+  <button class="btn" id="savebtn" ${dirty[tab] ? '' : 'disabled'}>저장하고 홈페이지에 반영</button>`;
+  $('#savebtn').onclick = save;
+}
+function touch() { dirty[tab] = true; bar(); }
+async function save() {
+  const b = $('#savebtn'); b.disabled = true; b.textContent = '저장 중...';
+  try { await api('save', { key: tab, value: DATA[tab] }); delete dirty[tab]; toast('저장했어요. 홈페이지에 반영됐어요.'); }
+  catch (e) { toast('저장 실패: ' + e.message, 4000); }
+  bar();
+}
+window.addEventListener('beforeunload', e => { if (Object.keys(dirty).length) { e.preventDefault(); e.returnValue = ''; } });
+
+function render() { ({ news: rNews, consult: rConsult, teachers: rTeachers, facility: rFacility, fees: rFees, popup: rPopup })[tab](); bar(); }
+function move(arr, i, d) { const j = i + d; if (j < 0 || j >= arr.length) return; [arr[i], arr[j]] = [arr[j], arr[i]]; touch(); render(); }
+
+/* 사진 줄여서 올리기 */
+function pickImage(max, cb) {
+  const inp = document.createElement('input'); inp.type = 'file'; inp.accept = 'image/*';
+  inp.onchange = async () => {
+    const file = inp.files[0]; if (!file) return;
+    toast('사진 올리는 중...', 20000);
+    try {
+      const img = await new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = no; i.src = URL.createObjectURL(file); });
+      const s = Math.min(1, max / Math.max(img.width, img.height));
+      const c = document.createElement('canvas'); c.width = Math.round(img.width * s); c.height = Math.round(img.height * s);
+      const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); x.drawImage(img, 0, 0, c.width, c.height);
+      const j = await api('upload', { name: file.name, dataUrl: c.toDataURL('image/jpeg', 0.86) });
+      toast('사진을 올렸어요. 저장을 눌러야 홈페이지에 반영돼요.'); cb(j.url);
+    } catch (e) { toast('사진 올리기 실패: ' + e.message, 4000); }
+  };
+  inp.click();
+}
+
+/* ---------- 공지 ---------- */
+let editNews = null;
+function rNews() {
+  const list = DATA.news;
+  if (editNews) {
+    const n = editNews;
+    $('#main').innerHTML = `<h2>${n._new ? '새 글 쓰기' : '글 고치기'}</h2><p class="help">인터넷 주소(https://...)를 적으면 홈페이지에서 누를 수 있는 링크가 돼요.</p>
+    <div class="card"><label class="f">제목</label><input type="text" id="nt" value="${esc(n.title)}">
+    <label class="f">날짜</label><input type="text" id="nd" value="${esc(n.date)}" placeholder="2026.12.21" style="max-width:200px">
+    <label class="f">내용</label><textarea id="nb" style="min-height:260px">${esc(n.body)}</textarea>
+    <div class="row" style="margin-top:14px"><button class="btn" id="nok">확인</button><button class="btn line" id="ncancel">취소</button></div></div>`;
+    $('#nok').onclick = () => {
+      const t = $('#nt').value.trim(); if (!t) return toast('제목을 적어주세요');
+      const item = { id: n.id, date: $('#nd').value.trim(), title: t, body: $('#nb').value };
+      if (n._new) list.unshift(item); else list[list.findIndex(x => x.id === n.id)] = item;
+      editNews = null; touch(); render(); toast('확인했어요. 아래 저장 버튼을 눌러야 반영돼요.');
+    };
+    $('#ncancel').onclick = () => { editNews = null; render(); };
+    return;
+  }
+  $('#main').innerHTML = `<h2>공지 &amp; 소식</h2><p class="help">맨 위 글이 홈페이지 첫 화면에도 먼저 나와요. 고친 뒤에는 꼭 아래 <b>저장</b>을 눌러주세요.</p>
+  <div style="margin-bottom:12px"><button class="btn" id="nnew">+ 새 글 쓰기</button></div>
+  ${list.map((n, i) => `<div class="card"><div class="row"><div class="grow"><div class="title">${esc(n.title)}</div><div class="muted">${esc(n.date)}</div></div>
+  <button class="btn line sm" data-up="${i}">▲</button><button class="btn line sm" data-dn="${i}">▼</button>
+  <button class="btn line sm" data-ed="${i}">고치기</button><button class="btn red sm" data-del="${i}">삭제</button></div></div>`).join('') || '<div class="card muted">글이 없어요.</div>'}`;
+  $('#nnew').onclick = () => { const d = new Date(); editNews = { _new: true, id: Date.now(), title: '', body: '', date: `${d.getFullYear()}.${String(d.getMonth() + 1).padStart(2, '0')}.${String(d.getDate()).padStart(2, '0')}` }; render(); };
+  hook(list, i => { editNews = Object.assign({}, list[i]); render(); }, i => confirm(`"${list[i].title}" 글을 지울까요?`));
+}
+function hook(list, onEdit, askDel) {
+  document.querySelectorAll('[data-up]').forEach(b => b.onclick = () => move(list, +b.dataset.up, -1));
+  document.querySelectorAll('[data-dn]').forEach(b => b.onclick = () => move(list, +b.dataset.dn, 1));
+  document.querySelectorAll('[data-ed]').forEach(b => b.onclick = () => onEdit(+b.dataset.ed));
+  document.querySelectorAll('[data-del]').forEach(b => b.onclick = () => { const i = +b.dataset.del; if (askDel(i)) { list.splice(i, 1); touch(); render(); } });
+}
+
+/* ---------- 상담 신청 ---------- */
+async function rConsult() {
+  $('#main').innerHTML = '<h2>상담 신청</h2><p class="help">홈페이지에서 들어온 상담 신청이에요. 최근 것이 위에 있어요. 구글 시트 "태성 홈페이지 관리"에도 똑같이 쌓여요.</p><div class="card muted">불러오는 중...</div>';
+  try {
+    const j = await api('consults');
+    $('#main').innerHTML = '<h2>상담 신청</h2><p class="help">연락을 마친 신청은 "연락 완료"를 눌러 표시해 두세요.</p>' + (j.rows.map(r => `
+    <div class="card consult ${r.done ? 'done' : ''}"><div class="row"><div class="grow"><span class="title">${esc(r.name)}</span>
+    <a href="tel:${esc(r.phone)}" style="margin-left:8px">${esc(r.phone)}</a>${r.done ? '<span class="badge ok">연락 완료</span>' : '<span class="badge">새 신청</span>'}
+    <div class="muted">${esc(r.at)} · ${esc([r.gender, r.age && r.age + '세', r.subject, r.cls].filter(Boolean).join(' · '))}</div></div>
+    <button class="btn ${r.done ? 'line' : ''} sm" data-row="${r.row}" data-done="${r.done ? 0 : 1}">${r.done ? '되돌리기' : '연락 완료'}</button></div>
+    ${r.msg ? `<div class="msg">${esc(r.msg)}</div>` : ''}</div>`).join('') || '<div class="card muted">아직 들어온 신청이 없어요.</div>');
+    document.querySelectorAll('[data-row]').forEach(b => b.onclick = async () => {
+      b.disabled = true;
+      try { await api('consultDone', { row: +b.dataset.row, done: b.dataset.done === '1' }); rConsult(); } catch (e) { toast(e.message); b.disabled = false; }
+    });
+  } catch (e) { $('#main').innerHTML += `<div class="err">${esc(e.message)}</div>`; }
+}
+
+/* ---------- 강사 ---------- */
+const CATS = [['vocal', '보컬'], ['guitar', '기타'], ['bass', '베이스'], ['drum', '드럼'], ['piano', '피아노'], ['midi', '미디/작곡']];
+let editT = null;
+function rTeachers() {
+  const list = DATA.teachers;
+  if (editT) {
+    const t = editT, cats = (t.cat || '').split(' ');
+    $('#main').innerHTML = `<h2>${t._new ? '선생님 추가' : '선생님 정보 고치기'}</h2>
+    <div class="card"><div class="row"><img class="thumb" id="tph" src="${esc(src(t.img))}" style="width:96px;height:96px"><button class="btn line" id="tup">사진 바꾸기</button></div>
+    <label class="f">이름 (선생님은 자동으로 붙어요)</label><input type="text" id="tn" value="${esc(t.name)}">
+    <label class="f">담당 (영어로 보여요. 예: Vocal / Midi)</label><input type="text" id="tr" value="${esc(t.role)}">
+    <label class="f">강사소개 메뉴에서 어떤 버튼을 눌렀을 때 나올까요?</label><div>${CATS.map(([k, n]) => `<label class="cat"><input type="checkbox" value="${k}" ${cats.includes(k) ? 'checked' : ''}> ${n}</label>`).join('')}</div>
+    <label class="f">경력 — 한 줄에 하나씩 적어요. 소제목은 맨 앞에 ## 를 붙여요 (예: ## 주요 활동)</label>
+    <textarea id="tb" style="min-height:300px">${esc(String(t.body || '').trim().split('\n').map(l => l.trim().replace(/^- /, '')).join('\n'))}</textarea>
+    <div class="row" style="margin-top:14px"><button class="btn" id="tok">확인</button><button class="btn line" id="tcancel">취소</button></div></div>`;
+    $('#tup').onclick = () => pickImage(600, url => { t.img = url; $('#tph').src = url; });
+    $('#tok').onclick = () => {
+      const name = $('#tn').value.trim().replace(/\s*선생님$/, ''); if (!name) return toast('이름을 적어주세요');
+      const cat = [...document.querySelectorAll('.cat input:checked')].map(x => x.value).join(' ');
+      const body = $('#tb').value.split('\n').map(l => l.trim()).filter(Boolean).map(l => l.startsWith('##') ? '## ' + l.replace(/^#+\s*/, '') : '- ' + l).join('\n');
+      const item = { cat, img: t.img || '', name, role: $('#tr').value.trim(), body };
+      if (t._new) list.push(item); else list[t._i] = item;
+      editT = null; touch(); render(); toast('확인했어요. 아래 저장 버튼을 눌러야 반영돼요.');
+    };
+    $('#tcancel').onclick = () => { editT = null; render(); };
+    return;
+  }
+  $('#main').innerHTML = `<h2>강사 소개</h2><p class="help">▲▼ 로 홈페이지에 나오는 순서를 바꿀 수 있어요.</p>
+  <div style="margin-bottom:12px"><button class="btn" id="tnew">+ 선생님 추가</button></div>
+  ${list.map((t, i) => `<div class="card"><div class="row"><img class="thumb" src="${esc(src(t.img))}" loading="lazy"><div class="grow"><div class="title">${esc(t.name)} 선생님</div><div class="muted">${esc(t.role)}</div></div>
+  <button class="btn line sm" data-up="${i}">▲</button><button class="btn line sm" data-dn="${i}">▼</button>
+  <button class="btn line sm" data-ed="${i}">고치기</button><button class="btn red sm" data-del="${i}">삭제</button></div></div>`).join('')}`;
+  $('#tnew').onclick = () => { editT = { _new: true, cat: '', img: '', name: '', role: '', body: '' }; render(); };
+  hook(list, i => { editT = Object.assign({ _i: i }, list[i]); render(); }, i => confirm(`${list[i].name} 선생님을 홈페이지에서 뺄까요?`));
+}
+
+/* ---------- 시설 사진 ---------- */
+function rFacility() {
+  const list = DATA.facility;
+  $('#main').innerHTML = `<h2>시설 사진</h2><p class="help">연습실, 레슨실 사진을 올려주세요. 사진 밑에 짧은 설명(예: 드럼 레슨실)을 달 수 있어요.</p>
+  <div style="margin-bottom:12px"><button class="btn" id="fnew">+ 사진 올리기</button></div>
+  ${list.map((f, i) => `<div class="card"><div class="row"><img class="sq" src="${esc(src(f.img))}"><div class="grow"><input type="text" data-cap="${i}" value="${esc(f.caption || '')}" placeholder="사진 설명 (없어도 돼요)"></div>
+  <button class="btn line sm" data-up="${i}">▲</button><button class="btn line sm" data-dn="${i}">▼</button><button class="btn red sm" data-del="${i}">삭제</button></div></div>`).join('') || '<div class="card muted">아직 사진이 없어요.</div>'}`;
+  $('#fnew').onclick = () => pickImage(1400, url => { list.push({ img: url, caption: '' }); touch(); render(); });
+  document.querySelectorAll('[data-cap]').forEach(inp => inp.oninput = () => { list[+inp.dataset.cap].caption = inp.value; touch(); });
+  hook(list, () => {}, () => confirm('이 사진을 뺄까요?'));
+}
+
+/* ---------- 수강료 ---------- */
+function rFees() {
+  const f = DATA.fees;
+  $('#main').innerHTML = `<h2>수강료</h2><p class="help">켜두면 홈페이지 "프로그램" 메뉴 아래에 수강료 표가 나와요.</p>
+  <div class="card"><label class="switch"><input type="checkbox" id="fshow" ${f.show ? 'checked' : ''}> 홈페이지에 수강료 보이기</label></div>
+  <div class="card"><table class="fees">${f.rows.map((r, i) => `<tr><td><input type="text" data-n="${i}" value="${esc(r.name)}" placeholder="예: 취미반 (50분)"></td>
+  <td style="width:34%"><input type="text" data-p="${i}" value="${esc(r.price)}" placeholder="예: 180,000원"></td><td style="width:50px"><button class="btn red sm" data-x="${i}">×</button></td></tr>`).join('')}</table>
+  <button class="btn line sm" id="fadd" style="margin-top:8px">+ 줄 추가</button>
+  <label class="f">표 아래 안내 문구</label><input type="text" id="fnote" value="${esc(f.note || '')}"></div>`;
+  $('#fshow').onchange = e => { f.show = e.target.checked; touch(); };
+  $('#fnote').oninput = e => { f.note = e.target.value; touch(); };
+  document.querySelectorAll('[data-n]').forEach(x => x.oninput = () => { f.rows[+x.dataset.n].name = x.value; touch(); });
+  document.querySelectorAll('[data-p]').forEach(x => x.oninput = () => { f.rows[+x.dataset.p].price = x.value; touch(); });
+  document.querySelectorAll('[data-x]').forEach(x => x.onclick = () => { f.rows.splice(+x.dataset.x, 1); touch(); render(); });
+  $('#fadd').onclick = () => { f.rows.push({ name: '', price: '' }); touch(); render(); };
+}
+
+/* ---------- 팝업 ---------- */
+function rPopup() {
+  const p = DATA.popup;
+  $('#main').innerHTML = `<h2>첫 화면 팝업</h2><p class="help">홈페이지 첫 화면에 뜨는 안내창이에요. 이벤트, 휴원 안내 등에 쓰세요.</p>
+  <div class="card"><label class="switch"><input type="checkbox" id="pshow" ${p.show ? 'checked' : ''}> 팝업 켜기</label>
+  <label class="f">제목</label><input type="text" id="pt" value="${esc(p.title)}">
+  <label class="f">내용</label><textarea id="pb">${esc(p.body)}</textarea>
+  <label class="f">사진 (없어도 돼요)</label><div class="row">${p.img ? `<img class="sq" src="${esc(src(p.img))}">` : ''}<button class="btn line sm" id="pimg">사진 올리기</button>${p.img ? '<button class="btn red sm" id="pdel">사진 빼기</button>' : ''}</div>
+  <label class="f">"자세히 보기" 버튼 주소 (없어도 돼요. 예: 상담 신청은 #/contact)</label><input type="text" id="pl" value="${esc(p.link)}">
+  <label class="f">이 날짜까지만 보이기 (없으면 계속 보여요)</label><input type="date" id="pu" value="${esc(p.until)}" style="max-width:220px"></div>`;
+  $('#pshow').onchange = e => { p.show = e.target.checked; touch(); };
+  [['pt', 'title'], ['pb', 'body'], ['pl', 'link'], ['pu', 'until']].forEach(([id, k]) => $('#' + id).oninput = e => { p[k] = e.target.value; touch(); });
+  $('#pimg').onclick = () => pickImage(900, url => { p.img = url; touch(); render(); });
+  if ($('#pdel')) $('#pdel').onclick = () => { p.img = ''; touch(); render(); };
+}
+
+/* 시작 */
+if (token && CFG.API_URL) load().catch(e => showLogin(e.message)); else showLogin();
+</script>
+</body>
+</html>

@@ -163,6 +163,15 @@ nav .sub a:hover{color:var(--accent);background:var(--bg)}
 /* 시설 */
 .empty{text-align:center;color:#999;padding:60px 0;border:1px dashed #ccc}
 
+.gallery{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
+.gallery figure{margin:0}.gallery img{width:100%;aspect-ratio:4/3;object-fit:cover}
+.gallery figcaption{font-size:14px;color:var(--gray);padding:8px 2px}
+.popbg{position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:100;display:flex;align-items:center;justify-content:center;padding:20px}
+.popup{background:#fff;max-width:420px;width:100%;max-height:90vh;overflow:auto}
+.popup img{width:100%}.popup .pin{padding:22px 24px}.popup h4{font-size:19px;font-weight:500;margin-bottom:8px}
+.popup p{color:var(--gray);font-size:14px;white-space:pre-line;margin-bottom:14px}
+.pclose{width:100%;border:0;border-top:1px solid var(--line);background:var(--bg);padding:12px;cursor:pointer;font-family:inherit}
+@media(max-width:900px){.gallery{grid-template-columns:1fr 1fr}}
 /* 아래쪽 */
 .hours{background:var(--navy);color:#fff;text-align:center;padding:44px 20px}
 .hours h4{font-family:'Cormorant Garamond',serif;font-size:24px;letter-spacing:4px;font-weight:500;margin-bottom:10px}
@@ -254,16 +263,14 @@ footer .links a:hover{color:#fff}
 <button class="totop" onclick="scrollTo(0,0)" aria-label="맨 위로">↑</button>
 <div class="mobilebar"><a href="tel:02-6449-7875">전화하기</a><a class="k" href="http://pf.kakao.com/_xcNBxjl" target="_blank" rel="noopener">카톡상담</a><a class="c" href="#/contact">상담신청</a></div>
 
-<script src="teachers.js"></script>
+<script src="teachers.js?v=3"></script>
+<script src="data.js?v=3"></script>
 <script>
-/* ===== 상담 신청이 들어갈 주소 (구글 연결 후 여기에 넣어요) ===== */
-const FORM_URL = '';
-
-/* ===== 학원 소식 (새 글은 맨 위에 추가) ===== */
-const NEWS = [
-  {id:2, date:'2023.05.11', title:'태성실용음악학원 블로그주소 안내입니다', body:'안녕하세요 태성실용음악학원입니다 :)\n\n<a href="https://blog.naver.com/tsmusic1" target="_blank" rel="noopener" style="color:#1b2d63;text-decoration:underline">https://blog.naver.com/tsmusic1</a>'},
-  {id:1, date:'2023.02.23', title:'수강료안내문', body:'* 수강료안내\n\n모든과목(드럼,베이스,기타,피아노,보컬,미디,앙상블) 월4회 주1회 50분수업\n\n취미반(50분) - 180,000\n전문반(50분) - 250,000\n입시반(50분) - 320,000\n그룹레슨(60분) - 100,000\n미디그룹레슨(60분) - 150,000'}
-];
+const CFG = window.HP_CONFIG || {};
+let DATA = JSON.parse(JSON.stringify(window.DEFAULT_DATA));
+try { const c = JSON.parse(localStorage.getItem('hp_data') || 'null'); if (c) DATA = Object.assign(DATA, c); } catch (e) {}
+function imgSrc(u){ return u || ''; }
+function linkify(t){ return esc(t).replace(/(https?:\/\/[^\s<]+)/g,'<a href="$1" target="_blank" rel="noopener" style="color:#1b2d63;text-decoration:underline">$1</a>'); }
 
 const SUBJECTS = [['보컬','VOCAL'],['기타','GUITAR'],['베이스','BASS'],['드럼','DRUM'],['피아노','PIANO'],['작곡','COMPOSE'],['미디','MIDI'],['앙상블','ENSEMBLE'],['음악이론','THEORY']];
 
@@ -276,7 +283,7 @@ const GROUPS = {
 };
 const PAGE_GROUP = {about:'about',facility:'about',location:'about',program:'edu',subjects:'edu',teachers:'edu',news:'news',contact:'comm',privacy:'etc'};
 
-function esc(s){return s.replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]))}
+function esc(s){return String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]))}
 function subTop(page,title){
   const g=GROUPS[PAGE_GROUP[page]];
   return `<section class="subvisual"><h2>${g.name}</h2><p>Taesung Music Academy</p></section>
@@ -293,12 +300,13 @@ home(){
   </section>
   <section class="mainbox"><div class="wrap">
     <div class="card"><h3><a href="#/news">태성실용음악학원 소식 +</a></h3><ul class="newslist">
-      ${NEWS.slice(0,5).map(n=>`<li><a href="#/news/${n.id}">${esc(n.title)}</a><span>${n.date}</span></li>`).join('')}</ul></div>
+      ${DATA.news.slice(0,5).map(n=>`<li><a href="#/news/${n.id}">${esc(n.title)}</a><span>${n.date}</span></li>`).join('')}</ul></div>
     <div class="two">
       <div class="card"><h3>오시는 길</h3><div class="bar"></div><p><b style="color:#222">태성실용음악학원</b><br>찾아오시는 길입니다.<br>서울 동대문구 답십리로 276 4층</p><a class="more" href="#/location">자세히 보기</a></div>
       <div class="card"><h3>상담문의</h3><div class="bar"></div><p>태성실용음악의 문을 두드리세요!<br>상담 신청을 남겨주시면 빠르게 연락드릴게요.<br>Tel. 02-6449-7875</p><a class="more" href="#/contact">상담 신청하기</a></div>
     </div>
   </div></section>
+  ${popupHtml()}
   <section class="slogan"><h3>언제나 당신과 함께 하겠습니다.</h3><p>태성실용음악은 여러분의 "꿈"이 되겠습니다.<br>그리고 미래를 "함께" 이끌어 나가겠습니다.<br>태성실용음악은 당신의 "미래"를 응원합니다.</p></section>`;
 },
 about(){
@@ -313,7 +321,7 @@ about(){
 },
 facility(){
   return subTop('facility','시설소개')+`<section class="page"><div class="wrap"><h3 class="title">시설소개</h3>
-  <div class="empty">시설 사진을 준비 중입니다.</div></div></section>`;
+  ${DATA.facility.length?`<div class="gallery">${DATA.facility.map(f=>`<figure><img loading="lazy" src="${esc(imgSrc(f.img))}" alt="${esc(f.caption||'시설 사진')}">${f.caption?`<figcaption>${esc(f.caption)}</figcaption>`:''}</figure>`).join('')}</div>`:'<div class="empty">시설 사진을 준비 중입니다.</div>'}</div></section>`;
 },
 location(){
   const q=encodeURIComponent('서울특별시 동대문구 답십리로 276');
@@ -336,6 +344,7 @@ program(){
     ${box('전문과정 (입시과정)','CLASS','기타, 베이스, 보컬, 피아노, 드럼, 작곡, 미디, 앙상블',['수업진행은 개인레슨 1:1 레슨으로 진행됩니다.','실용음악과 진학 또는 전문적으로 배우길 희망하는 클래스입니다.','실용음악 입시준비 과정으로 기초부터 학생의 수준에 맞게 레슨이 진행되거나, 전문반 과정으로 프로뮤지션이 되기위한 레슨으로 진행됩니다.'])}
     ${box('그룹레슨','CLASS','기타, 베이스, 보컬, 피아노, 드럼, 작곡, 미디, 앙상블',['수업진행은 그룹레슨으로 진행됩니다.','다른사람의 연주도 보면서 동기부여가 되고, 혼자연습하는것보다 그룹레슨으로 같이 재미있게 수업할수있는 레슨으로 진행됩니다.'])}
   </div>
+  ${feesHtml()}
   <div class="center" style="margin-top:50px"><a class="btn" href="#/contact">상담 신청하기</a></div>
   </div></section>`;
 },
@@ -347,17 +356,17 @@ subjects(){
 },
 teachers(){
   const cats=[['all','ALL'],['vocal','VOCAL'],['guitar','GUITAR'],['bass','BASS'],['drum','DRUM'],['piano','PIANO'],['midi','MIDI / COMPOSE']];
-  const body=t=>{let h='',open=false;t.body.trim().split('\n').forEach(l=>{l=l.trim();if(!l)return;if(l.startsWith('## ')){if(open){h+='</ul>';open=false}h+=`<h5>${esc(l.slice(3))}</h5>`}else{if(!open){h+='<ul>';open=true}h+=`<li>${esc(l.replace(/^- /,''))}</li>`}});if(open)h+='</ul>';return h};
+  const body=t=>{let h='',open=false;String(t.body||'').trim().split('\n').forEach(l=>{l=l.trim();if(!l)return;if(l.startsWith('## ')){if(open){h+='</ul>';open=false}h+=`<h5>${esc(l.slice(3))}</h5>`}else{if(!open){h+='<ul>';open=true}h+=`<li>${esc(l.replace(/^- /,''))}</li>`}});if(open)h+='</ul>';return h};
   return subTop('teachers','강사소개')+`<section class="page"><div class="wrap"><h3 class="title">강사소개</h3>
   <div class="filter">${cats.map(([k,n])=>`<button data-c="${k}" class="${k==='all'?'on':''}">${n}</button>`).join('')}</div>
-  <div id="tlist">${TEACHERS.map(t=>`<div class="teacher" data-cat="${t.cat}"><div class="ph"><img loading="lazy" src="img/teachers/${t.img}.jpg?v=2" alt="${esc(t.name)} 선생님"></div>
+  <div id="tlist">${DATA.teachers.map(t=>`<div class="teacher" data-cat="${t.cat}"><div class="ph"><img loading="lazy" src="${esc(imgSrc(t.img))}" alt="${esc(t.name)} 선생님"></div>
     <div><h4>${esc(t.name)} 선생님<strong>${esc(t.role)}</strong></h4><div class="fold">${body(t)}</div><button class="toggle">더보기 ▼</button></div></div>`).join('')}</div>
   </div></section>`;
 },
 news(id){
-  if(id){const n=NEWS.find(x=>String(x.id)===id); if(n) return subTop('news','공지 & 소식')+`<section class="page"><div class="wrap"><div class="post"><h4>${esc(n.title)}</h4><div class="meta">태성실용음악학원 | ${n.date}</div><div class="body">${n.body}</div></div><a class="btn line" href="#/news">목록</a></div></section>`;}
+  if(id){const n=DATA.news.find(x=>String(x.id)===id); if(n) return subTop('news','공지 & 소식')+`<section class="page"><div class="wrap"><div class="post"><h4>${esc(n.title)}</h4><div class="meta">태성실용음악학원 | ${n.date}</div><div class="body">${linkify(n.body)}</div></div><a class="btn line" href="#/news">목록</a></div></section>`;}
   return subTop('news','공지 & 소식')+`<section class="page"><div class="wrap"><h3 class="title">공지 &amp; 소식</h3>
-  <ul class="board">${NEWS.map(n=>`<li><a href="#/news/${n.id}">${esc(n.title)}</a><span>${n.date}</span></li>`).join('')}</ul></div></section>`;
+  <ul class="board">${DATA.news.length?'':'<li>등록된 글이 없습니다.</li>'}${DATA.news.map(n=>`<li><a href="#/news/${n.id}">${esc(n.title)}</a><span>${n.date}</span></li>`).join('')}</ul></div></section>`;
 },
 contact(){
   const chk=(name,arr,type='checkbox')=>arr.map(v=>`<label><input type="${type}" name="${name}" value="${v}"> ${v}</label>`).join('');
@@ -392,6 +401,18 @@ privacy(){
 }
 };
 
+function feesHtml(){
+  const f=DATA.fees; if(!f||!f.show||!f.rows||!f.rows.length) return '';
+  return `<h3 class="title" style="margin-top:80px">수강료 안내</h3><table class="fee">${f.rows.map(r=>`<tr><th>${esc(r.name)}</th><td>${esc(r.price)}</td></tr>`).join('')}</table>${f.note?`<p class="note">${esc(f.note)}</p>`:''}`;
+}
+function popupHtml(){
+  const p=DATA.popup; if(!p||!p.show) return '';
+  if(p.until){ const d=new Date(p.until+'T23:59:59'); if(!isNaN(d)&&d<new Date()) return ''; }
+  try{ if(sessionStorage.getItem('pop_closed')===JSON.stringify(p)) return ''; }catch(e){}
+  return `<div class="popbg" id="pop"><div class="popup">${p.img?`<img src="${esc(imgSrc(p.img))}" alt="">`:''}<div class="pin">${p.title?`<h4>${esc(p.title)}</h4>`:''}${p.body?`<p>${linkify(p.body)}</p>`:''}${p.link?`<a class="btn" href="${esc(p.link)}" ${/^https?:/.test(p.link)?'target="_blank" rel="noopener"':''}>자세히 보기</a>`:''}</div><button class="pclose" onclick="closePop()">닫기</button></div></div>`;
+}
+function closePop(){ try{sessionStorage.setItem('pop_closed',JSON.stringify(DATA.popup))}catch(e){} const e=document.getElementById('pop'); if(e) e.remove(); }
+
 let si=0,timer;
 function slide(d){const s=document.querySelectorAll('.slide');if(!s.length)return;s[si].classList.remove('on');si=(si+d+s.length)%s.length;s[si].classList.add('on');clearInterval(timer);timer=setInterval(()=>slide(1),5000)}
 
@@ -408,6 +429,15 @@ function route(){
   }
 }
 window.addEventListener('hashchange',route); route();
+if(CFG.API_URL){
+  fetch(CFG.API_URL+'?action=public').then(r=>r.json()).then(j=>{
+    if(!j.ok||!j.data) return;
+    const fresh=Object.assign(JSON.parse(JSON.stringify(window.DEFAULT_DATA)), j.data);
+    const changed=JSON.stringify(fresh)!==JSON.stringify(DATA);
+    DATA=fresh; try{localStorage.setItem('hp_data',JSON.stringify(j.data))}catch(e){}
+    if(changed && !document.querySelector('#cform')){ const y=scrollY; route(); scrollTo(0,y); }
+  }).catch(()=>{});
+}
 
 async function sendForm(e){
   e.preventDefault();
@@ -415,10 +445,12 @@ async function sendForm(e){
   if(f.website.value) return false;
   const fd=new FormData(f), data={};
   for(const [k,v] of fd){ if(k==='website'||k==='동의')continue; data[k]=data[k]?data[k]+', '+v:v }
-  if(!FORM_URL){ msg.innerHTML='<b>[테스트 중]</b> 상담 신청이 잘 입력됐어요. 아직 알림 연결 전이라 실제로 보내지지는 않았어요.<br><small style="color:#999">'+esc(JSON.stringify(data))+'</small>'; return false }
+  if(!CFG.API_URL){ msg.innerHTML='<b>[테스트 중]</b> 상담 신청이 잘 입력됐어요. 아직 알림 연결 전이라 실제로 보내지지는 않았어요.'; return false }
   btn.disabled=true; btn.textContent='보내는 중...';
   try{
-    await fetch(FORM_URL,{method:'POST',mode:'no-cors',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(data)});
+    const r=await fetch(CFG.API_URL,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({action:'consult',data})});
+    const j=await r.json();
+    if(!j.ok) throw new Error(j.error||'');
     f.reset(); msg.innerHTML='상담 신청이 접수되었습니다. 빠르게 연락드릴게요. 감사합니다 :)';
   }catch(err){ msg.innerHTML='전송에 실패했어요. 전화(02-6449-7875)나 카카오톡으로 문의해 주세요.' }
   btn.disabled=false; btn.textContent='상담접수';
