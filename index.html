@@ -25,7 +25,8 @@
   body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.5 "Pretendard","Apple SD Gothic Neo","Malgun Gothic",system-ui,sans-serif}
   button,input,select,textarea{font:inherit;color:inherit}
   header{position:sticky;top:0;z-index:5;background:var(--ink);color:#fff;display:flex;align-items:center;gap:20px;padding:0 24px;height:56px}
-  header .brand{font-weight:700;letter-spacing:-.2px;font-size:16px}
+  header .brand{font-weight:700;letter-spacing:-.2px;font-size:16px;display:flex;align-items:center;gap:9px}
+  header .brand img{height:30px;width:auto;display:block}
   header nav{display:flex;gap:4px;flex:1}
   header nav button{background:none;border:0;color:#bdbbb4;padding:8px 14px;border-radius:8px;cursor:pointer;font-weight:600}
   header nav button.on{background:#ffffff1f;color:#fff}
@@ -115,7 +116,7 @@
   a.lnk{color:var(--accent);text-decoration:none;font-size:12.5px}
   .login{min-height:calc(100vh - 56px);display:flex;align-items:center;justify-content:center;padding:24px}
   .login .box{background:#fff;border:1px solid var(--line);border-radius:14px;padding:32px 28px;max-width:380px;width:100%;text-align:center}
-  .login .logo{width:64px;height:64px;border-radius:14px;margin:0 auto 14px;display:block}
+  .login .logo{width:170px;height:auto;margin:4px auto 16px;display:block}
   .login h1{font-size:20px;margin:0 0 6px}
   .login p{color:var(--sub);margin:0 0 20px;font-size:13.5px}
   .login .gbtn{display:flex;justify-content:center;min-height:44px}
@@ -203,7 +204,7 @@
 </head>
 <body>
 <header>
-  <div class="brand">태성 직원앱</div>
+  <div class="brand"><img src="icons/mark-white.png" alt=""><span>태성 직원앱</span></div>
   <nav id="nav"></nav>
   <div class="meta" id="meta"></div>
 </header>
@@ -276,8 +277,8 @@ function showLogin(msg) {
       : '💻 PC: 주소창 오른쪽의 "앱 설치" 아이콘(또는 메뉴 → 앱 설치)을 누르면 바탕화면 아이콘이 생겨요. 📱 안드로이드: 크롬 메뉴 → "홈 화면에 추가".');
   }
   const box = el('div', { class: 'box' },
-    el('img', { class: 'logo', src: 'icons/icon-192.png', alt: '' }),
-    el('h1', null, '태성 직원앱'),
+    el('img', { class: 'logo', src: 'icons/logo-full.png', alt: 'TAESUNG MUSIC ACADEMY' }),
+    el('h1', null, '직원앱'),
     el('p', null, '학원에 등록된 구글 계정으로 로그인해 주세요.'),
     btn,
     el('div', { class: 'err' }, msg || ''),
