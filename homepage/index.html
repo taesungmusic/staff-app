@@ -350,7 +350,7 @@ teachers(){
   const body=t=>{let h='',open=false;t.body.trim().split('\n').forEach(l=>{l=l.trim();if(!l)return;if(l.startsWith('## ')){if(open){h+='</ul>';open=false}h+=`<h5>${esc(l.slice(3))}</h5>`}else{if(!open){h+='<ul>';open=true}h+=`<li>${esc(l.replace(/^- /,''))}</li>`}});if(open)h+='</ul>';return h};
   return subTop('teachers','강사소개')+`<section class="page"><div class="wrap"><h3 class="title">강사소개</h3>
   <div class="filter">${cats.map(([k,n])=>`<button data-c="${k}" class="${k==='all'?'on':''}">${n}</button>`).join('')}</div>
-  <div id="tlist">${TEACHERS.map(t=>`<div class="teacher" data-cat="${t.cat}"><div class="ph"><img loading="lazy" src="img/teachers/${t.img}.jpg" alt="${esc(t.name)} 선생님"></div>
+  <div id="tlist">${TEACHERS.map(t=>`<div class="teacher" data-cat="${t.cat}"><div class="ph"><img loading="lazy" src="img/teachers/${t.img}.jpg?v=2" alt="${esc(t.name)} 선생님"></div>
     <div><h4>${esc(t.name)} 선생님<strong>${esc(t.role)}</strong></h4><div class="fold">${body(t)}</div><button class="toggle">더보기 ▼</button></div></div>`).join('')}</div>
   </div></section>`;
 },
