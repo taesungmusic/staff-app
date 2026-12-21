@@ -1,7 +1,7 @@
 // 홈페이지 기본 내용 — 관리자 화면에서 저장한 내용이 있으면 그게 먼저 보여요.
 window.HP_CONFIG = {
   // 홈페이지 엔진(Apps Script) 주소 — 연결하면 여기에 넣어요
-  API_URL: '',
+  API_URL: 'https://script.google.com/macros/s/AKfycbx5j5eXvlz1IeoDLQkF5SfNZdpD6EwJeXruNyKgsvCFxm5EeBQ1OpnYXGwYipYadx1J/exec',
   // 구글 로그인용 (직원앱과 같은 값)
   CLIENT_ID: '695680883862-6ce1n21sttad6pi87ee8d10u6chtnccd.apps.googleusercontent.com',
 };
