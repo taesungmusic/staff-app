@@ -170,6 +170,12 @@
     .list{max-height:260px}
     .cal-day{min-height:58px;padding:3px} .ev{font-size:0;height:6px;padding:0;margin-top:2px} .ev.more{display:none} .hname{font-size:9.5px}
   }
+.links{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:10px;margin:8px 0 4px}
+.lk{display:flex;flex-direction:column;gap:4px;padding:12px 14px;border:1px solid #e3e3e3;border-radius:10px;background:#fff;text-decoration:none;color:#111;position:relative}
+.lk:hover{border-color:#c9a227;box-shadow:0 1px 4px rgba(0,0,0,.08)}
+.lk b{font-size:15px}.lk .u{font-size:12px;color:#888;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lk .m{font-size:12px;color:#666}.lk .pin{position:absolute;top:8px;right:10px;font-size:12px;color:#c9a227}
+.lk-edit{display:flex;gap:6px;margin-top:4px}
 </style>
 </head>
 <body>
@@ -346,12 +352,13 @@ function allAlerts() {
 function render() {
   renderNav();
   const m = $('main'); m.textContent = '';
-  const v = { today: viewToday, calendar: viewCalendar, tasks: viewTasks, checks: viewChecks, students: viewStudents, settings: viewSettings }[S.view] || viewToday;
+  const v = { today: viewToday, calendar: viewCalendar, links: viewLinks, tasks: viewTasks, checks: viewChecks, students: viewStudents, settings: viewSettings }[S.view] || viewToday;
   m.appendChild(v());
 }
 function renderNav() {
   const open = allAlerts().filter(a => !a.done && a.level === 'high').length;
   const tabs = [['today', '오늘 챙길 것', open], ['calendar', '달력'], ['tasks', '업무'], ['checks', '정기 점검'], ['students', '수강생']];
+  if (isStaff()) tabs.push(['links', '바로가기']);
   if (S.data.me.role === '원장') tabs.push(['settings', '설정']);
   const nav = $('nav'); nav.textContent = '';
   tabs.forEach(([k, label, cnt]) => nav.appendChild(el('button', { class: S.view === k ? 'on' : '', onclick: () => { S.view = k; render(); } }, label, cnt ? el('span', { class: 'cnt' }, cnt) : null)));
@@ -855,6 +862,59 @@ function editMonthNote(y, m) {
   setTimeout(() => ta.focus(), 50);
 }
 
+/* ---------- 바로가기 (추가·수정·삭제는 원장만) ---------- */
+const LINK_CATS = ['결제', '구글 시트', '홍보·상담', '기타'];
+function viewLinks() {
+  const boss = S.data.me.role === '원장';
+  const list = (S.data.links || []).slice().sort((a, b) =>
+    (b['고정'] === '예') - (a['고정'] === '예') || (+a['순서'] || 999) - (+b['순서'] || 999) || String(a['이름']).localeCompare(String(b['이름']), 'ko'));
+  const panel = el('div', { class: 'panel' },
+    el('div', { class: 'toolbar' }, el('h2', { style: 'margin:0' }, '바로가기'), el('div', { class: 'sp' }),
+      boss ? el('button', { class: 'btn pri', onclick: () => editLink({}) }, '+ 바로가기 추가') : null),
+    el('p', { class: 'muted' }, '누르면 새 창으로 열려요. 로그인은 각 사이트에서 직접 해 주세요. (아이디·비밀번호는 여기에 저장하지 않아요)'));
+  if (!list.length) panel.appendChild(el('div', { class: 'empty' }, boss ? '아직 바로가기가 없어요. "+ 바로가기 추가"를 눌러 보세요.' : '아직 바로가기가 없어요.'));
+  const cats = LINK_CATS.concat([...new Set(list.map(l => l['분류']))].filter(c => c && LINK_CATS.indexOf(c) < 0));
+  const pinned = list.filter(l => l['고정'] === '예');
+  const card = l => {
+    const url = /^https?:\/\/[^\s]+$/i.test(l['주소'] || '') ? l['주소'] : null;
+    const a = el('a', { class: 'lk', href: url || '#', target: '_blank', rel: 'noopener' },
+      l['고정'] === '예' ? el('span', { class: 'pin' }, '★') : null,
+      el('b', null, l['이름']), el('span', { class: 'u' }, String(l['주소']).replace(/^https?:\/\//, '')),
+      l['메모'] ? el('span', { class: 'm' }, l['메모']) : null);
+    if (!boss) return a;
+    return el('div', null, a, el('div', { class: 'lk-edit' },
+      el('button', { class: 'btn', onclick: () => editLink(l) }, '수정'),
+      el('button', { class: 'btn ghost danger', onclick: () => deleteLink(l) }, '삭제')));
+  };
+  if (pinned.length) panel.appendChild(el('div', { class: 'group' }, el('h3', null, '자주 쓰는 것'), el('div', { class: 'links' }, pinned.map(card))));
+  cats.forEach(c => {
+    const g = list.filter(l => l['고정'] !== '예' && (l['분류'] || '기타') === c); if (!g.length) return;
+    panel.appendChild(el('div', { class: 'group' }, el('h3', null, c), el('div', { class: 'links' }, g.map(card))));
+  });
+  return panel;
+}
+function editLink(l) {
+  const f = {
+    name: el('input', { type: 'text', value: l['이름'] || '', placeholder: '예: 결제선생' }),
+    url: el('input', { type: 'url', value: l['주소'] || '', placeholder: '예: https://...' }),
+    cat: el('select', null, LINK_CATS.map(c => el('option', { value: c, selected: (l['분류'] || '기타') === c ? 'selected' : null }, c))),
+    pin: el('input', { type: 'checkbox' }),
+    memo: el('input', { type: 'text', value: l['메모'] || '', placeholder: '짧은 설명 (선택)' }),
+  };
+  f.pin.checked = l['고정'] === '예';
+  openModal(l.id ? '바로가기 수정' : '바로가기 추가',
+    [el('label', null, '이름'), f.name, el('label', null, '주소'), f.url, el('label', null, '분류'), f.cat,
+     el('label', null, '메모'), f.memo, el('label', { style: 'display:flex;gap:6px;align-items:center' }, f.pin, '맨 위에 고정 (자주 쓰는 것)')],
+    [el('div', { class: 'sp' }), el('button', { class: 'btn', onclick: closeModal }, '취소'),
+     el('button', { class: 'btn pri', onclick: () => api('apiSaveLink', { id: l.id || '', '이름': f.name.value, '주소': f.url.value, '분류': f.cat.value, '고정': f.pin.checked ? '예' : '', '순서': l['순서'] || '', '메모': f.memo.value })
+       .then(saved => { S.data.links = (S.data.links || []).filter(x => x.id !== saved.id); S.data.links.push(saved); closeModal(); render(); toast('저장했어요'); }).catch(fail) }, '저장')]);
+  setTimeout(() => f.name.focus(), 50);
+}
+function deleteLink(l) {
+  if (!confirm('"' + l['이름'] + '" 바로가기를 지울까요?')) return;
+  api('apiDeleteLink', l.id).then(() => { S.data.links = (S.data.links || []).filter(x => x.id !== l.id); render(); toast('지웠어요'); }).catch(fail);
+}
+
 /* ---------- 설정 ---------- */
 function viewSettings() {
   const wrap = el('div', { class: 'stack' });
@@ -941,6 +1001,7 @@ const Mock = {
         { id: 'e3', '시작일': '2026-12-18', '종료일': '2026-12-31', '제목': '뮤지컬 클래스 당근 광고', '종류': '홍보', '담당': '', '메모': '', '작성자': '원장', '작성일시': '12/1 10:00' },
         { id: 'e4', '시작일': '2026-12-25', '종료일': '2026-12-25', '제목': '성탄절 휴원', '종류': '휴원', '담당': '', '메모': '', '작성자': '원장', '작성일시': '12/1 10:00' },
       ],
+      links: [{ id: 'l1', '이름': '결제선생', '주소': 'https://example.com/payssam', '분류': '결제', '고정': '예', '메모': '청구서 보내기' }, { id: 'l2', '이름': '종합자료', '주소': 'https://docs.google.com/spreadsheets/d/example', '분류': '구글 시트', '고정': '', '메모': '' }],
       monthNotes: [{ '월': '2026-12', '내용': '겨울방학 프로그램 홍보 / 입시반 모의고사' }],
       holidays: [{ date: '2026-12-25', name: '크리스마스', off: true }, { date: '2026-12-22', name: '동지', off: false }, { date: '2026-10-03', name: '개천절', off: true }, { date: '2026-10-05', name: '추석 연휴', off: true }, { date: '2026-10-06', name: '추석 연휴', off: true }],
       students: [{ name: '학생B', teacher: '선생님A', subject: '베이스', cls: '취미', status: '수강중' }, { name: '학생F', teacher: '선생님A', subject: '베이스', cls: '취미', status: '수강중' }, { name: '학생A', teacher: '원장', subject: '드럼', cls: '취미', status: '수강중' }],
@@ -957,6 +1018,8 @@ const Mock = {
   apiCompleteCheck() { return '2026-12-18'; },
   apiSaveEvent(e) { return Object.assign({ id: e.id || 'e' + Date.now(), '작성자': '원장', '작성일시': '방금' }, e, { '종료일': e['종료일'] || e['시작일'] }); },
   apiDeleteEvent() { return true; },
+  apiSaveLink(l) { if (!/^https?:\/\//.test(l['주소'])) l['주소'] = 'https://' + l['주소']; return Object.assign({}, l, { id: l.id || 'l' + Date.now() }); },
+  apiDeleteLink() { return true; },
   apiSaveMonthNote(k, t) { return t ? { '월': k, '내용': t } : null; },
   apiCheckLog() { return [{ '일시': '12/1 10:12', '처리자': '직원A', '메모': '스네어 헤드 교체 필요' }]; },
 };
