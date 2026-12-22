@@ -141,7 +141,7 @@ window.TEACHERS = [
 - 케플러 (와다다 라이브 세션, The first take), NCT(도영) 솔로 앨범 (쉼표, 깊은 잠)
 - 더 넛츠, 테이, 버스커버스커(형태) 등 라이브, 레코딩 세션
 - 경민대학교 실용음악과 베이스 전공 담당 교수`},
-{cat:"vocal midi", img:"park_yunjeong", name:"박윤정", role:"Vocal / Midi", body:`
+{cat:"vocal", img:"park_yunjeong", name:"박윤정", role:"Vocal", body:`
 ## 학력 및 주요 경력
 - 호원대학교 실용음악과 보컬 전공 졸업
 - 호원대학교 신입생 공연 "수작" (Yes 24 Live Hall)
