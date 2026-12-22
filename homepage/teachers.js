@@ -287,7 +287,7 @@ window.TEACHERS = [
 - "RAPPED (feat. NSW yoon)" 발매
 - "맡겨몸에 (with KimHan)" 발매
 - Instagram : @oomo_ope_`},
-{cat:"piano midi", img:"na_seonae", name:"나선애 특강", role:"Piano / Midi / Compose", body:`
+{cat:"piano midi", img:"na_seonae", name:"나선애", note:"(특강)", role:"Piano / Midi / Compose", body:`
 - 현) Monotree / Prosima music / Uniquemusic 소속
 ## 작/편곡 활동
 - NCT - 별자리(Good night) 작,편곡

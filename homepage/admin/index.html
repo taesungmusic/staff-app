@@ -62,7 +62,7 @@ table.fees td{padding:4px}
 <body>
 <div id="root"></div>
 <div class="toast" id="toast"></div>
-<script src="../teachers.js?v=11"></script>
+<script src="../teachers.js?v=12"></script>
 <script src="../data.js?v=5"></script>
 <script>
 const CFG = window.HP_CONFIG;
@@ -235,6 +235,7 @@ function rTeachers() {
     $('#main').innerHTML = `<h2>${t._new ? '선생님 추가' : '선생님 정보 고치기'}</h2>
     <div class="card"><div class="row"><img class="thumb" id="tph" src="${esc(src(t.img))}" style="width:96px;height:96px"><button class="btn line" id="tup">사진 바꾸기</button></div>
     <label class="f">이름 (선생님은 자동으로 붙어요)</label><input type="text" id="tn" value="${esc(t.name)}">
+    <label class="f">이름 뒤 표시 (없어도 돼요. 예: (특강))</label><input type="text" id="tnote" value="${esc(t.note || '')}">
     <label class="f">담당 (영어로 보여요. 예: Vocal / Midi)</label><input type="text" id="tr" value="${esc(t.role)}">
     <label class="f">강사소개 메뉴에서 어떤 버튼을 눌렀을 때 나올까요?</label><div>${CATS.map(([k, n]) => `<label class="cat"><input type="checkbox" value="${k}" ${cats.includes(k) ? 'checked' : ''}> ${n}</label>`).join('')}</div>
     <label class="f">경력 — 한 줄에 하나씩 적어요. 소제목은 맨 앞에 ## 를 붙여요 (예: ## 주요 활동)</label>
@@ -245,7 +246,7 @@ function rTeachers() {
       const name = $('#tn').value.trim().replace(/\s*선생님$/, ''); if (!name) return toast('이름을 적어주세요');
       const cat = [...document.querySelectorAll('.cat input:checked')].map(x => x.value).join(' ');
       const body = $('#tb').value.split('\n').map(l => l.trim()).filter(Boolean).map(l => l.startsWith('##') ? '## ' + l.replace(/^#+\s*/, '') : '- ' + l).join('\n');
-      const item = { cat, img: t.img || '', name, role: $('#tr').value.trim(), body };
+      const item = { cat, img: t.img || '', name, note: $('#tnote').value.trim(), role: $('#tr').value.trim(), body };
       if (t._new) list.push(item); else list[t._i] = item;
       editT = null; touch(); render(); toast('확인했어요. 아래 저장 버튼을 눌러야 반영돼요.');
     };
@@ -254,7 +255,7 @@ function rTeachers() {
   }
   $('#main').innerHTML = `<h2>강사 소개</h2><p class="help">▲▼ 로 홈페이지에 나오는 순서를 바꿀 수 있어요.</p>
   <div style="margin-bottom:12px"><button class="btn" id="tnew">+ 선생님 추가</button></div>
-  ${list.map((t, i) => `<div class="card"><div class="row"><img class="thumb" src="${esc(src(t.img))}" loading="lazy"><div class="grow"><div class="title">${esc(t.name)} 선생님</div><div class="muted">${esc(t.role)}</div></div>
+  ${list.map((t, i) => `<div class="card"><div class="row"><img class="thumb" src="${esc(src(t.img))}" loading="lazy"><div class="grow"><div class="title">${esc(t.name)} 선생님${esc(t.note || '')}</div><div class="muted">${esc(t.role)}</div></div>
   <button class="btn line sm" data-up="${i}">▲</button><button class="btn line sm" data-dn="${i}">▼</button>
   <button class="btn line sm" data-ed="${i}">고치기</button><button class="btn red sm" data-del="${i}">삭제</button></div></div>`).join('')}`;
   $('#tnew').onclick = () => { editT = { _new: true, cat: '', img: '', name: '', role: '', body: '' }; render(); };

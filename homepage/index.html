@@ -323,7 +323,7 @@ footer .links a:hover{color:#fff}
 <button class="totop" onclick="scrollTo(0,0)" aria-label="맨 위로">↑</button>
 <div class="mobilebar"><a href="tel:02-6449-7875">전화하기</a><a class="k" href="http://pf.kakao.com/_xcNBxjl" target="_blank" rel="noopener">카톡상담</a><a class="c" href="#/contact">상담신청</a></div>
 
-<script src="teachers.js?v=11"></script>
+<script src="teachers.js?v=12"></script>
 <script src="data.js?v=5"></script>
 <script>
 const CFG = window.HP_CONFIG || {};
@@ -478,7 +478,7 @@ teachers(id){
   return subTop('teachers','')+`<section class="page"><div class="wrap"><h3 class="title">강사소개</h3>
   <div class="filter">${cats.map(([k,n])=>`<button data-c="${k}" class="${k===sel?'on':''}">${n}</button>`).join('')}</div>
   <div id="tlist">${DATA.teachers.map(t=>`<div class="teacher" data-cat="${t.cat}" style="${sel==='all'||String(t.cat).split(' ').includes(sel)?'':'display:none'}"><div class="ph"><img loading="lazy" src="${esc(imgSrc(t.img))}" alt="${esc(t.name)} 선생님"></div>
-    <div><h4>${esc(t.name)} 선생님<strong>${esc(t.role)}</strong></h4><div class="fold">${body(t)}</div><button class="toggle">더보기 ▼</button></div></div>`).join('')}</div>
+    <div><h4>${esc(t.name)} 선생님${t.note?esc(t.note):''}<strong>${esc(t.role)}</strong></h4><div class="fold">${body(t)}</div><button class="toggle">더보기 ▼</button></div></div>`).join('')}</div>
   </div></section>`;
 },
 news(id){
