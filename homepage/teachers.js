@@ -135,6 +135,29 @@ window.TEACHERS = [
 - 2018 MMA/AAA 방탄소년단 'IDOL' 백업댄서 참여
 - 서울뮤직페스티벌 D.K crew 공연
 - MBC 가요대전 비투비 코러스 참여 외 다수`},
+{cat:"guitar", img:"seo_eungyo", name:"서은교", role:"Guitar", body:`
+- 호원대학교 실용음악학부 기타 전공
+- 동국대학교 산업시스템공학 데이터사이언스소프트웨어 학사 졸업
+## 수상 및 주요 활동
+- 2025 Sean Mann Stratovarium Cover Competition 입상
+- 클럽 에반스, 허밋 등 긱 연주 다수
+- TMA 실용음악학원 중랑캠퍼스, 미사노트 실용음악학원 출강`},
+{cat:"guitar", img:"park_taeyong", name:"박태용", role:"Guitar", body:`
+## 학력
+- 여주대학교 실용음악과
+## 경력
+- Berklee College of Music 합격 및 장학생
+- Musicians Institute 합격 및 장학생
+- 박다니엘 [Leave it] 프로듀싱 및 기타 녹음
+- 박다니엘 [What's on your mind?] 프로듀싱 및 기타 녹음
+- 진리키사 [Still] 작·편곡
+- 진리키사 [Go on] 작·편곡
+- 진리키사 [Ruin] 작·편곡
+- 한용희 [일렁] 편곡, 기타 녹음
+- 조수현 [Clover!] 기타 녹음
+- Melvin [My flower] 기타 녹음
+- 숲세권라이브 '싱어송라이터 조수현' 라이브 세션
+- 언플러그드, 펫사운즈, 프리즘홀, 부기우기 등 라이브 연주 경험 다수`},
 {cat:"guitar midi", img:"won_jiho", name:"원지호", role:"Guitar / Compose", body:`
 - 동아방송예술대 실용음악학부 작곡전공
 - 김건, 권순관(No Reply), 김정욱 사사
@@ -242,29 +265,6 @@ window.TEACHERS = [
 - 싱글 [Stand Up Underground HYPE EP. 02 Underunderground]
 - EP [나잖아 (Feat. Ugly Duck)]
 - EP [Sorry MOM (Feat. Andup, Sik-K)]`},
-{cat:"guitar", img:"seo_eungyo", name:"서은교", role:"Guitar", body:`
-- 호원대학교 실용음악학부 기타 전공
-- 동국대학교 산업시스템공학 데이터사이언스소프트웨어 학사 졸업
-## 수상 및 주요 활동
-- 2025 Sean Mann Stratovarium Cover Competition 입상
-- 클럽 에반스, 허밋 등 긱 연주 다수
-- TMA 실용음악학원 중랑캠퍼스, 미사노트 실용음악학원 출강`},
-{cat:"guitar", img:"park_taeyong", name:"박태용", role:"Guitar", body:`
-## 학력
-- 여주대학교 실용음악과
-## 경력
-- Berklee College of Music 합격 및 장학생
-- Musicians Institute 합격 및 장학생
-- 박다니엘 [Leave it] 프로듀싱 및 기타 녹음
-- 박다니엘 [What's on your mind?] 프로듀싱 및 기타 녹음
-- 진리키사 [Still] 작·편곡
-- 진리키사 [Go on] 작·편곡
-- 진리키사 [Ruin] 작·편곡
-- 한용희 [일렁] 편곡, 기타 녹음
-- 조수현 [Clover!] 기타 녹음
-- Melvin [My flower] 기타 녹음
-- 숲세권라이브 '싱어송라이터 조수현' 라이브 세션
-- 언플러그드, 펫사운즈, 프리즘홀, 부기우기 등 라이브 연주 경험 다수`},
 {cat:"piano midi", img:"kim_siyeon", name:"김시연", role:"Piano / Compose", body:`
 - 호원대학교 졸업 (작곡 전공)
 - 오브어스(Of Us) - '양희은 서경석의 여성시대' 로고송 작사, 작곡, 편곡
