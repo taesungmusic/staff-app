@@ -81,15 +81,22 @@ nav .sub a:hover{color:var(--accent);background:var(--bg)}
 .page h3.title:after{content:"";display:block;width:36px;height:2px;background:var(--ink);margin:14px auto 0}
 
 /* 학원소개 */
-.values{display:grid;grid-template-columns:repeat(3,1fr);gap:24px}
+.values{display:grid;grid-template-columns:repeat(2,1fr);gap:24px}
 .values .v{border:1px solid var(--line);padding:36px 30px}
 .values .num{font-family:'Cormorant Garamond',serif;font-size:38px;color:var(--accent)}
-.values h4{font-size:22px;letter-spacing:2px;margin:4px 0 10px}
-.values .q{font-weight:500;margin-bottom:12px}
-.values p{color:var(--gray);font-size:14px}
+.values h4{font-size:16px;letter-spacing:3px;margin:10px 0 6px}
+.values .q{font-weight:500;font-size:18px;margin-bottom:14px;color:var(--ink)}
+.values p{color:var(--gray);font-size:14px;margin-bottom:8px}
 .closing{text-align:center;margin-top:60px;color:var(--gray)}
 .closing b{display:block;font-family:'Cormorant Garamond',serif;font-size:24px;color:var(--ink);font-weight:500;margin-bottom:10px;letter-spacing:2px}
 
+.intro{text-align:center;max-width:760px;margin:0 auto 60px}
+.intro .since{font-family:'Cormorant Garamond',serif;letter-spacing:4px;font-size:15px;color:#555;margin-bottom:16px}
+.intro h4{font-size:32px;font-weight:700;letter-spacing:-.5px;margin-bottom:10px}
+.intro .lead{color:#555;font-size:17px;margin-bottom:34px}
+.intro p{color:var(--gray);margin-bottom:14px}
+.closing strong{color:var(--ink);font-weight:700}
+@media(max-width:900px){.intro h4{font-size:24px}.intro br{display:none}}
 /* 프로그램 */
 .classes{display:grid;grid-template-columns:repeat(3,1fr);gap:24px}
 .classes .c{background:var(--bg);padding:36px 30px;border-top:3px solid var(--accent)}
@@ -310,13 +317,24 @@ home(){
   <section class="slogan"><h3>언제나 당신과 함께 하겠습니다.</h3><p>태성실용음악은 여러분의 "꿈"이 되겠습니다.<br>그리고 미래를 "함께" 이끌어 나가겠습니다.<br>태성실용음악은 당신의 "미래"를 응원합니다.</p></section>`;
 },
 about(){
+  const card=(n,en,ko,ps)=>`<div class="v"><div class="num">${n}</div><h4>${en}</h4><p class="q">${ko}</p>${ps.map(p=>`<p>${p}</p>`).join('')}</div>`;
   return subTop('about','학원소개')+`<section class="page"><div class="wrap"><h3 class="title">학원소개</h3>
-  <div class="values">
-    <div class="v"><div class="num">01</div><h4>DREAM</h4><p class="q">우리의 '꿈'을 펼치기 위한 MUSIC ACADEMY!</p><p>'꿈'을 먹고 '꿈'을 꾸며 자라나는 청소년들, 젊은 나이 '꿈'을 못이뤄 뒤늦게 못다핀 '꿈'을 이루고픈 청년들, 취미로라도 '꿈'의 날개를 펼치고 싶은 장년들, 모두 '태성실용음악학원'으로 오세요. 그 '꿈'을 이룰 수 있도록 최대한 도와드리겠습니다.</p></div>
-    <div class="v"><div class="num">02</div><h4>FUTURE</h4><p class="q">우리의 '미래'를 함께하고 열어갈 MUSIC ACADEMY!</p><p>'준비된 사람이 기회를 얻는다' 라고 모두들 들어보셨나요? '태성실용음악학원'에서 '미래'를 열어갈 사람이 될 준비를 해보세요! 늦었다고 생각했을 때가 가장 빠를 때입니다. 지금 늦었다고 생각해 포기하지 말고 지금부터 '태성실용음악학원'과 '미래'를 함께하세요!</p></div>
-    <div class="v"><div class="num">03</div><h4>FAMILY</h4><p class="q">우리와 '한가족' 처럼 지낼 MUSIC ACADEMY!</p><p>우리 '가족'과 같은 선생님과 함께 편안하고 즐거운 분위기 속에서 좋은 결과를 낼 수 있도록 선생님들 모두가 열심히 노력하고 있으니, '태성실용음악학원' 의 '가족'이 되어보세요!</p></div>
+  <div class="intro">
+    <p class="since">SINCE 2011</p>
+    <h4>좋은 기본기가 좋은 음악을 만듭니다.</h4>
+    <p class="lead">처음 시작하는 음악부터 전문 뮤지션을 향한 도전까지.</p>
+    <p>태성실용음악학원은 2011년 청량리동에서 시작하여<br>2023년 장안동으로 확장 이전한 실용음악 전문 교육기관입니다.</p>
+    <p>오랜 교육 경험과 노하우를 바탕으로 수강생 한 사람 한 사람의<br>목표와 수준에 맞는 체계적인 음악 교육을 진행합니다.</p>
+    <p>취미 수강생에게는 올바른 기본기와 연주의 즐거움을,<br>전문·입시 수강생에게는 체계적인 커리큘럼과 실전 중심의 교육을 제공합니다.</p>
   </div>
-  <div class="closing"><b>TAESUNG MUSIC ACADEMY</b>언제나 여러분들과 함께 하겠습니다.<br>태성실용음악학원은 여러분의 '꿈'이 되겠습니다.<br>그리고 미래를 '함께' 이끌어 나가겠습니다.<br>태성실용음악학원은 당신의 '미래'를 응원합니다.</div>
+  <div class="values">
+    ${card('01','BASIC','처음부터 제대로 배우는 기본기',['좋은 연주는 올바른 기본기에서 시작됩니다.','개인별 수준과 특성을 고려한 1:1 맞춤 레슨을 통해 올바른 자세와 연주 습관, 탄탄한 기초를 만들어갑니다.','처음 음악을 배우는 분들도 쉽고 즐겁게 시작할 수 있도록 지도합니다.'])}
+    ${card('02','UNDERSTAND','따라 하는 음악에서 이해하는 음악으로',['단순히 곡을 외우거나 따라 연주하는 것에 그치지 않습니다.','리듬과 음악의 구조, 연주 원리와 표현 방법을 이해하며 자신만의 음악을 만들어갈 수 있도록 지도합니다.','배운 내용을 스스로 응용할 수 있는 음악적 역량을 키워드립니다.'])}
+    ${card('03','MENTOR','목표를 함께 만들어가는 전문·입시 교육',['개인별 목표에 맞춘 1:1 멘토링과 체계적인 커리큘럼을 제공합니다.','정기적인 녹음 수업과 모의고사, 실전 중심의 피드백을 통해 자신의 실력을 객관적으로 점검하고 발전시킵니다.','대학 진학을 넘어 전문 음악인으로 성장할 수 있도록 함께합니다.'])}
+    ${card('04','SPACE','음악에 집중할 수 있는 최적의 환경',['넓고 쾌적한 시설과 다양한 레슨 및 연습 공간을 갖추고 있습니다.','개인 연습실, 합주실, 녹음실, 그룹 레슨실과 다양한 연습 장비를 통해 전문적인 음악 교육 환경을 제공합니다.','수강생은 학원 이용 규정에 따라 연습 공간을 무료로 이용할 수 있습니다.'])}
+  </div>
+  <div class="closing"><b>TAESUNG MUSIC ACADEMY</b><strong>음악을 배우는 즐거움, 실력이 성장하는 기쁨.</strong><br>태성실용음악학원이 함께하겠습니다.</div>
+  <div class="center" style="margin-top:30px"><a class="btn" href="#/contact">상담 신청하기</a></div>
   </div></section>`;
 },
 facility(){
