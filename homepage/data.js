@@ -36,5 +36,5 @@ window.DEFAULT_DATA = {
     { q: '학원은 어디에 있나요?', a: '서울 동대문구 답십리로 276, 장안동 사거리 기업은행 건물 4층이에요.' },
     { q: '상담은 어떻게 받을 수 있나요?', a: '홈페이지 상담 신청, 전화(02-6449-7875), 카카오톡 채널 "태성실용음악"으로 편하게 문의해 주세요.' }
   ],
-  teachers: (window.TEACHERS || []).map(t => Object.assign({}, t, { img: 'img/teachers/' + t.img + '.jpg?v=2' }))
+  teachers: (window.TEACHERS || []).map(t => Object.assign({}, t, { img: 'img/teachers/' + t.img + '.jpg?v=3' }))
 };
