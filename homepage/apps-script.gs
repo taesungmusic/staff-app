@@ -7,7 +7,7 @@
 const ADMIN_EMAILS = ['tsmusic6449@gmail.com'];
 const NOTIFY_EMAIL = 'tsmusic6449@gmail.com';
 const CLIENT_ID = '695680883862-6ce1n21sttad6pi87ee8d10u6chtnccd.apps.googleusercontent.com';
-const KEYS = ['news', 'teachers', 'fees', 'popup', 'facility'];
+const KEYS = ['news', 'teachers', 'fees', 'popup', 'facility', 'results', 'faq'];
 
 /** 처음 한 번 실행: 시트와 사진 폴더를 만들어요. */
 function setup() {

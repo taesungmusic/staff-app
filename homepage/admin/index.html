@@ -63,7 +63,7 @@ table.fees td{padding:4px}
 <div id="root"></div>
 <div class="toast" id="toast"></div>
 <script src="../teachers.js?v=3"></script>
-<script src="../data.js?v=4"></script>
+<script src="../data.js?v=5"></script>
 <script>
 const CFG = window.HP_CONFIG;
 let token = sessionStorage.getItem('hp_token') || '';
@@ -122,7 +122,7 @@ async function load() {
 }
 
 /* ---------- 화면 틀 ---------- */
-const TABS = [['news', '공지 & 소식'], ['consult', '상담 신청'], ['teachers', '강사 소개'], ['facility', '시설 사진'], ['fees', '수강료'], ['popup', '첫 화면 팝업']];
+const TABS = [['news', '공지사항'], ['consult', '상담 신청'], ['teachers', '강사 소개'], ['results', '합격 실적'], ['faq', '자주 묻는 질문'], ['facility', '시설 사진'], ['fees', '수강료'], ['popup', '첫 화면 팝업']];
 function frame() {
   $('#root').innerHTML = `<header><b>홈페이지 관리</b><div><a href="../" target="_blank">홈페이지 보기</a><button onclick="logout()">로그아웃</button></div></header>
   <nav>${TABS.map(([k, n]) => `<button data-t="${k}" class="${k === tab ? 'on' : ''}">${n}</button>`).join('')}</nav>
@@ -151,7 +151,7 @@ async function save() {
 }
 window.addEventListener('beforeunload', e => { if (Object.keys(dirty).length) { e.preventDefault(); e.returnValue = ''; } });
 
-function render() { ({ news: rNews, consult: rConsult, teachers: rTeachers, facility: rFacility, fees: rFees, popup: rPopup })[tab](); bar(); }
+function render() { ({ news: rNews, consult: rConsult, teachers: rTeachers, results: rResults, faq: rFaq, facility: rFacility, fees: rFees, popup: rPopup })[tab](); bar(); }
 function move(arr, i, d) { const j = i + d; if (j < 0 || j >= arr.length) return; [arr[i], arr[j]] = [arr[j], arr[i]]; touch(); render(); }
 
 /* 사진 줄여서 올리기 */
@@ -259,6 +259,37 @@ function rTeachers() {
   <button class="btn line sm" data-ed="${i}">고치기</button><button class="btn red sm" data-del="${i}">삭제</button></div></div>`).join('')}`;
   $('#tnew').onclick = () => { editT = { _new: true, cat: '', img: '', name: '', role: '', body: '' }; render(); };
   hook(list, i => { editT = Object.assign({ _i: i }, list[i]); render(); }, i => confirm(`${list[i].name} 선생님을 홈페이지에서 뺄까요?`));
+}
+
+/* ---------- 합격 실적 ---------- */
+function rResults() {
+  const list = DATA.results;
+  $('#main').innerHTML = `<h2>합격 실적</h2><p class="help">홈페이지에는 연도별로 묶여서 나와요. 학생 이름은 넣지 않는 걸 추천해요. (넣으려면 본인·보호자 동의가 필요해요)</p>
+  <div class="card"><table class="fees"><tr class="muted"><td>연도</td><td>학교</td><td>학과</td><td>전공</td><td>인원</td><td></td></tr>
+  ${list.map((r, i) => `<tr><td style="width:15%"><input type="text" data-k="year" data-i="${i}" value="${esc(r.year)}" placeholder="2026"></td>
+  <td><input type="text" data-k="school" data-i="${i}" value="${esc(r.school)}" placeholder="호원대학교"></td>
+  <td><input type="text" data-k="major" data-i="${i}" value="${esc(r.major)}" placeholder="실용음악과"></td>
+  <td style="width:15%"><input type="text" data-k="part" data-i="${i}" value="${esc(r.part)}" placeholder="보컬"></td>
+  <td style="width:9%"><input type="text" data-k="count" data-i="${i}" value="${esc(r.count)}" placeholder="1"></td>
+  <td style="width:44px"><button class="btn red sm" data-x="${i}">×</button></td></tr>`).join('')}</table>
+  <button class="btn line sm" id="radd" style="margin-top:8px">+ 줄 추가</button></div>`;
+  document.querySelectorAll('[data-k]').forEach(x => x.oninput = () => { list[+x.dataset.i][x.dataset.k] = x.value; touch(); });
+  document.querySelectorAll('[data-x]').forEach(x => x.onclick = () => { list.splice(+x.dataset.x, 1); touch(); render(); });
+  $('#radd').onclick = () => { const last = list[list.length - 1]; list.push({ year: last ? last.year : String(new Date().getFullYear()), school: '', major: '실용음악과', part: '', count: '1' }); touch(); render(); };
+}
+
+/* ---------- 자주 묻는 질문 ---------- */
+function rFaq() {
+  const list = DATA.faq;
+  $('#main').innerHTML = `<h2>자주 묻는 질문</h2><p class="help">질문을 누르면 답이 펼쳐지는 방식으로 나와요. ▲▼ 로 순서를 바꿀 수 있어요.</p>
+  ${list.map((f, i) => `<div class="card"><label class="f" style="margin-top:0">질문 ${i + 1}</label><input type="text" data-q="${i}" value="${esc(f.q)}">
+  <label class="f">답</label><textarea data-a="${i}" style="min-height:90px">${esc(f.a)}</textarea>
+  <div class="row" style="margin-top:8px;justify-content:flex-end"><button class="btn line sm" data-up="${i}">▲</button><button class="btn line sm" data-dn="${i}">▼</button><button class="btn red sm" data-del="${i}">삭제</button></div></div>`).join('')}
+  <button class="btn" id="fqadd">+ 질문 추가</button>`;
+  document.querySelectorAll('[data-q]').forEach(x => x.oninput = () => { list[+x.dataset.q].q = x.value; touch(); });
+  document.querySelectorAll('[data-a]').forEach(x => x.oninput = () => { list[+x.dataset.a].a = x.value; touch(); });
+  $('#fqadd').onclick = () => { list.push({ q: '', a: '' }); touch(); render(); };
+  hook(list, () => {}, i => confirm('이 질문을 지울까요?'));
 }
 
 /* ---------- 시설 사진 ---------- */
