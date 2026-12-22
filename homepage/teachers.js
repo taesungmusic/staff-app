@@ -160,6 +160,22 @@ window.TEACHERS = [
 - 2025 Sean Mann Stratovarium Cover Competition 입상
 - 클럽 에반스, 허밋 등 긱 연주 다수
 - TMA 실용음악학원 중랑캠퍼스, 미사노트 실용음악학원 출강`},
+{cat:"guitar", img:"park_taeyong", name:"박태용", role:"Guitar", body:`
+## 학력
+- 여주대학교 실용음악과
+## 경력
+- Berklee College of Music 합격 및 장학생
+- Musicians Institute 합격 및 장학생
+- 박다니엘 [Leave it] 프로듀싱 및 기타 녹음
+- 박다니엘 [What's on your mind?] 프로듀싱 및 기타 녹음
+- 진리키사 [Still] 작·편곡
+- 진리키사 [Go on] 작·편곡
+- 진리키사 [Ruin] 작·편곡
+- 한용희 [일렁] 편곡, 기타 녹음
+- 조수현 [Clover!] 기타 녹음
+- Melvin [My flower] 기타 녹음
+- 숲세권라이브 '싱어송라이터 조수현' 라이브 세션
+- 언플러그드, 펫사운즈, 프리즘홀, 부기우기 등 라이브 연주 경험 다수`},
 {cat:"piano midi", img:"kim_siyeon", name:"김시연", role:"Piano / Compose", body:`
 - 호원대학교 졸업 (작곡 전공)
 - 오브어스(Of Us) - '양희은 서경석의 여성시대' 로고송 작사, 작곡, 편곡
