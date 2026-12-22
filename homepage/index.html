@@ -27,9 +27,13 @@ img{max-width:100%;display:block}
 header{position:sticky;top:0;z-index:50;background:#fff;border-bottom:1px solid var(--line)}
 header .wrap{display:flex;align-items:center;justify-content:space-between;height:84px}
 .logo img{height:62px;width:auto}
-nav>ul{display:flex;list-style:none;gap:8px}
+nav>ul{display:flex;list-style:none;gap:2px}
 nav>ul>li{position:relative}
-nav>ul>li>a{display:block;padding:30px 22px;font-weight:500;font-size:16px}
+nav>ul{align-items:center}
+nav>ul>li>a{display:block;padding:30px 13px;font-weight:500;font-size:15px}
+nav .caret{display:none}
+nav li.cta>a{background:var(--navy);color:#fff!important;padding:9px 18px;margin-left:8px;border-radius:3px}
+nav li.cta:hover>a{background:var(--navy2)}
 nav>ul>li:hover>a{color:var(--accent)}
 nav .sub{display:none;position:absolute;top:100%;left:50%;transform:translateX(-50%);background:#fff;border:1px solid var(--line);border-top:2px solid var(--accent);list-style:none;min-width:150px;text-align:center;padding:6px 0;box-shadow:0 6px 20px rgba(0,0,0,.06)}
 nav>ul>li:hover .sub{display:block}
@@ -206,7 +210,12 @@ footer .links a:hover{color:#fff}
   nav.open{display:block}
   nav>ul{flex-direction:column;gap:0}
   nav>ul>li>a{padding:14px 20px;border-bottom:1px solid var(--line)}
-  nav .sub{display:block;position:static;transform:none;border:0;box-shadow:none;text-align:left;padding:0 0 8px 20px}
+  nav .sub{display:none;position:static;transform:none;border:0;box-shadow:none;text-align:left;padding:0 0 8px 20px;background:var(--bg)}
+  nav>ul>li:hover .sub{display:none}
+  nav li.open .sub{display:block!important}
+  nav li.has{position:relative}
+  nav .caret{display:block;position:absolute;right:0;top:0;width:56px;height:52px;line-height:52px;text-align:center;font-style:normal;color:#999;cursor:pointer}
+  nav li.cta>a{margin:0;border-radius:0;padding:14px 20px}
   .hero{height:380px}
   .slide h2{font-size:40px}.slide h2 small{font-size:26px}
   .slide img{height:110px;margin-top:24px}
@@ -244,10 +253,16 @@ footer .links a:hover{color:#fff}
   <a class="logo" href="#/"><img src="img/logo_black.png" alt="태성실용음악학원"></a>
   <button class="burger" aria-label="메뉴" onclick="document.querySelector('nav').classList.toggle('open')"><span></span><span></span><span></span></button>
   <nav><ul>
-    <li><a href="#/about">태성실용음악학원</a><ul class="sub"><li><a href="#/about">학원소개</a></li><li><a href="#/facility">시설소개</a></li><li><a href="#/location">오시는길</a></li></ul></li>
-    <li><a href="#/program">교육과정</a><ul class="sub"><li><a href="#/program">프로그램</a></li><li><a href="#/subjects">수강과목</a></li><li><a href="#/teachers">강사소개</a></li></ul></li>
-    <li><a href="#/news">학원소식</a><ul class="sub"><li><a href="#/news">공지 &amp; 소식</a></li></ul></li>
-    <li><a href="#/contact">상담문의</a></li>
+    <li><a href="#/about">학원소개</a></li>
+    <li class="has"><a href="#/teachers">강사소개</a><i class="caret">▾</i><ul class="sub">
+      <li><a href="#/teachers">전체</a></li><li><a href="#/teachers/vocal">보컬</a></li><li><a href="#/teachers/guitar">기타</a></li><li><a href="#/teachers/bass">베이스</a></li><li><a href="#/teachers/drum">드럼</a></li><li><a href="#/teachers/piano">피아노</a></li><li><a href="#/teachers/midi">미디·작곡</a></li></ul></li>
+    <li class="has"><a href="#/program">수강안내</a><i class="caret">▾</i><ul class="sub">
+      <li><a href="#/program/hobby">취미반</a></li><li><a href="#/program/pro">전문·입시반</a></li><li><a href="#/program/group">그룹레슨</a></li><li><a href="#/program/subjects">수강과목</a></li><li><a href="#/program/fees">수강료</a></li><li><a href="#/results">합격 실적</a></li></ul></li>
+    <li><a href="#/facility">시설소개</a></li>
+    <li><a href="#/news">공지사항</a></li>
+    <li><a href="#/location">오시는길</a></li>
+    <li class="has cta"><a href="#/contact">상담문의</a><i class="caret">▾</i><ul class="sub">
+      <li><a href="#/contact">상담 신청</a></li><li><a href="#/faq">자주 묻는 질문</a></li></ul></li>
   </ul></nav>
 </div></header>
 
@@ -281,21 +296,21 @@ function linkify(t){ return esc(t).replace(/(https?:\/\/[^\s<]+)/g,'<a href="$1"
 
 const SUBJECTS = [['보컬','VOCAL'],['기타','GUITAR'],['베이스','BASS'],['드럼','DRUM'],['피아노','PIANO'],['작곡','COMPOSE'],['미디','MIDI'],['앙상블','ENSEMBLE'],['랩','RAP'],['뮤지컬','MUSICAL'],['음악이론','THEORY']];
 
-const GROUPS = {
-  about:{name:'태성실용음악학원', tabs:[['about','학원소개'],['facility','시설소개'],['location','오시는길']]},
-  edu:{name:'교육과정', tabs:[['program','프로그램'],['subjects','수강과목'],['teachers','강사소개']]},
-  news:{name:'학원소식', tabs:[['news','공지 & 소식']]},
-  comm:{name:'상담문의', tabs:[['contact','상담문의']]},
-  etc:{name:'안내', tabs:[['privacy','개인정보처리방침']]}
+const PROG_TABS=[['program/hobby','취미반'],['program/pro','전문·입시반'],['program/group','그룹레슨'],['program/subjects','수강과목'],['program/fees','수강료'],['results','합격 실적']];
+const CONTACT_TABS=[['contact','상담 신청'],['faq','자주 묻는 질문']];
+const SECTIONS = {
+  about:{name:'학원소개'}, teachers:{name:'강사소개'}, facility:{name:'시설소개'}, news:{name:'공지사항'}, location:{name:'오시는길'},
+  program:{name:'수강안내',tabs:PROG_TABS}, results:{name:'수강안내',tabs:PROG_TABS},
+  contact:{name:'상담문의',tabs:CONTACT_TABS}, faq:{name:'상담문의',tabs:CONTACT_TABS},
+  privacy:{name:'개인정보처리방침'}
 };
-const PAGE_GROUP = {about:'about',facility:'about',location:'about',program:'edu',subjects:'edu',teachers:'edu',news:'news',contact:'comm',privacy:'etc'};
 
 function esc(s){return String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]))}
 function subTop(page,title){
-  const g=GROUPS[PAGE_GROUP[page]];
+  const g=SECTIONS[page], cur=location.hash.replace(/^#\/?/,'');
+  const tabs=g.tabs?`<div class="tabs">${g.tabs.map(([k,n])=>`<a href="#/${k}" class="${(cur===k||(cur===page&&k.split('/')[0]===page&&k===g.tabs.find(t=>t[0].split('/')[0]===page)[0]))?'on':''}">${esc(n)}</a>`).join('')}</div>`:'<div></div>';
   return `<section class="subvisual"><h2>${g.name}</h2><p>Taesung Music Academy</p></section>
-  <div class="subnav"><div class="wrap"><div class="tabs">${g.tabs.map(([k,n])=>`<a href="#/${k}" class="${k===page?'on':''}">${esc(n)}</a>`).join('')}</div>
-  <div class="crumb">HOME &gt; ${g.name} &gt; ${esc(title)}</div></div></div>`;
+  <div class="subnav"><div class="wrap">${tabs}<div class="crumb">HOME &gt; ${g.name}${title&&title!==g.name?` &gt; ${esc(title)}`:''}</div></div></div>`;
 }
 
 const PAGES = {
@@ -318,7 +333,7 @@ home(){
 },
 about(){
   const card=(n,en,ko,ps)=>`<div class="v"><div class="num">${n}</div><h4>${en}</h4><p class="q">${ko}</p>${ps.map(p=>`<p>${p}</p>`).join('')}</div>`;
-  return subTop('about','학원소개')+`<section class="page"><div class="wrap"><h3 class="title">학원소개</h3>
+  return subTop('about','')+`<section class="page"><div class="wrap"><h3 class="title">학원소개</h3>
   <div class="intro">
     <p class="since">SINCE 2011</p>
     <h4>좋은 기본기가 좋은 음악을 만듭니다.</h4>
@@ -338,12 +353,12 @@ about(){
   </div></section>`;
 },
 facility(){
-  return subTop('facility','시설소개')+`<section class="page"><div class="wrap"><h3 class="title">시설소개</h3>
+  return subTop('facility','')+`<section class="page"><div class="wrap"><h3 class="title">시설소개</h3>
   ${DATA.facility.length?`<div class="gallery">${DATA.facility.map(f=>`<figure><img loading="lazy" src="${esc(imgSrc(f.img))}" alt="${esc(f.caption||'시설 사진')}">${f.caption?`<figcaption>${esc(f.caption)}</figcaption>`:''}</figure>`).join('')}</div>`:'<div class="empty">시설 사진을 준비 중입니다.</div>'}</div></section>`;
 },
 location(){
   const q=encodeURIComponent('서울특별시 동대문구 답십리로 276');
-  return subTop('location','오시는길')+`<section class="page"><div class="wrap"><h3 class="title">오시는길</h3>
+  return subTop('location','')+`<section class="page"><div class="wrap"><h3 class="title">오시는길</h3>
   <iframe class="map" loading="lazy" src="https://maps.google.com/maps?q=${q}&z=17&output=embed" title="지도"></iframe>
   <div class="maplinks">
     <a href="https://map.naver.com/p/search/${encodeURIComponent('태성실용음악학원')}" target="_blank" rel="noopener">네이버 지도로 보기</a>
@@ -355,40 +370,48 @@ location(){
   </div></section>`;
 },
 program(){
-  const box=(t,e,subj,ps)=>`<div class="c"><h4><small>${e}</small>${t}</h4><p class="subj">수강과목 : ${subj}</p>${ps.map(p=>`<p>${p}</p>`).join('')}</div>`;
-  return subTop('program','프로그램')+`<section class="page"><div class="wrap"><h3 class="title">TAESUNG MUSIC ACADEMY CLASS</h3>
+  const box=(id,t,e,subj,ps)=>`<div class="c" id="sec-${id}"><h4><small>${e}</small>${t}</h4><p class="subj">수강과목 : ${subj}</p>${ps.map(p=>`<p>${p}</p>`).join('')}</div>`;
+  const f=DATA.fees, showFees=f&&f.show&&f.rows&&f.rows.length;
+  return subTop('program','수강안내')+`<section class="page"><div class="wrap"><h3 class="title">TAESUNG MUSIC ACADEMY CLASS</h3>
   <div class="classes">
-    ${box('취미과정','CLASS','기타, 베이스, 보컬, 피아노, 드럼, 작곡, 앙상블',['수업진행은 개인레슨 1:1 레슨으로 진행됩니다.','선생님과 1:1 개인레슨으로 학생에게 부족한 부분을 잡아서 체계적인 레슨이 진행되며, 수강생이 하고싶은 곡들을 선생님과 상의하여 맞춤 레슨받는 형식으로 진행됩니다.'])}
-    ${box('전문과정 (입시과정)','CLASS','기타, 베이스, 보컬, 피아노, 드럼, 작곡, 미디, 앙상블',['수업진행은 개인레슨 1:1 레슨으로 진행됩니다.','실용음악과 진학 또는 전문적으로 배우길 희망하는 클래스입니다.','실용음악 입시준비 과정으로 기초부터 학생의 수준에 맞게 레슨이 진행되거나, 전문반 과정으로 프로뮤지션이 되기위한 레슨으로 진행됩니다.'])}
-    ${box('그룹레슨','CLASS','기타, 베이스, 보컬, 피아노, 드럼, 작곡, 미디, 앙상블',['수업진행은 그룹레슨으로 진행됩니다.','다른사람의 연주도 보면서 동기부여가 되고, 혼자연습하는것보다 그룹레슨으로 같이 재미있게 수업할수있는 레슨으로 진행됩니다.'])}
+    ${box('hobby','취미반','CLASS','기타, 베이스, 보컬, 피아노, 드럼, 작곡, 앙상블',['수업진행은 개인레슨 1:1 레슨으로 진행됩니다.','선생님과 1:1 개인레슨으로 학생에게 부족한 부분을 잡아서 체계적인 레슨이 진행되며, 수강생이 하고싶은 곡들을 선생님과 상의하여 맞춤 레슨받는 형식으로 진행됩니다.'])}
+    ${box('pro','전문·입시반','CLASS','기타, 베이스, 보컬, 피아노, 드럼, 작곡, 미디, 앙상블',['수업진행은 개인레슨 1:1 레슨으로 진행됩니다.','실용음악과 진학 또는 전문적으로 배우길 희망하는 클래스입니다.','실용음악 입시준비 과정으로 기초부터 학생의 수준에 맞게 레슨이 진행되거나, 전문반 과정으로 프로뮤지션이 되기위한 레슨으로 진행됩니다.'])}
+    ${box('group','그룹레슨','CLASS','기타, 베이스, 보컬, 피아노, 드럼, 작곡, 미디, 앙상블',['수업진행은 그룹레슨으로 진행됩니다.','다른사람의 연주도 보면서 동기부여가 되고, 혼자연습하는것보다 그룹레슨으로 같이 재미있게 수업할수있는 레슨으로 진행됩니다.'])}
   </div>
-  ${feesHtml()}
+  <h3 class="title" id="sec-subjects" style="margin-top:80px">수강과목</h3>
+  <div class="subjects">${SUBJECTS.map(([k,e])=>`<div><b>${k}</b><span>${e}</span></div>`).join('')}</div>
+  <p class="note" style="margin-top:20px">모든 과목 1:1 개인레슨 · 취미반 / 전문반 / 입시반 · 그룹레슨</p>
+  <div id="sec-fees">${showFees?feesHtml():`<h3 class="title" style="margin-top:80px">수강료 안내</h3><p class="center" style="color:#666">수강료는 과정과 수업 시간에 따라 달라요. 상담을 통해 자세히 안내해 드릴게요.</p>`}</div>
   <div class="center" style="margin-top:50px"><a class="btn" href="#/contact">상담 신청하기</a></div>
   </div></section>`;
 },
-subjects(){
-  return subTop('subjects','수강과목')+`<section class="page"><div class="wrap"><h3 class="title">수강과목</h3>
-  <div class="subjects">${SUBJECTS.map(([k,e])=>`<div><b>${k}</b><span>${e}</span></div>`).join('')}</div>
-  <p class="note" style="margin-top:30px">모든 과목 1:1 개인레슨 · 취미반 / 전문반 / 입시반 · 그룹레슨</p>
-  </div></section>`;
+subjects(){ return PAGES.program(); },
+results(){
+  return subTop('results','합격 실적')+`<section class="page"><div class="wrap"><h3 class="title">합격 실적</h3>
+  <div class="empty">합격 실적을 준비 중입니다.</div></div></section>`;
 },
-teachers(){
+faq(){
+  return subTop('faq','자주 묻는 질문')+`<section class="page"><div class="wrap"><h3 class="title">자주 묻는 질문</h3>
+  <div class="empty">자주 묻는 질문을 준비 중입니다.<br>궁금한 점은 <a href="#/contact" style="text-decoration:underline">상담 신청</a>이나 전화(02-6449-7875)로 문의해 주세요.</div></div></section>`;
+},
+teachers(id){
+  const sel=['vocal','guitar','bass','drum','piano','midi'].includes(id)?id:'all';
   const cats=[['all','ALL'],['vocal','VOCAL'],['guitar','GUITAR'],['bass','BASS'],['drum','DRUM'],['piano','PIANO'],['midi','MIDI / COMPOSE']];
   const body=t=>{let h='',open=false;String(t.body||'').trim().split('\n').forEach(l=>{l=l.trim();if(!l)return;if(l.startsWith('## ')){if(open){h+='</ul>';open=false}h+=`<h5>${esc(l.slice(3))}</h5>`}else{if(!open){h+='<ul>';open=true}h+=`<li>${esc(l.replace(/^- /,''))}</li>`}});if(open)h+='</ul>';return h};
-  return subTop('teachers','강사소개')+`<section class="page"><div class="wrap"><h3 class="title">강사소개</h3>
-  <div class="filter">${cats.map(([k,n])=>`<button data-c="${k}" class="${k==='all'?'on':''}">${n}</button>`).join('')}</div>
-  <div id="tlist">${DATA.teachers.map(t=>`<div class="teacher" data-cat="${t.cat}"><div class="ph"><img loading="lazy" src="${esc(imgSrc(t.img))}" alt="${esc(t.name)} 선생님"></div>
+  return subTop('teachers','')+`<section class="page"><div class="wrap"><h3 class="title">강사소개</h3>
+  <div class="filter">${cats.map(([k,n])=>`<button data-c="${k}" class="${k===sel?'on':''}">${n}</button>`).join('')}</div>
+  <div id="tlist">${DATA.teachers.map(t=>`<div class="teacher" data-cat="${t.cat}" style="${sel==='all'||String(t.cat).split(' ').includes(sel)?'':'display:none'}"><div class="ph"><img loading="lazy" src="${esc(imgSrc(t.img))}" alt="${esc(t.name)} 선생님"></div>
     <div><h4>${esc(t.name)} 선생님<strong>${esc(t.role)}</strong></h4><div class="fold">${body(t)}</div><button class="toggle">더보기 ▼</button></div></div>`).join('')}</div>
   </div></section>`;
 },
 news(id){
-  if(id){const n=DATA.news.find(x=>String(x.id)===id); if(n) return subTop('news','공지 & 소식')+`<section class="page"><div class="wrap"><div class="post"><h4>${esc(n.title)}</h4><div class="meta">태성실용음악학원 | ${n.date}</div><div class="body">${linkify(n.body)}</div></div><a class="btn line" href="#/news">목록</a></div></section>`;}
-  return subTop('news','공지 & 소식')+`<section class="page"><div class="wrap"><h3 class="title">공지 &amp; 소식</h3>
+  if(id){const n=DATA.news.find(x=>String(x.id)===id); if(n) return subTop('news','')+`<section class="page"><div class="wrap"><div class="post"><h4>${esc(n.title)}</h4><div class="meta">태성실용음악학원 | ${n.date}</div><div class="body">${linkify(n.body)}</div></div><a class="btn line" href="#/news">목록</a></div></section>`;}
+  return subTop('news','')+`<section class="page"><div class="wrap"><h3 class="title">공지사항</h3>
   <ul class="board">${DATA.news.length?'':'<li>등록된 글이 없습니다.</li>'}${DATA.news.map(n=>`<li><a href="#/news/${n.id}">${esc(n.title)}</a><span>${n.date}</span></li>`).join('')}</ul></div></section>`;
 },
 contact(){
   const chk=(name,arr,type='checkbox')=>arr.map(v=>`<label><input type="${type}" name="${name}" value="${v}"> ${v}</label>`).join('');
-  return subTop('contact','상담문의')+`<section class="page"><div class="wrap"><h3 class="title">상담문의</h3>
+  return subTop('contact','상담 신청')+`<section class="page"><div class="wrap"><h3 class="title">상담 신청</h3>
   <form id="cform" onsubmit="return sendForm(event)">
   <div class="form">
     <div class="row"><label class="h">이름 <em>*</em></label><div class="f"><input type="text" name="이름" required maxlength="30"></div></div>
@@ -408,7 +431,7 @@ contact(){
   </form></div></section>`;
 },
 privacy(){
-  return subTop('privacy','개인정보처리방침')+`<section class="page"><div class="wrap" style="max-width:800px"><h3 class="title">개인정보처리방침</h3>
+  return subTop('privacy','')+`<section class="page"><div class="wrap" style="max-width:800px"><h3 class="title">개인정보처리방침</h3>
   <p>태성실용음악학원(이하 '학원')은 상담 신청을 위해 아래와 같이 개인정보를 처리합니다.</p><br>
   <p><b>1. 수집 항목</b><br>이름, 성별, 나이, 연락처, 문의내용</p><br>
   <p><b>2. 수집 목적</b><br>수강 상담 및 안내 연락</p><br>
@@ -440,12 +463,15 @@ function route(){
   document.getElementById('app').innerHTML=PAGES[p](id);
   document.querySelector('nav').classList.remove('open');
   window.scrollTo(0,0);
+  if(p==='program'&&id){ const el=document.getElementById('sec-'+id); if(el) setTimeout(()=>scrollTo(0,el.getBoundingClientRect().top+scrollY-110),50); }
+  document.querySelectorAll('nav li.open').forEach(l=>l.classList.remove('open'));
   clearInterval(timer); si=0; if(p==='home') timer=setInterval(()=>slide(1),5000);
   if(p==='teachers'){
     document.querySelectorAll('.filter button').forEach(b=>b.onclick=()=>{document.querySelectorAll('.filter button').forEach(x=>x.classList.toggle('on',x===b));const c=b.dataset.c;document.querySelectorAll('.teacher').forEach(t=>t.style.display=(c==='all'||t.dataset.cat.split(' ').includes(c))?'':'none')});
     document.querySelectorAll('.teacher').forEach(t=>{const f=t.querySelector('.fold'),b=t.querySelector('.toggle');if(f.scrollHeight<=270){b.remove();f.classList.add('open');return}b.onclick=()=>{f.classList.toggle('open');b.textContent=f.classList.contains('open')?'접기 ▲':'더보기 ▼'}});
   }
 }
+document.querySelectorAll('nav .caret').forEach(c=>c.onclick=e=>{e.preventDefault();c.parentNode.classList.toggle('open')});
 window.addEventListener('hashchange',route); route();
 if(CFG.API_URL){
   fetch(CFG.API_URL+'?action=public').then(r=>r.json()).then(j=>{
