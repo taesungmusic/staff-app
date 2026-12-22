@@ -119,6 +119,36 @@ window.TEACHERS = [
 - 2018 MMA/AAA 방탄소년단 'IDOL' 백업댄서 참여
 - 서울뮤직페스티벌 D.K crew 공연
 - MBC 가요대전 비투비 코러스 참여 외 다수`},
+{cat:"midi", img:"lee_youngjun", name:"이영준", role:"Compose / Midi", body:`
+## 학력
+- 동아방송예술대학교 실용음악학과 졸업
+- 서경대학교 실용음악대학원 컨템포러리 뮤직프로덕션 석사 졸업
+## 입시 결과
+- 호원대학교 실용음악과 작곡 전공 수시 합격 (2025)
+- 아현고등학교 실용음악과 합격 (2025)
+- 서초문화예술정보학교 합격 (2024)
+## 주요 작·편곡
+- A.C.E 4th mini album 호접지몽 타이틀곡 [도깨비 (Favorite Boys)] 작곡
+- A.C.E X Steve Aoki - Fav Boyz [Steve Aoki's Gold Star Remix] 작·편곡
+- A.C.E X GREY 디지털 싱글 [DOWN] 타이틀곡 작·편곡
+- A.C.E [UNDER COVER] 타이틀곡 편곡, [삐딱선] 타이틀곡 편곡
+- A.C.E [Jindo Arirang (Prehistory)] 작사·작곡·편곡
+- A.C.E [Clover], [편지를 써 (Stand by you)], [Facetime] 등 다수 작곡
+- 장한음 EP [DAYDREAM] 수록곡 작곡·편곡·코러스
+- Bnjamn [Yellow White Striped Shirt] 작·편곡 (tvN 유퀴즈, SBS 트롯신 삽입곡)
+- KBS 더히트 마마무 X 정인 '별이빛나는밤 X 장마' 편곡
+## 방송·광고·드라마 음악
+- JTBC 웹드라마 '마의 19세', '눈 떠보니 세명의 남자친구' 음악 제작
+- JTBC 비긴어게인 3 in Italy, 김필 앨범 보컬 에디트
+- Mnet 더 콜 김현철 X 홍자 '내가 니편이 되어줄게' 드럼 프로그래밍
+- 슈가맨 시즌 1 린 '내 눈물 모아' 방송 건반 세션
+- Rapido(송지효 편), 보이스캐디(김아림 편) 광고음악 제작
+## 차트 기록
+- A.C.E [Fav Boyz] 빌보드 World Digital Song Sales 4위
+- A.C.E [Under Cover] 빌보드 World Album Chart 9위
+- A.C.E [호접지몽], [Siren : Dawn], [Changer : Dear Eris] 월드와이드 iTunes 앨범 차트 1위
+## 사용 프로그램
+- Ableton Live, Pro Tools`},
 {cat:"piano midi", img:"kim_moonju", name:"김문주", role:"Piano / Compose", body:`
 - 호원대학교 실용음악과 작곡 전공 졸업
 ## 경력 및 활동
