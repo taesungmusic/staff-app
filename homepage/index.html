@@ -293,7 +293,7 @@ footer .links a:hover{color:#fff}
   <nav><ul>
     <li><a href="#/about">학원소개</a></li>
     <li class="has"><a href="#/teachers">강사소개</a><i class="caret">▾</i><ul class="sub">
-      <li><a href="#/teachers">전체</a></li><li><a href="#/teachers/vocal">보컬</a></li><li><a href="#/teachers/guitar">기타</a></li><li><a href="#/teachers/bass">베이스</a></li><li><a href="#/teachers/drum">드럼</a></li><li><a href="#/teachers/piano">피아노</a></li><li><a href="#/teachers/midi">미디·작곡</a></li></ul></li>
+      <li><a href="#/teachers">전체</a></li><li><a href="#/teachers/vocal">보컬</a></li><li><a href="#/teachers/rap">랩</a></li><li><a href="#/teachers/guitar">기타</a></li><li><a href="#/teachers/bass">베이스</a></li><li><a href="#/teachers/drum">드럼</a></li><li><a href="#/teachers/piano">피아노</a></li><li><a href="#/teachers/midi">미디·작곡</a></li></ul></li>
     <li class="has"><a href="#/program">수강안내</a><i class="caret">▾</i><ul class="sub">
       <li><a href="#/program/hobby">취미반</a></li><li><a href="#/program/pro">전문·입시반</a></li><li><a href="#/program/group">그룹레슨</a></li><li><a href="#/program/musical">뮤지컬 클래스</a></li><li><a href="#/program/subjects">수강과목</a></li><li><a href="#/program/fees">수강료</a></li><li><a href="#/results">합격 실적</a></li></ul></li>
     <li><a href="#/facility">시설소개</a></li>
@@ -323,7 +323,7 @@ footer .links a:hover{color:#fff}
 <button class="totop" onclick="scrollTo(0,0)" aria-label="맨 위로">↑</button>
 <div class="mobilebar"><a href="tel:02-6449-7875">전화하기</a><a class="k" href="http://pf.kakao.com/_xcNBxjl" target="_blank" rel="noopener">카톡상담</a><a class="c" href="#/contact">상담신청</a></div>
 
-<script src="teachers.js?v=5"></script>
+<script src="teachers.js?v=6"></script>
 <script src="data.js?v=5"></script>
 <script>
 const CFG = window.HP_CONFIG || {};
@@ -472,8 +472,8 @@ faq(){
   <div class="center" style="margin-top:16px"><a class="btn" href="#/contact">상담 신청하기</a></div></div></section>`;
 },
 teachers(id){
-  const sel=['vocal','guitar','bass','drum','piano','midi'].includes(id)?id:'all';
-  const cats=[['all','ALL'],['vocal','VOCAL'],['guitar','GUITAR'],['bass','BASS'],['drum','DRUM'],['piano','PIANO'],['midi','MIDI / COMPOSE']];
+  const sel=['vocal','rap','guitar','bass','drum','piano','midi'].includes(id)?id:'all';
+  const cats=[['all','ALL'],['vocal','VOCAL'],['rap','RAP'],['guitar','GUITAR'],['bass','BASS'],['drum','DRUM'],['piano','PIANO'],['midi','MIDI / COMPOSE']];
   const body=t=>{let h='',open=false;String(t.body||'').trim().split('\n').forEach(l=>{l=l.trim();if(!l)return;if(l.startsWith('## ')){if(open){h+='</ul>';open=false}h+=`<h5>${esc(l.slice(3))}</h5>`}else{if(!open){h+='<ul>';open=true}h+=`<li>${esc(l.replace(/^- /,''))}</li>`}});if(open)h+='</ul>';return h};
   return subTop('teachers','')+`<section class="page"><div class="wrap"><h3 class="title">강사소개</h3>
   <div class="filter">${cats.map(([k,n])=>`<button data-c="${k}" class="${k===sel?'on':''}">${n}</button>`).join('')}</div>

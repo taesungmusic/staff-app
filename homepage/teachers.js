@@ -153,6 +153,23 @@ window.TEACHERS = [
 ## 음원 활동 (박소피)
 - 박소피 싱글 "이 외로움은 어디서부터 날 찾아왔는지" 발매 (작사, 작곡, 편곡)
 - 박소피 싱글 "Sunset" 발매 (작사, 작곡, 편곡, MIDI 프로듀싱)`},
+{cat:"rap", img:"jang_sangok", name:"장상옥", role:"Rap", body:`
+## 주요 활동 및 경력
+- 성동구청 주최 청춘을 랩하다 청년 랩 경연 '대상' 수상
+- 5장의 믹스테이프, 11장의 싱글앨범, 4장의 EP, 1장의 정규앨범 발매
+- '식케이', '어글리덕', '해쉬스완', '365lit' 등 다양한 랩 아티스트와 협업
+- 핑크엠 실용음악학원 랩강사 출강
+- 한국 최초 힙합 뮤지컬 [간] 창작진 참여 (CJ문화재단 선정작)
+- 순천 청암대학교 강연 및 공연
+- 학생(초·중·고·대학생), 직장인, 아이돌 연습생, 뮤지컬 배우 등 100여명 이상 랩 및 음원발매 지도
+## 대표곡
+- 정규앨범 [YURI]
+- 싱글 [양양바닷가에서]
+- 싱글 [무기력증]
+- 싱글 [Baund Original Plays:부 (The Wealth)]
+- 싱글 [Stand Up Underground HYPE EP. 02 Underunderground]
+- EP [나잖아 (Feat. Ugly Duck)]
+- EP [Sorry MOM (Feat. Andup, Sik-K)]`},
 {cat:"guitar", img:"seo_eungyo", name:"서은교", role:"Guitar", body:`
 - 호원대학교 실용음악학부 기타 전공
 - 동국대학교 산업시스템공학 데이터사이언스소프트웨어 학사 졸업
