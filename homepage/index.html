@@ -210,6 +210,17 @@ nav .sub a:hover{color:var(--accent);background:var(--bg)}
 .strengths b{display:block;letter-spacing:3px;font-size:13px;margin:6px 0 4px}
 .strengths p{font-size:15px;font-weight:500}
 @media(max-width:900px){.ryear ul{grid-template-columns:1fr}.strengths{grid-template-columns:1fr 1fr}}
+.route{display:grid;grid-template-columns:repeat(3,1fr);gap:20px}
+.route .rt{border:1px solid var(--line);padding:26px 24px}
+.route .tag{display:inline-block;font-size:12px;font-weight:700;color:#fff;padding:2px 10px;border-radius:10px;margin-bottom:10px}
+.route .tag.bus{background:#2f6fd6}.route .tag.walk{background:#5a8f3d}
+.route h4{font-size:17px;font-weight:700;margin-bottom:12px}
+.route h4 small{display:block;font-size:13px;font-weight:400;color:var(--accent);margin-top:2px}
+.route ol{padding-left:18px;font-size:14px;color:#444}
+.route li{margin-bottom:8px}
+.route li em{font-style:normal;color:#999;font-size:13px}
+.route .no{display:inline-block;background:#2f6fd6;color:#fff;font-size:12px;padding:0 7px;border-radius:3px;margin-right:3px}
+@media(max-width:900px){.route{grid-template-columns:1fr}}
 /* 아래쪽 */
 .hours{background:var(--navy);color:#fff;text-align:center;padding:44px 20px}
 .hours h4{font-family:'Cormorant Garamond',serif;font-size:24px;letter-spacing:4px;font-weight:500;margin-bottom:10px}
@@ -405,6 +416,24 @@ location(){
   <table class="info"><tr><th>주소</th><td>(우:02624) 서울특별시 동대문구 답십리로 276 4층 태성실용음악학원</td></tr>
   <tr><th>문의전화</th><td><a href="tel:02-6449-7875">02-6449-7875</a></td></tr>
   <tr><th>운영시간</th><td>평일 오전 11:00 ~ 오후 10:00 / 토요일 오전 9:00 ~ 오후 3:00</td></tr></table>
+  <h3 class="title" style="margin-top:70px">대중교통 안내</h3>
+  <div class="route">
+    <div class="rt"><span class="tag bus">버스</span><h4>장한평역 3번 출구 이용 <small>약 14분 · 가장 빨라요</small></h4><ol>
+      <li>장한평역(5호선) <b>3번 출구</b>로 나와 <b>장한평역3번출구 정류장</b>(06252)까지 걸어가요. <em>약 4분</em></li>
+      <li><b class="no">2233</b><b class="no">2112</b><b class="no">2416</b> 번 버스 중 먼저 오는 버스를 타요.</li>
+      <li><b>5정거장</b> 뒤 <b>장안동삼성쉐르빌아파트</b> 정류장에서 내려요. <em>약 6분</em></li>
+      <li>장안동사거리 쪽으로 걸어오면 <b>기업은행 건물 4층</b>이 학원이에요. <em>약 4분</em></li></ol></div>
+    <div class="rt"><span class="tag bus">버스</span><h4>장한평역 2번 출구 이용 <small>약 16분 · 덜 걸어요</small></h4><ol>
+      <li>장한평역(5호선) <b>2번 출구</b>로 나와 <b>장한평역2번출구 정류장</b>(06251)까지 걸어가요. <em>약 3분</em></li>
+      <li><b class="no">2211</b> 번 버스를 타요.</li>
+      <li><b>7정거장</b> 뒤 <b>장안동삼성쉐르빌아파트앞</b> 정류장에서 내려요. <em>약 11분</em></li>
+      <li>내려서 걸어오면 <b>기업은행 건물 4층</b>이 학원이에요. <em>약 2분</em></li></ol></div>
+    <div class="rt"><span class="tag walk">도보</span><h4>장한평역에서 걸어서 <small>약 22분</small></h4><ol>
+      <li>장한평역(5호선) <b>2번 출구</b>로 나와요.</li>
+      <li><b>장한로</b>를 따라 쭉 직진하면 <b>장안동사거리</b>가 나와요.</li>
+      <li>사거리에서 답십리로 쪽 <b>기업은행 건물 4층</b>이 학원이에요.</li></ol></div>
+  </div>
+  <p class="note" style="margin-top:16px">버스 노선과 시간은 바뀔 수 있어요. 출발 전 지도 앱에서 한 번 확인해 주세요.</p>
   </div></section>`;
 },
 program(){
