@@ -97,28 +97,6 @@ window.TEACHERS = [
 - 서경대, 백석예대, 국제예대, 정화예대 등 다수 합격생 배출
 - 자라섬 뮤직 페스티벌 세션 및 라디오가가, 롤링홀 등 공연
 - 교회 반주 경력 10년 이상`},
-{cat:"midi", img:"jeong_seongri", name:"정성리", role:"Midi", body:`
-## 학력 및 수상
-- 동아방송예술대학교 방송연예계열 K-POP 전공 졸업
-- 2019 아프리카 TV 다이아나 K-POP 대회 3위, 댄스 대회 1위(2회)
-- 2018 안성팜랜드 버스킹 경연대회 대상
-- 2018 대구 롯데아울렛 전국 K-POP 경연 대회 3위
-## 강사 경력
-- 현) 인트엔터테인먼트, 에스뮤직, 와이엘 실용음악학원 미디 강사
-- 동아방송예술대학교 K-POP 캠프 강사 (2019)
-- 다원이음센터 강사 (2019)
-## 음원 제작
-- 오지원 - X 편곡
-- 예림 - 자각몽 편곡
-- 오승연 - Spoiler 작사, 작곡, 편곡
-- 김유민 - Favor 작곡, 편곡
-- ADD - Shake it like that 발매
-- BIN - ROLL MODEL (Feat. ADD) 외 다수
-## 기타 활동
-- 방탄소년단(BTS) 다큐멘터리 촬영
-- 2018 MMA/AAA 방탄소년단 'IDOL' 백업댄서 참여
-- 서울뮤직페스티벌 D.K crew 공연
-- MBC 가요대전 비투비 코러스 참여 외 다수`},
 {cat:"midi", img:"lee_youngjun", name:"이영준", role:"Compose / Midi", body:`
 ## 학력
 - 동아방송예술대학교 실용음악학과 졸업
@@ -149,6 +127,28 @@ window.TEACHERS = [
 - A.C.E [호접지몽], [Siren : Dawn], [Changer : Dear Eris] 월드와이드 iTunes 앨범 차트 1위
 ## 사용 프로그램
 - Ableton Live, Pro Tools`},
+{cat:"midi", img:"jeong_seongri", name:"정성리", role:"Midi", body:`
+## 학력 및 수상
+- 동아방송예술대학교 방송연예계열 K-POP 전공 졸업
+- 2019 아프리카 TV 다이아나 K-POP 대회 3위, 댄스 대회 1위(2회)
+- 2018 안성팜랜드 버스킹 경연대회 대상
+- 2018 대구 롯데아울렛 전국 K-POP 경연 대회 3위
+## 강사 경력
+- 현) 인트엔터테인먼트, 에스뮤직, 와이엘 실용음악학원 미디 강사
+- 동아방송예술대학교 K-POP 캠프 강사 (2019)
+- 다원이음센터 강사 (2019)
+## 음원 제작
+- 오지원 - X 편곡
+- 예림 - 자각몽 편곡
+- 오승연 - Spoiler 작사, 작곡, 편곡
+- 김유민 - Favor 작곡, 편곡
+- ADD - Shake it like that 발매
+- BIN - ROLL MODEL (Feat. ADD) 외 다수
+## 기타 활동
+- 방탄소년단(BTS) 다큐멘터리 촬영
+- 2018 MMA/AAA 방탄소년단 'IDOL' 백업댄서 참여
+- 서울뮤직페스티벌 D.K crew 공연
+- MBC 가요대전 비투비 코러스 참여 외 다수`},
 {cat:"piano midi", img:"kim_moonju", name:"김문주", role:"Piano / Compose", body:`
 - 호원대학교 실용음악과 작곡 전공 졸업
 ## 경력 및 활동
@@ -287,7 +287,7 @@ window.TEACHERS = [
 - "RAPPED (feat. NSW yoon)" 발매
 - "맡겨몸에 (with KimHan)" 발매
 - Instagram : @oomo_ope_`},
-{cat:"piano midi", img:"na_seonae", name:"나선애", role:"Piano / Midi / Compose", body:`
+{cat:"piano midi", img:"na_seonae", name:"나선애 특강", role:"Piano / Midi / Compose", body:`
 - 현) Monotree / Prosima music / Uniquemusic 소속
 ## 작/편곡 활동
 - NCT - 별자리(Good night) 작,편곡
