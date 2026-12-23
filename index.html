@@ -595,7 +595,7 @@ function applyFormDraw(st, info) {
     subject: el('select', null, opt(info.subjects, '과목 고르기')), cls: el('select', null, opt(info.classes, '고르기')),
     birth: el('input', { type: 'number', placeholder: '예: 2011', min: '1940' }), gender: el('select', null, opt(['남', '여'], '고르기')),
     rel: el('select', null, opt(['보호자 연락처', '어머님 연락처', '아버님 연락처', '성인'], '관계 고르기')), gphone: el('input', { type: 'text', placeholder: '보호자 연락처 (성인은 비워도 돼요)' }),
-    teacher: el('input', { type: 'text', placeholder: '알면 적어 주세요' }), goal: el('input', { type: 'text', placeholder: '예: 취미로 좋아하는 곡 치기, 입시 준비' }),
+    goal: el('input', { type: 'text', placeholder: '예: 취미로 좋아하는 곡 치기, 입시 준비' }),
     memo: el('input', { type: 'text', placeholder: '하고 싶은 말 (선택)' }),
   };
   const agree1 = el('input', { type: 'checkbox' }), agree2 = el('input', { type: 'checkbox' });
@@ -624,7 +624,7 @@ function applyFormDraw(st, info) {
     row2([el('label', null, '과목'), f.subject], [el('label', null, '취미/전문/입시'), f.cls]),
     row2([el('label', null, '출생연도 (4자리)'), f.birth], [el('label', null, '성별'), f.gender]),
     row2([el('label', null, '보호자 관계'), f.rel], [el('label', null, '보호자 연락처'), f.gphone]),
-    el('label', null, '희망 담당 선생님'), f.teacher, el('label', null, '목표'), f.goal, el('label', null, '메모'), f.memo,
+    el('label', null, '목표'), f.goal, el('label', null, '메모'), f.memo,
     el('h3', { style: 'margin:18px 0 6px;font-size:15px' }, '3. 개인정보 안내'),
     el('label', { style: 'display:flex;gap:8px;align-items:flex-start;color:var(--ink);font-weight:600' }, agree2, '수강 관리를 위해 위 정보를 사용하는 것을 확인했어요. (필수)'),
     el('a', { style: 'font-size:12px;cursor:pointer;color:#4a6fa5', onclick: () => { privacy.style.display = privacy.style.display === 'none' ? '' : 'none'; } }, '자세히 보기'), privacy,
@@ -633,7 +633,7 @@ function applyFormDraw(st, info) {
       if (!agree1.checked) { err.textContent = '안내문을 읽고 확인에 체크해 주세요.'; return; }
       if (!agree2.checked) { err.textContent = '개인정보 안내를 확인하고 체크해 주세요.'; return; }
       api('apiApply', { '구분': kind.value, '이름': f.name.value, '연락처': f.phone.value, '자녀이름': f.child.value, '과목': f.subject.value, '클래스': f.cls.value,
-        '출생연도': f.birth.value, '성별': f.gender.value, '보호자관계': f.rel.value, '보호자연락처': f.gphone.value, '선생님': f.teacher.value, '목표': f.goal.value,
+        '출생연도': f.birth.value, '성별': f.gender.value, '보호자관계': f.rel.value, '보호자연락처': f.gphone.value, '목표': f.goal.value,
         '메모': f.memo.value, '안내확인': true, '개인정보확인': true })
         .then(showApply).catch(e => { err.textContent = e.message; }); } }, '신청하기')),
     err,
