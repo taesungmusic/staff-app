@@ -679,15 +679,16 @@ function applyFormDraw(st, info) {
 function renderStudent() {
   $('rolebar').style.display = 'none';
   const bs = document.querySelector('header .brand span'); if (bs) bs.textContent = '태성실용음악학원';
-  const tabs = [['mylesson', '내 레슨'], ['schedule', '학원 일정']];
-  if (['mylesson', 'schedule'].indexOf(S.view) < 0) S.view = 'mylesson';
+  const tabs = [['mylesson', '내 레슨'], ['schedule', '학원 일정'], ['notice', '안내문']];
+  if (['mylesson', 'schedule', 'notice'].indexOf(S.view) < 0) S.view = 'mylesson';
   const nav = $('nav'); nav.textContent = '';
   tabs.forEach(([k, label]) => nav.appendChild(el('button', { class: S.view === k ? 'on' : '', onclick: () => { S.view = k; render(); } }, label)));
   const meta = $('meta'); meta.textContent = '';
   meta.appendChild(el('div', null, el('b', null, S.data.me.name),
     PREVIEW ? null : el('button', { class: 'out', onclick: () => { if (confirm('로그아웃할까요?')) { signOut(); S.data = null; showLogin(); } } }, '로그아웃')));
   const m = $('main'); m.textContent = '';
-  m.appendChild(S.view === 'schedule' ? studentSchedule() : studentLessons());
+  m.appendChild(S.view === 'schedule' ? studentSchedule() : S.view === 'notice' ? studentNotice() : studentLessons());
+  m.appendChild(studentContact());
 }
 function studentLessons() {
   const p = el('div', { class: 'stack' });
@@ -703,9 +704,74 @@ function studentLessons() {
         el('div', null, el('div', { class: 'muted', style: 'font-size:12px' }, '등록일'), el('div', null, l.start || '—')),
         el('div', null, el('div', { class: 'muted', style: 'font-size:12px' }, '마감일'), el('div', null, l.deadline || '—', left != null && left >= 0 ? el('span', { class: left <= 7 ? 'st no' : 'st', style: 'margin-left:6px' }, 'D-' + left) : null)),
         el('div', null, el('div', { class: 'muted', style: 'font-size:12px' }, '최근 레슨'), el('div', null, l.last || '—'))),
-      el('p', { class: 'muted', style: 'font-size:12px;margin:8px 0 0' }, '레슨 기록은 매일 아침 업데이트돼요. 일정 변경은 담당 선생님이나 학원에 말씀해 주세요.')));
+      el('p', { class: 'muted', style: 'font-size:12px;margin:8px 0 0' }, '진행 회차는 매일 아침 업데이트돼요. 일정 변경은 담당 선생님이나 학원에 말씀해 주세요.')));
   });
+  const rec = el('div', { class: 'stack' }, el('div', { class: 'panel' }, el('div', { class: 'empty' }, '레슨 기록을 불러오는 중…')));
+  p.appendChild(rec);
+  const draw = list => { rec.textContent = ''; list.forEach(x => rec.appendChild(lessonRecordPanel(x))); };
+  if (S.myLessons) draw(S.myLessons);
+  else api('apiMyLessons').then(list => { S.myLessons = list; draw(list); }).catch(e => { rec.textContent = ''; rec.appendChild(el('div', { class: 'panel' }, el('div', { class: 'empty' }, e.message))); });
   return p;
+}
+function lessonRecordPanel(x) {
+  const panel = el('div', { class: 'panel' }, el('h2', null, x.name + ' 레슨 기록', el('span', { class: 'n' }, x.subject + ' · ' + x.teacher + ' 선생님')));
+  if (x.error || !x.blocks.length) { panel.appendChild(el('div', { class: 'empty' }, x.error || '아직 레슨 기록이 없어요.')); return panel; }
+  const blockView = (b, first) => {
+    const done = b.lessons.filter(l => l.date && l.label !== '추가').length;
+    const box = el('div', { style: first ? '' : 'margin-top:16px;padding-top:14px;border-top:1px dashed var(--line)' },
+      el('div', { style: 'display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:6px' },
+        el('b', null, (b.round || '회차') + ' · ' + done + '/4회 진행'),
+        b.regDate ? el('span', { class: 'muted' }, '등록일 ' + b.regDate) : el('span', { class: 'st no' }, '등록 전'),
+        b.deadline ? el('span', { class: 'muted' }, '마감일 ' + b.deadline) : null),
+      el('div', null, b.lessons.filter(l => l.label !== '추가' || l.date || l.content).map(l => el('div', { style: 'display:flex;gap:12px;align-items:center;padding:9px 0;border-bottom:1px solid var(--line)' },
+        el('div', { style: 'min-width:86px' }, el('b', null, l.label), ' ', el('span', { class: l.date ? '' : 'muted' }, l.date || '—'),
+          l.attend ? el('div', { class: 'muted', style: 'font-size:12px' }, l.attend) : null, l.change ? el('div', { class: 'muted', style: 'font-size:12px' }, '변경 ' + l.change) : null),
+        el('div', { style: 'flex:1;white-space:pre-wrap;font-size:13.5px' }, l.content),
+        el('div', null, l.confirmed ? el('span', { class: 'st ok' }, '✓ 확인함') : l.canConfirm ? el('button', { class: 'btn pri', onclick: e => confirmLesson(x, b, l, e.target) }, '확인') : '')))),
+      b.feedback ? el('div', { style: 'margin-top:10px;background:#f2f7ef;border-radius:8px;padding:10px 12px' }, el('div', { class: 'muted', style: 'font-size:12px' }, '선생님 피드백'), el('div', { style: 'white-space:pre-wrap' }, b.feedback)) : null);
+    return box;
+  };
+  const cur = x.blocks[0];
+  const curDone = cur.lessons.filter(l => l.date && l.label !== '추가').length;
+  if (curDone >= 3 && S.data.info) {
+    const reg = (S.data.info.items || []).find(i => i.title.replace(/\s/g, '') === '등록안내') || (S.data.info.items || []).find(i => /^등록/.test(i.title));
+    panel.appendChild(el('div', { style: 'background:#fff7e0;border:1px solid #f0dc9c;border-radius:10px;padding:10px 12px;margin-bottom:12px' },
+      el('b', null, curDone >= 4 ? '이번 회차 4회가 끝났어요. 다음 회차 등록을 부탁드려요.' : '곧 이번 회차 4회가 끝나요.'),
+      reg ? el('div', { style: 'white-space:pre-wrap;margin-top:4px' }, reg.text) : null,
+      S.data.info.account && S.data.info.account.length ? el('div', { class: 'muted', style: 'margin-top:4px' }, S.data.info.account.join('  ')) : null));
+  }
+  panel.appendChild(blockView(cur, true));
+  if (x.blocks.length > 1) {
+    const more = el('div', { style: 'display:none' }, x.blocks.slice(1).map(b => blockView(b, false)));
+    const btn = el('button', { class: 'btn ghost', style: 'margin-top:10px', onclick: () => { const open = more.style.display === 'none'; more.style.display = open ? '' : 'none'; btn.textContent = open ? '이전 회차 접기' : '이전 회차 보기 (' + (x.blocks.length - 1) + ')'; } }, '이전 회차 보기 (' + (x.blocks.length - 1) + ')');
+    panel.append(btn, more);
+  }
+  panel.appendChild(el('p', { class: 'muted', style: 'font-size:12px;margin:10px 0 0' }, '수업을 받았으면 "확인"을 눌러 주세요. 날짜나 내용이 다르면 학원에 알려 주세요.'));
+  return panel;
+}
+function confirmLesson(x, b, l, btn) {
+  if (!confirm(l.label + ' (' + l.date + ') 레슨을 받은 것이 맞나요?')) return;
+  btn.disabled = true; btn.textContent = '저장 중…';
+  api('apiConfirmLesson', x.key, b.tab, l.row).then(() => { l.confirmed = true; render(); toast('확인했어요'); })
+    .catch(e => { btn.disabled = false; btn.textContent = '확인'; fail(e); });
+}
+function studentNotice() {
+  const info = S.data.info;
+  const p = el('div', { class: 'panel' }, el('h2', null, info ? info.heading : '안내문'));
+  if (!info) { p.appendChild(el('div', { class: 'empty' }, '안내문을 불러오지 못했어요.')); return p; }
+  info.items.forEach(it => p.appendChild(el('div', { style: 'margin:0 0 12px' }, el('div', { style: 'font-weight:700' }, it.title), el('div', { style: 'white-space:pre-wrap;color:#444' }, it.text))));
+  if (info.account && info.account.length) p.appendChild(el('div', { class: 'muted' }, info.account.join('  ')));
+  return p;
+}
+function studentContact() {
+  const info = S.data.info || {};
+  const tel = String(info.phone || '').replace(/[^\d]/g, '');
+  const kakao = /^https:\/\/(pf\.kakao\.com|open\.kakao\.com)\//.test(S.data.kakao || '') ? S.data.kakao : '';
+  if (!tel && !kakao) return el('div');
+  return el('div', { class: 'panel', style: 'margin-top:14px' }, el('h2', null, '학원 문의'),
+    el('div', { class: 'acts', style: 'justify-content:flex-start' },
+      kakao ? el('a', { class: 'btn pri', href: kakao, target: '_blank', rel: 'noopener' }, '카카오톡으로 문의') : null,
+      tel ? el('a', { class: 'btn', href: 'tel:' + tel }, '전화하기 ' + info.phone) : null));
 }
 function studentSchedule() {
   const t = iso(todayD());
