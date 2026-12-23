@@ -396,7 +396,7 @@ function render() {
   const v = { ownerhome: viewOwnerHome, studentedit: viewStudentEdit, teacheredit: viewTeacherEdit,
     spreview: viewStudentPreview,
     tpreview: () => viewPlaceholder('강사 화면', '강사 목록에 선생님을 넣으면 여기에 선생님별 화면이 나와요.', ['원장 → 강사 목록에서 선생님 추가']),
-    formedit: viewFormEdit, consult: viewConsult, today: viewToday, chat: () => chatPanel(true), exam: viewExam, calendar: viewCalendar, links: viewLinks, templates: viewTemplates, tasks: viewTasks, checks: viewChecks, students: viewStudents, settings: viewSettings }[S.view] || viewToday;
+    formedit: viewFormEdit, consult: viewConsult, reports: viewReports, today: viewToday, chat: () => chatPanel(true), exam: viewExam, calendar: viewCalendar, links: viewLinks, templates: viewTemplates, tasks: viewTasks, checks: viewChecks, students: viewStudents, settings: viewSettings }[S.view] || viewToday;
   if (String(S.view).indexOf('t:') === 0) { m.appendChild(viewTeacher(S.view.slice(2))); return; }
   if (S.view === 'teachers') { m.appendChild(viewTeachers()); return; }
   m.appendChild(v());
@@ -529,7 +529,7 @@ function payView(p, name, reload) {
 function renderNav() {
   const open = allAlerts().filter(a => !a.done && a.level === 'high').length + ((isStaff() && S.data.applies) ? S.data.applies.length : 0);
   const staffTabs = [['today', '오늘 챙길 것', open]];
-  if (isStaff()) staffTabs.push(['chat', '채팅', chatUnread()], ['consult', '상담']);
+  if (isStaff()) staffTabs.push(['chat', '채팅', chatUnread()], ['consult', '상담'], ['reports', '수강생 알림', S.data.reportsOpen || 0]);
   staffTabs.push(['calendar', '달력'], ['tasks', '업무'], ['checks', '정기 점검'], ['students', '수강생']);
   if (isStaff()) staffTabs.push(['exam', '입시'], ['templates', '안내문구'], ['links', '바로가기']);
   if (S.data.me.role === '직원') staffTabs.push(['teachers', '강사']);
@@ -937,13 +937,13 @@ function viewStudentPreview() {
     api('apiStudentPreview', sel.name, sel.teacher).then(d => { if (S.spv.sel !== sel) return; S.spv.data = d; render(); }).catch(fail);
   } else {
     const d = S.spv.data;
-    const tabs = [['mylesson', '내 레슨'], ['schedule', '학원 일정'], ['notice', '안내문']];
+    const tabs = [['mylesson', '내 레슨'], ['schedule', '학원 일정'], ['notice', '안내문'], ['report', '학원에 알리기']];
     bar.appendChild(el('div', { style: 'display:flex;gap:6px;flex-wrap:wrap' }, tabs.map(([k, l]) => el('button', {
       style: 'border:0;border-radius:8px;padding:6px 10px;cursor:pointer;font-weight:600;' + (S.spv.tab === k ? 'background:#3a3935;color:#fff' : 'background:transparent;color:#ccc'),
       onclick: () => { S.spv.tab = k; render(); } }, l))));
     const keep = { data: S.data, my: S.myLessons, pv: S.previewStu };
     S.data = d; S.myLessons = d.myLessons || []; S.previewStu = true;
-    try { body.appendChild(S.spv.tab === 'schedule' ? studentSchedule() : S.spv.tab === 'notice' ? studentNotice() : studentLessons()); body.appendChild(studentContact()); }
+    try { body.appendChild(S.spv.tab === 'schedule' ? studentSchedule() : S.spv.tab === 'notice' ? studentNotice() : S.spv.tab === 'report' ? studentReport() : studentLessons()); if (S.spv.tab !== 'report') body.appendChild(studentContact()); }
     finally { S.data = keep.data; S.myLessons = keep.my; S.previewStu = keep.pv; }
   }
   return el('div', { class: 'split' }, left, right);
@@ -972,15 +972,17 @@ function viewStudentEdit() {
     const rows = (cfg.social || []).map(l => ({ l, url: el('input', { type: 'text', value: l.url || '', placeholder: '비우면 "준비 중"으로 보여요 (https://...)', style: 'width:100%' }), on: el('input', { type: 'checkbox', checked: l.on !== false }) }));
     const table = el('table', null, el('thead', null, el('tr', null, el('th', { style: 'white-space:nowrap' }, '보이기'), el('th', null, '채널'), el('th', null, '주소'))),
       el('tbody', null, rows.map(r => el('tr', null, el('td', null, r.on), el('td', { style: 'white-space:nowrap' }, r.l.label), el('td', { style: 'width:100%' }, r.url)))));
+    const guide = el('textarea', { rows: 3, style: 'width:100%' }, cfg.reportGuide || '');
     const save = el('button', { class: 'btn pri', onclick: () => {
       save.disabled = true;
-      const c = Object.assign({}, cfg, { kakao: kakao.value.trim(), social: rows.map(r => ({ key: r.l.key, label: r.l.label, url: r.url.value.trim(), on: r.on.checked })) });
+      const c = Object.assign({}, cfg, { reportGuide: guide.value.trim(), kakao: kakao.value.trim(), social: rows.map(r => ({ key: r.l.key, label: r.l.label, url: r.url.value.trim(), on: r.on.checked })) });
       api('apiSaveFormConfig', c).then(() => toast('저장했어요. 수강생 화면에 바로 반영돼요.')).catch(fail).finally(() => { save.disabled = false; });
     } }, '저장');
     p.appendChild(el('div', { class: 'panel' },
       el('div', { class: 'toolbar' }, el('h2', { style: 'margin:0' }, '수강생 화면 편집'), el('div', { class: 'sp' }), save),
       el('p', { class: 'muted' }, '수강생이 로그인하면 보는 화면 아래쪽 "학원 문의" 칸이에요. 전화번호는 레슨확인서 원본에 적힌 번호가 나와요.'),
       el('div', { class: 'exsec' }, el('h3', null, '카카오톡 문의 버튼 주소'), kakao),
+      el('div', { class: 'exsec' }, el('h3', null, '"학원에 알리기" 맨 위 안내 문구'), el('div', { class: 'muted', style: 'font-size:12.5px;margin-bottom:6px' }, '급한 일은 카톡·전화로 연락하라는 안내예요. 아래에 카카오톡·전화 버튼이 같이 나와요.'), guide),
       el('div', { class: 'exsec' }, el('h3', null, '학원 채널 버튼'), el('div', { class: 'muted', style: 'font-size:12.5px;margin-bottom:6px' }, '주소를 비워 두면 버튼에 "준비 중"이라고 나와요. 안 보이게 하려면 "보이기" 체크를 끄세요.'), table)));
   }).catch(fail);
   return p;
@@ -1075,16 +1077,16 @@ function formEditor(cfg, info) {
 function renderStudent() {
   $('rolebar').style.display = 'none';
   const bs = document.querySelector('header .brand span'); if (bs) bs.textContent = '태성실용음악학원';
-  const tabs = [['mylesson', '내 레슨'], ['schedule', '학원 일정'], ['notice', '안내문']];
-  if (['mylesson', 'schedule', 'notice'].indexOf(S.view) < 0) S.view = 'mylesson';
+  const tabs = [['mylesson', '내 레슨'], ['schedule', '학원 일정'], ['notice', '안내문'], ['report', '학원에 알리기']];
+  if (['mylesson', 'schedule', 'notice', 'report'].indexOf(S.view) < 0) S.view = 'mylesson';
   const nav = $('nav'); nav.textContent = '';
   tabs.forEach(([k, label]) => nav.appendChild(el('button', { class: S.view === k ? 'on' : '', onclick: () => { S.view = k; render(); } }, label)));
   const meta = $('meta'); meta.textContent = '';
   meta.appendChild(el('div', null, el('b', null, S.data.me.name),
     PREVIEW ? null : el('button', { class: 'out', onclick: () => { if (confirm('로그아웃할까요?')) { signOut(); S.data = null; showLogin(); } } }, '로그아웃')));
   const m = $('main'); m.textContent = '';
-  m.appendChild(S.view === 'schedule' ? studentSchedule() : S.view === 'notice' ? studentNotice() : studentLessons());
-  m.appendChild(studentContact());
+  m.appendChild(S.view === 'schedule' ? studentSchedule() : S.view === 'notice' ? studentNotice() : S.view === 'report' ? studentReport() : studentLessons());
+  if (S.view !== 'report') m.appendChild(studentContact());
 }
 function studentLessons() {
   const p = el('div', { class: 'stack' });
@@ -1158,6 +1160,79 @@ function studentNotice() {
   if (!info) { p.appendChild(el('div', { class: 'empty' }, '안내문을 불러오지 못했어요.')); return p; }
   info.items.forEach(it => p.appendChild(el('div', { style: 'margin:0 0 12px' }, el('div', { style: 'font-weight:700' }, it.title), el('div', { style: 'white-space:pre-wrap;color:#444' }, it.text))));
   if (info.account && info.account.length) p.appendChild(el('div', { class: 'muted' }, info.account.join('  ')));
+  return p;
+}
+/* ---------- 수강생: 학원에 알리기 (고장·연습실·수업 등) ---------- */
+const REPORT_KINDS = ['시설·악기 고장', '연습실', '수업·일정', '기타'];
+const RPT_ST = { '접수': 'st', '확인중': 'st go', '처리완료': 'st ok' };
+function studentReport() {
+  const pv = !!S.previewStu;
+  const info = S.data.info || {};
+  const tel = String(info.phone || '').replace(/[^\d]/g, '');
+  const kakao = /^https:\/\/(pf\.kakao\.com|open\.kakao\.com)\//.test(S.data.kakao || '') ? S.data.kakao : '';
+  const p = el('div', { class: 'stack' });
+  p.appendChild(el('div', { style: 'background:#fff4e5;border:1px solid #f3cf9a;border-radius:12px;padding:12px 14px' },
+    el('b', null, '급한 일은 카카오톡이나 전화로 연락 주세요'),
+    el('div', { style: 'white-space:pre-wrap;margin-top:4px;font-size:13.5px' }, S.data.reportGuide || ''),
+    (tel || kakao) ? el('div', { class: 'acts', style: 'justify-content:flex-start;margin-top:8px' },
+      kakao ? el('a', { class: 'btn pri', href: kakao, target: '_blank', rel: 'noopener' }, '카카오톡') : null,
+      tel ? el('a', { class: 'btn', href: 'tel:' + tel }, '전화 ' + info.phone) : null) : null));
+  let kind = S.rptKind || REPORT_KINDS[0];
+  const kindBox = el('div', { class: 'chips', style: 'margin-bottom:8px' });
+  const drawKinds = () => { kindBox.textContent = ''; REPORT_KINDS.forEach(k => kindBox.appendChild(el('button', { class: 'chip' + (k === kind ? ' on' : ''), onclick: () => { kind = S.rptKind = k; drawKinds(); } }, k))); };
+  drawKinds();
+  const place = el('input', { type: 'text', placeholder: '장소 (선택, 예: 8번방)', style: 'width:100%' });
+  const text = el('textarea', { rows: 4, style: 'width:100%', placeholder: '예: 8번방 드럼 하이햇 스탠드가 고정이 안 돼요.' });
+  const send = el('button', { class: 'btn pri', style: 'margin-top:8px', onclick: () => {
+    if (pv) return toast('미리보기에서는 보낼 수 없어요.');
+    if (!text.value.trim()) return toast('내용을 적어 주세요.', true);
+    send.disabled = true; send.textContent = '보내는 중…';
+    api('apiStudentReport', { kind, place: place.value, text: text.value }).then(r => { S.data.reports = [r].concat(S.data.reports || []); toast('학원에 전달했어요.'); render(); })
+      .catch(e => { send.disabled = false; send.textContent = '보내기'; fail(e); });
+  } }, '보내기');
+  p.appendChild(el('div', { class: 'panel' }, el('h2', null, '학원에 알리기'),
+    el('div', { class: 'muted', style: 'font-size:13px;margin-bottom:8px' }, '고장난 악기·시설, 연습실 불편, 수업 관련 이야기 등을 남겨 주세요. 학원 직원에게 바로 전달돼요.'),
+    kindBox, place, el('div', { style: 'height:8px' }), text, send));
+  const mine = S.data.reports || [];
+  const list = el('div', { class: 'panel' }, el('h2', null, '내가 남긴 글', el('span', { class: 'n' }, mine.length + '개')));
+  if (!mine.length) list.appendChild(el('div', { class: 'empty' }, '아직 남긴 글이 없어요.'));
+  mine.forEach(r => list.appendChild(el('div', { style: 'padding:10px 0;border-bottom:1px solid var(--line)' },
+    el('div', { style: 'display:flex;gap:8px;align-items:center;flex-wrap:wrap' }, el('b', null, r.kind), r.place ? el('span', { class: 'muted' }, r.place) : null,
+      el('span', { class: 'muted', style: 'font-size:12px' }, r.at), el('div', { style: 'flex:1' }), el('span', { class: RPT_ST[r.status] || 'st' }, r.status || '접수')),
+    el('div', { style: 'white-space:pre-wrap;margin-top:4px' }, r.text),
+    r.reply ? el('div', { style: 'margin-top:8px;background:#f2f7ef;border-radius:8px;padding:8px 10px' }, el('div', { class: 'muted', style: 'font-size:12px' }, '학원 답변' + (r.replyAt ? ' · ' + r.replyAt : '')), el('div', { style: 'white-space:pre-wrap' }, r.reply)) : null)));
+  p.appendChild(list);
+  return p;
+}
+/* ---------- 직원: 수강생 알림함 ---------- */
+function viewReports() {
+  const p = el('div');
+  if (!S.rpt) { p.appendChild(el('div', { class: 'panel' }, el('div', { class: 'empty' }, '불러오는 중…'))); api('apiReportList').then(r => { S.rpt = r; render(); }).catch(fail); return p; }
+  const f = S.rptFilter || 'open';
+  const all = S.rpt.list;
+  const G = { open: r => r['상태'] !== '처리완료', done: r => r['상태'] === '처리완료', all: () => true };
+  const list = all.filter(G[f]);
+  const panel = el('div', { class: 'panel' },
+    el('div', { class: 'toolbar' }, el('h2', { style: 'margin:0' }, '수강생 알림'), el('div', { class: 'sp' }), el('a', { style: 'cursor:pointer;color:var(--sub);font-size:12.5px', onclick: () => { S.rpt = null; render(); } }, '새로고침')),
+    el('p', { class: 'muted', style: 'margin-top:-6px' }, '수강생이 앱의 "학원에 알리기"로 남긴 글이에요. 답변을 적으면 수강생 화면에 보여요. 새 글은 직원 채팅에도 바로 떠요.'),
+    el('div', { class: 'chips' }, [['open', '처리 전'], ['done', '처리완료'], ['all', '전체']].map(([k, l]) => el('button', { class: 'chip' + (f === k ? ' on' : ''), onclick: () => { S.rptFilter = k; render(); } }, l, ' ', el('b', null, all.filter(G[k]).length)))));
+  if (!list.length) panel.appendChild(el('div', { class: 'empty' }, f === 'open' ? '처리할 글이 없어요.' : '없어요.'));
+  list.forEach(r => {
+    const reply = el('textarea', { rows: 2, style: 'width:100%', placeholder: '수강생에게 보일 답변 (예: 확인했어요. 오늘 안에 교체할게요.)' }, r['답변'] || '');
+    const save = st => api('apiReportReply', r.id, reply.value, st || r['상태']).then(nr => { Object.assign(r, nr); S.data.reportsOpen = all.filter(x => x['상태'] !== '처리완료').length; toast('저장했어요.'); render(); }).catch(fail);
+    panel.appendChild(el('div', { class: 'item ' + (r['상태'] === '처리완료' ? 'low' : r['종류'] === '시설·악기 고장' ? 'high' : 'mid') },
+      el('div', { class: 'body' },
+        el('div', null, el('span', { class: 'who' }, r['작성자']), r['학생'] && r['학생'] !== r['작성자'] ? el('span', { class: 'tch' }, r['학생']) : null, ' ',
+          el('b', null, r['종류']), r['장소'] ? ' · ' + r['장소'] : '', ' ', el('span', { class: 'muted', style: 'font-size:12px' }, r['일시']), ' ', el('span', { class: RPT_ST[r['상태']] || 'st' }, r['상태'])),
+        el('div', { class: 'txt', style: 'white-space:pre-wrap' }, r['내용']),
+        el('div', { style: 'margin-top:6px' }, reply),
+        r['답변자'] ? el('div', { class: 'muted', style: 'font-size:12px' }, '마지막 답변: ' + r['답변자'] + ' ' + r['답변일시']) : null),
+      el('div', { class: 'acts', style: 'flex-direction:column;align-items:stretch' },
+        el('button', { class: 'btn', onclick: () => save() }, '답변 저장'),
+        r['상태'] !== '확인중' && r['상태'] !== '처리완료' ? el('button', { class: 'btn', onclick: () => save('확인중') }, '확인중으로') : null,
+        r['상태'] !== '처리완료' ? el('button', { class: 'btn ok', onclick: () => save('처리완료') }, '처리완료') : el('button', { class: 'btn ghost', onclick: () => save('확인중') }, '다시 열기'))));
+  });
+  p.appendChild(panel);
   return p;
 }
 function studentContact() {
@@ -2073,7 +2148,7 @@ const Mock = {
     return {
       me: { name: '원장', role: '원장', email: 'owner@example.com' }, today: '2026-12-18',
       meta: { '강사목록': '선생님A, 원장', '마지막점검': '12/18 08:21', '학생수': '86', '진단': '["안수영 · 김OO 보컬: 레슨 기록 칸을 찾지 못함 (양식 확인)"]' },
-      applies: [{ id: 'ap1', '이메일': 'parent@example.com', '구분': '학부모', '이름': '학부모A', '연락처': '010-0000-0000', '과목': '피아노', '선생님': '선생님A', '자녀이름': '학생B', '메모': '', '상태': '대기', '신청일시': '12/18 09:10' }],
+      reportsOpen: 1, applies: [{ id: 'ap1', '이메일': 'parent@example.com', '구분': '학부모', '이름': '학부모A', '연락처': '010-0000-0000', '과목': '피아노', '선생님': '선생님A', '자녀이름': '학생B', '메모': '', '상태': '대기', '신청일시': '12/18 09:10' }],
       users: [{ name: '원장', role: '원장', email: 'owner@example.com' }, { name: '직원A', role: '직원', email: 'staff@example.com' }, { name: '선생님A', role: '선생님', email: 'teacher@example.com', teacher: '선생님A' }],
       alerts: [
         { key: 'a1', cat: '미납·미등록', level: 'high', student: '학생A', teacher: '원장', text: '미등록 2회 진행 · 자동 정지 대상 (학원 판단 필요)', link: 'https://docs.google.com' },
@@ -2141,10 +2216,14 @@ const Mock = {
     rows: [{ row: 10, '문의날짜': '12/23', '이름': '', '연락처': '010-0000-1111', '상담온경로': '전화', '수강과목': '기타', '클래스': '취미', '상태': '', '기타내용': '초5 기타 취미 아이와 상의후 방문 예정 상담자 원장' },
       { row: 9, '문의날짜': '12/18 (금)', '이름': '학생K', '연락처': '010-0000-2222', '상담온경로': '전화', '수강과목': '베이스', '클래스': '취미', '담당선생님': '선생님A', '상태': '등록확정', '첫수업일': '12/23', '수강료': '18만원' },
       { row: 4, '문의날짜': '12/7 (월)', '상담예정일': '12/10 (목)', '상담시간': '15:00', '이름': '학생J', '연락처': '010-0000-3333', '상담온경로': '전화', '수강과목': '피아노', '클래스': '취미', '상태': '상담예약', '기타내용': '12/10 상담 완료 고민 해보고 결정' }] }; },
+  apiStudentReport(o) { return { id: 'r' + Date.now(), at: '12/18 14:00', kind: o.kind, place: o.place, text: o.text, status: '접수', reply: '' }; },
+  apiReportList() { return { kinds: [], list: [{ id: 'r2', '일시': '12/18 13:10', '작성자': '학생B 어머님', '학생': '학생B', '종류': '시설·악기 고장', '장소': '8번방', '내용': '8번방 드럼 하이햇 스탠드가 고정이 안 돼요.', '상태': '접수', '답변': '' },
+    { id: 'r1', '일시': '12/17 18:02', '작성자': '학생F', '학생': '학생F', '종류': '연습실', '장소': '3번방', '내용': '에어컨 리모컨이 없어요', '상태': '처리완료', '답변': '리모컨 가져다 두었어요.', '답변자': '원장', '답변일시': '12/17 18:30' }] }; },
+  apiReportReply(id, reply, st) { return { '상태': st, '답변': reply, '답변자': '원장', '답변일시': '12/18 14:05' }; },
   apiConsultSave(o) { return Object.assign({ row: o.row || 99 }, o.f, { '기타내용': [o.f['기타내용'], o.add ? '12/18 원장: ' + o.add : ''].filter(Boolean).join(' / ') }); },
   apiStudentPreview(name, teacher) { return { kind: 'student', preview: true, today: '2026-12-18', me: { name }, lessons: [{ name, teacher, subject: '드럼', status: '수강중', round: '3회', start: '12/1', deadline: '1/10', progress: '2/4', last: '12/15' }],
     myLessons: [{ key: name + '/' + teacher, name, teacher, subject: '드럼', blocks: [{ round: '3회', regDate: '12/1', deadline: '1/10', tab: 's', feedback: '박자 연습 잘 하고 있어요.', lessons: [{ label: '1회', date: '12/8', content: '8비트 복습', confirmed: true }, { label: '2회', date: '12/15', content: '필인 연습', canConfirm: true, row: 23 }, { label: '3회', date: '' }, { label: '4회', date: '' }] }] }],
-    events: [], holidays: [{ date: '2026-12-25', name: '크리스마스', off: true }], info: { heading: '안내문 (필독 공지)', items: [{ title: '수업 진행', text: '수업은 4회 단위로 진행됩니다.' }], account: [], phone: '010-3143-4878' }, kakao: '', social: [{ key: 'home', label: '홈페이지', url: '', on: true }] }; },
+    reportGuide: '급한 일(수업 직전 취소·지각, 다침, 위험한 고장 등)은 여기 말고 카카오톡이나 전화로 바로 연락 주세요. 여기 남긴 글은 학원에서 확인하는 대로 답해 드려요.', reports: [{ id: 'r1', at: '12/17 18:02', kind: '연습실', place: '3번방', text: '에어컨 리모컨이 없어요', status: '처리완료', reply: '리모컨 가져다 두었어요.', replyAt: '12/17 18:30' }], events: [], holidays: [{ date: '2026-12-25', name: '크리스마스', off: true }], info: { heading: '안내문 (필독 공지)', items: [{ title: '수업 진행', text: '수업은 4회 단위로 진행됩니다.' }], account: [], phone: '010-3143-4878' }, kakao: '', social: [{ key: 'home', label: '홈페이지', url: '', on: true }] }; },
   apiTeacherDocs(name, month) { const row = (t, c) => ({ time: t, cells: c }); const days = ['월요일', '화요일', '수요일', '목요일', '금요일', '토요일'];
     return { name, canPay: true, sections: [{ label: name + ' 선생님 (드럼)', schedule: { url: 'https://docs.google.com/x', adjust: { days, dates: ['12/14', '12/15', '12/16', '12/17', '12/18', '12/19'], guide: '조정 시간표는 선생님이 직접 업데이트해 주세요.', rows: [row('4:00~5:00', ['학생B', '', '학생F', '', '', '']), row('5:00~6:00', ['', '학생A 입시', '', '', '', ''])] },
       fixed: { days, dates: [], rows: [row('4:00~5:00', ['학생B', '', '학생F', '', '', '']), row('5:00~6:00', ['', '학생A 입시', '', '', '', ''])] }, notes: [['학생C', '12/3', '2월말쯤 복귀']] },
