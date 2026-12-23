@@ -394,8 +394,8 @@ function render() {
   renderNav();
   const m = $('main'); m.textContent = '';
   const v = { ownerhome: viewOwnerHome, studentedit: viewStudentEdit, teacheredit: viewTeacherEdit,
+    spreview: viewStudentPreview,
     tpreview: () => viewPlaceholder('강사 화면', '강사 목록에 선생님을 넣으면 여기에 선생님별 화면이 나와요.', ['원장 → 강사 목록에서 선생님 추가']),
-    spreview: () => viewPlaceholder('수강생 화면', '수강생·학부모가 로그인하면 보는 화면이에요. 지금은 "내 레슨"과 "학원 일정"이 있어요. 여기서 미리 보기를 만들 예정이에요.', ['내 레슨 (진행 회차·마감일)', '학원 일정', '연습실 예약', '가입 신청 승인은 직원 → 오늘 챙길 것에서']),
     formedit: viewFormEdit, today: viewToday, chat: () => chatPanel(true), exam: viewExam, calendar: viewCalendar, links: viewLinks, templates: viewTemplates, tasks: viewTasks, checks: viewChecks, students: viewStudents, settings: viewSettings }[S.view] || viewToday;
   if (String(S.view).indexOf('t:') === 0) { m.appendChild(viewTeacher(S.view.slice(2))); return; }
   if (S.view === 'teachers') { m.appendChild(viewTeachers()); return; }
@@ -539,7 +539,7 @@ function renderNav() {
   }
   // 원장만: 위쪽 큰 묶음(원장·직원·강사·수강생). 직원·강사는 자기 메뉴만 보임
   const GROUPS = { owner: ['원장', [['ownerhome', '원장 공간'], ['formedit', '가입 신청서'], ['studentedit', '수강생 화면'], ['teacheredit', '강사 목록'], ['templates', '안내문구'], ['links', '바로가기'], ['settings', '설정']]], staff: ['직원', staffTabs],
-    teacher: ['강사', teacherList().length ? teacherList().map(n => ['t:' + n, n + ' 선생님']) : [['tpreview', '강사 화면']]], student: ['수강생', [['spreview', '수강생 화면']]] };
+    teacher: ['강사', teacherList().length ? teacherList().map(n => ['t:' + n, n + ' 선생님']) : [['tpreview', '강사 화면']]], student: ['수강생', [['spreview', '수강생 화면 미리보기']]] };
   const rb = $('rolebar'); rb.textContent = '';
   const nav = $('nav'); nav.textContent = '';
   const tabBtn = ([k, label, cnt]) => el('button', { class: S.view === k ? 'on' : '', onclick: () => { S.view = k; render(); } }, label, cnt ? el('span', { class: 'cnt' }, cnt) : null);
@@ -556,7 +556,7 @@ function renderNav() {
     });
     rb.style.display = '';
     tabs.forEach(t => rb.appendChild(tabBtn(t)));
-    if (S.group === 'student' || (S.group === 'teacher' && !teacherList().length)) rb.appendChild(el('span', { class: 'hint' }, '준비 중'));
+    if (S.group === 'teacher' && !teacherList().length) rb.appendChild(el('span', { class: 'hint' }, '준비 중'));
   } else {
     // 직원·강사: 로고 옆에 바로 메뉴
     rb.style.display = 'none';
@@ -818,6 +818,55 @@ function applyFormDraw(st, info, previewOnly) {
 
 /* ---------- 가입 신청서 편집 (원장) ---------- */
 /* ---------- 원장 공간: 고칠 수 있는 것 모음 ---------- */
+/* ---------- 원장: 수강생 화면 미리보기 (고른 학생이 보는 그대로) ---------- */
+function viewStudentPreview() {
+  S.spv = S.spv || { tab: 'mylesson' };
+  const q = el('input', { type: 'text', placeholder: '학생 이름으로 찾기', value: S.spv.q || '', style: 'width:100%',
+    oninput: e => { S.spv.q = e.target.value; drawList(); } });
+  const listBox = el('div', { class: 'list', style: 'margin-top:8px;max-height:60vh;overflow:auto' });
+  function drawList() {
+    listBox.textContent = '';
+    const qq = (S.spv.q || '').trim();
+    const l = S.data.students.filter(x => !qq || x.name.indexOf(qq) >= 0).sort((a, b) => a.name.localeCompare(b.name, 'ko')).slice(0, 200);
+    l.forEach(x => listBox.appendChild(el('div', { class: 'srow' + (S.spv.sel && S.spv.sel.name === x.name && S.spv.sel.teacher === x.teacher ? ' on' : ''),
+      onclick: () => { S.spv.sel = { name: x.name, teacher: x.teacher }; S.spv.data = null; S.spv.tab = S.spv.tab === 'apply' ? 'mylesson' : S.spv.tab; render(); } },
+      el('span', null, x.name), el('small', null, x.teacher + ' · ' + x.subject))));
+    if (!l.length) listBox.appendChild(el('div', { class: 'muted', style: 'padding:8px' }, '찾는 학생이 없어요.'));
+  }
+  drawList();
+  const left = el('div', { class: 'panel' }, el('h2', null, '학생 고르기'),
+    el('div', { class: 'muted', style: 'font-size:12.5px;margin-bottom:8px' }, '학생을 고르면 그 학생(학부모)이 로그인했을 때 보는 화면이 오른쪽에 그대로 나와요. 미리보기라 "확인" 버튼 등은 눌러도 바뀌지 않아요.'),
+    el('button', { class: 'btn' + (S.spv.tab === 'apply' ? ' pri' : ''), style: 'width:100%;margin-bottom:8px', onclick: () => { S.spv.tab = 'apply'; render(); } }, '가입 전 화면 (가입 신청서) 보기'),
+    q, listBox);
+  const phone = el('div', { style: 'max-width:430px;margin:0 auto;border:1px solid var(--line);border-radius:22px;overflow:hidden;background:var(--bg,#f4f3ef);box-shadow:0 4px 18px rgba(0,0,0,.08)' });
+  const bar = el('div', { style: 'background:#1c1c1c;color:#fff;padding:12px 14px' }, el('div', { style: 'font-weight:700;margin-bottom:8px' }, '태성실용음악학원'));
+  const body = el('div', { style: 'padding:12px' });
+  phone.append(bar, body);
+  const right = el('div', null, phone);
+  if (S.spv.tab === 'apply') {
+    bar.appendChild(el('div', { class: 'muted', style: 'color:#bbb;font-size:12.5px' }, '가입 전 (처음 로그인)'));
+    body.appendChild(el('div', { class: 'muted' }, '불러오는 중…'));
+    (S.applyInfo ? Promise.resolve(S.applyInfo) : api('apiApplyInfo').then(x => (S.applyInfo = x))).then(info => {
+      body.textContent = ''; body.appendChild(applyFormDraw({ status: '없음' }, info, true)); }).catch(fail);
+  } else if (!S.spv.sel) {
+    body.appendChild(el('div', { class: 'empty' }, '왼쪽에서 학생을 골라 주세요.'));
+  } else if (!S.spv.data) {
+    body.appendChild(el('div', { class: 'muted' }, S.spv.sel.name + ' 화면을 불러오는 중… (레슨확인서를 읽느라 몇 초 걸려요)'));
+    const sel = S.spv.sel;
+    api('apiStudentPreview', sel.name, sel.teacher).then(d => { if (S.spv.sel !== sel) return; S.spv.data = d; render(); }).catch(fail);
+  } else {
+    const d = S.spv.data;
+    const tabs = [['mylesson', '내 레슨'], ['schedule', '학원 일정'], ['notice', '안내문']];
+    bar.appendChild(el('div', { style: 'display:flex;gap:6px;flex-wrap:wrap' }, tabs.map(([k, l]) => el('button', {
+      style: 'border:0;border-radius:8px;padding:6px 10px;cursor:pointer;font-weight:600;' + (S.spv.tab === k ? 'background:#3a3935;color:#fff' : 'background:transparent;color:#ccc'),
+      onclick: () => { S.spv.tab = k; render(); } }, l))));
+    const keep = { data: S.data, my: S.myLessons, pv: S.previewStu };
+    S.data = d; S.myLessons = d.myLessons || []; S.previewStu = true;
+    try { body.appendChild(S.spv.tab === 'schedule' ? studentSchedule() : S.spv.tab === 'notice' ? studentNotice() : studentLessons()); body.appendChild(studentContact()); }
+    finally { S.data = keep.data; S.myLessons = keep.my; S.previewStu = keep.pv; }
+  }
+  return el('div', { class: 'split' }, left, right);
+}
 function viewOwnerHome() {
   const card = (view, title, desc) => el('div', { class: 'panel', style: 'cursor:pointer', onclick: () => { S.view = view; render(); } },
     el('h2', { style: 'font-size:16px' }, title), el('div', { class: 'muted', style: 'font-size:13px' }, desc));
@@ -829,6 +878,7 @@ function viewOwnerHome() {
       card('teacheredit', '강사 목록', '강사 묶음에 보일 선생님 추가·빼기'),
       card('templates', '안내문구', '안내 보내기에 쓰는 문구 (수강료 안내, 마감 임박 안내 등)'),
       card('links', '바로가기', '결제선생, 구글 시트 등 자주 가는 사이트'),
+      card('spreview', '수강생 화면 미리보기', '학생을 골라 그 학생이 보는 화면을 그대로 확인 (가입 신청서 화면도)'),
       card('settings', '설정', '사용자(직원·선생님·수강생) 등록과 역할, 시트 점검 결과')),
     el('div', { class: 'muted', style: 'font-size:12.5px;margin-top:16px' }, '레슨확인서 안내문(필독 공지)과 학원 전화번호는 구글 드라이브 "레슨확인서 원본"에서 고치면 앱에도 바뀌어요.'));
 }
@@ -979,6 +1029,7 @@ function studentLessons() {
   return p;
 }
 function lessonRecordPanel(x) {
+  const pv = !!S.previewStu;
   const panel = el('div', { class: 'panel' }, el('h2', null, x.name + ' 레슨 기록', el('span', { class: 'n' }, x.subject + ' · ' + x.teacher + ' 선생님')));
   if (x.error || !x.blocks.length) { panel.appendChild(el('div', { class: 'empty' }, x.error || '아직 레슨 기록이 없어요.')); return panel; }
   const blockView = (b, first) => {
@@ -992,7 +1043,7 @@ function lessonRecordPanel(x) {
         el('div', { style: 'min-width:86px' }, el('b', null, l.label), ' ', el('span', { class: l.date ? '' : 'muted' }, l.date || '—'),
           l.attend ? el('div', { class: 'muted', style: 'font-size:12px' }, l.attend) : null, l.change ? el('div', { class: 'muted', style: 'font-size:12px' }, '변경 ' + l.change) : null),
         el('div', { style: 'flex:1;white-space:pre-wrap;font-size:13.5px' }, l.content),
-        el('div', null, l.confirmed ? el('span', { class: 'st ok' }, '✓ 확인함') : l.canConfirm ? el('button', { class: 'btn pri', onclick: e => confirmLesson(x, b, l, e.target) }, '확인') : '')))),
+        el('div', null, l.confirmed ? el('span', { class: 'st ok' }, '✓ 확인함') : l.canConfirm ? el('button', { class: 'btn pri', onclick: pv ? () => toast('미리보기에서는 누를 수 없어요.') : e => confirmLesson(x, b, l, e.target) }, '확인') : '')))),
       b.feedback ? el('div', { style: 'margin-top:10px;background:#f2f7ef;border-radius:8px;padding:10px 12px' }, el('div', { class: 'muted', style: 'font-size:12px' }, '선생님 피드백'), el('div', { style: 'white-space:pre-wrap' }, b.feedback)) : null);
     return box;
   };
@@ -2005,6 +2056,9 @@ const Mock = {
       { key: '보호자연락처', label: '보호자 연락처', on: true }, { key: '목표', label: '목표', on: true }, { key: '메모', label: '메모', on: true }], custom: [], social: [{ key: 'insta', label: '인스타그램', url: '', on: true }, { key: 'youtube', label: '유튜브', url: '', on: true }, { key: 'home', label: '홈페이지', url: '', on: true }, { key: 'blog', label: '블로그', url: '', on: true }] }; },
   apiSaveFormConfig(c) { return c; },
   apiSaveTeacherList(l) { return l.join(', '); },
+  apiStudentPreview(name, teacher) { return { kind: 'student', preview: true, today: '2026-12-18', me: { name }, lessons: [{ name, teacher, subject: '드럼', status: '수강중', round: '3회', start: '12/1', deadline: '1/10', progress: '2/4', last: '12/15' }],
+    myLessons: [{ key: name + '/' + teacher, name, teacher, subject: '드럼', blocks: [{ round: '3회', regDate: '12/1', deadline: '1/10', tab: 's', feedback: '박자 연습 잘 하고 있어요.', lessons: [{ label: '1회', date: '12/8', content: '8비트 복습', confirmed: true }, { label: '2회', date: '12/15', content: '필인 연습', canConfirm: true, row: 23 }, { label: '3회', date: '' }, { label: '4회', date: '' }] }] }],
+    events: [], holidays: [{ date: '2026-12-25', name: '크리스마스', off: true }], info: { heading: '안내문 (필독 공지)', items: [{ title: '수업 진행', text: '수업은 4회 단위로 진행됩니다.' }], account: [], phone: '010-3143-4878' }, kakao: '', social: [{ key: 'home', label: '홈페이지', url: '', on: true }] }; },
   apiTeacherDocs(name, month) { const row = (t, c) => ({ time: t, cells: c }); const days = ['월요일', '화요일', '수요일', '목요일', '금요일', '토요일'];
     return { name, canPay: true, sections: [{ label: name + ' 선생님 (드럼)', schedule: { url: 'https://docs.google.com/x', adjust: { days, dates: ['12/14', '12/15', '12/16', '12/17', '12/18', '12/19'], guide: '조정 시간표는 선생님이 직접 업데이트해 주세요.', rows: [row('4:00~5:00', ['학생B', '', '학생F', '', '', '']), row('5:00~6:00', ['', '학생A 입시', '', '', '', ''])] },
       fixed: { days, dates: [], rows: [row('4:00~5:00', ['학생B', '', '학생F', '', '', '']), row('5:00~6:00', ['', '학생A 입시', '', '', '', ''])] }, notes: [['학생C', '12/3', '2월말쯤 복귀']] },
