@@ -1,5 +1,5 @@
 // 앱 껍데기만 저장해 두고(빠른 실행), 화면 파일은 항상 최신을 먼저 받아요.
-const CACHE = 'ts-staff-v20';
+const CACHE = 'ts-staff-v21';
 const SHELL = ['./', 'index.html', 'config.js', 'manifest.webmanifest', 'icons/icon-192-v2.png', 'icons/icon-512-v2.png', 'icons/logo-full.png', 'icons/mark-white.png'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).then(() => self.skipWaiting())); });
 self.addEventListener('activate', e => {
