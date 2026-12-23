@@ -209,6 +209,7 @@
 .rolebar{display:flex;gap:6px;padding:8px 24px;background:#2b2a27;border-top:1px solid #3a3935;overflow-x:auto}
 .rolebar button{background:#3a3935;border:0;color:#d9d6cc;padding:6px 16px;border-radius:16px;cursor:pointer;font-weight:600;font-size:13px;white-space:nowrap}
 .rolebar button.on{background:#c9a227;color:#1c1c1c}
+.rolebar button .cnt{display:inline-block;min-width:18px;padding:0 5px;margin-left:6px;border-radius:9px;background:var(--high);color:#fff;font-size:11px;line-height:18px;text-align:center}
 .rolebar .hint{color:#8d8a80;font-size:12px;align-self:center;margin-left:6px;white-space:nowrap}
 @media (max-width:760px){.rolebar{padding:6px 12px}}
 .newcnt{display:inline-block;background:#c0392b;color:#fff;border-radius:9px;font-size:11px;padding:0 6px;margin-left:6px;vertical-align:middle}
@@ -407,18 +408,26 @@ function renderNav() {
   const GROUPS = { owner: ['원장', [['ownerhome', '원장 공간'], ['settings', '설정']]], staff: ['직원', staffTabs],
     teacher: ['강사', [['tpreview', '강사 화면']]], student: ['수강생', [['spreview', '수강생 화면']]] };
   const rb = $('rolebar'); rb.textContent = '';
-  let tabs = staffTabs;
+  const nav = $('nav'); nav.textContent = '';
+  const tabBtn = ([k, label, cnt]) => el('button', { class: S.view === k ? 'on' : '', onclick: () => { S.view = k; render(); } }, label, cnt ? el('span', { class: 'cnt' }, cnt) : null);
   if (S.data.me.role === '원장') {
+    // 원장: 위쪽 = 큰 묶음, 아래 줄 = 고른 묶음의 메뉴
     const own = Object.keys(GROUPS).find(g => GROUPS[g][1].some(t => t[0] === S.view));
     if (own) S.group = own; else if (!S.group) S.group = 'staff';
-    tabs = GROUPS[S.group][1];
+    const tabs = GROUPS[S.group][1];
     if (!tabs.some(t => t[0] === S.view)) S.view = tabs[0][0];
+    Object.keys(GROUPS).forEach(g => {
+      const cnt = g === 'staff' ? open : 0;
+      nav.appendChild(el('button', { class: S.group === g ? 'on' : '', onclick: () => { S.group = g; S.view = GROUPS[g][1][0][0]; render(); } }, GROUPS[g][0], cnt ? el('span', { class: 'cnt' }, cnt) : null));
+    });
     rb.style.display = '';
-    Object.keys(GROUPS).forEach(g => rb.appendChild(el('button', { class: S.group === g ? 'on' : '', onclick: () => { S.group = g; S.view = GROUPS[g][1][0][0]; render(); } }, GROUPS[g][0])));
+    tabs.forEach(t => rb.appendChild(tabBtn(t)));
     if (S.group === 'teacher' || S.group === 'student') rb.appendChild(el('span', { class: 'hint' }, '준비 중'));
-  } else rb.style.display = 'none';
-  const nav = $('nav'); nav.textContent = '';
-  tabs.forEach(([k, label, cnt]) => nav.appendChild(el('button', { class: S.view === k ? 'on' : '', onclick: () => { S.view = k; render(); } }, label, cnt ? el('span', { class: 'cnt' }, cnt) : null)));
+  } else {
+    // 직원·강사: 로고 옆에 바로 메뉴
+    rb.style.display = 'none';
+    staffTabs.forEach(t => nav.appendChild(tabBtn(t)));
+  }
   const meta = $('meta'); meta.textContent = '';
   meta.appendChild(el('div', null, el('b', null, S.data.me.name), ' · ', S.data.me.role,
     PREVIEW ? null : el('button', { class: 'out', onclick: () => { if (confirm('로그아웃할까요?')) { signOut(); S.data = null; showLogin(); } } }, '로그아웃')));
