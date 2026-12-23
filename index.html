@@ -393,8 +393,8 @@ function render() {
   if (S.data && S.data.kind === 'student') return renderStudent();
   renderNav();
   const m = $('main'); m.textContent = '';
-  const v = { ownerhome: () => viewPlaceholder('원장 공간', '원장님만 보는 공간이에요. 지금은 "설정"(사용자 관리·시트 점검 결과)만 있어요.', ['이번 달 현황·매출 요약', '선생님 급여 초안 확인·승인', '가입 승인 권한 관리', '원장 전용 메모']),
-    tpreview: () => viewPlaceholder('강사 화면', '강사 선생님이 로그인하면 보게 될 화면을 여기서 미리 볼 수 있게 만들 예정이에요.', ['본인 담당 학생 레슨 현황', '조정 시간표 날짜 미수정 알림', '학원 공지·일정', '푸시 알림']),
+  const v = { ownerhome: viewOwnerHome, studentedit: viewStudentEdit, teacheredit: viewTeacherEdit,
+    tpreview: () => viewPlaceholder('강사 화면', '강사 목록에 선생님을 넣으면 여기에 선생님별 화면이 나와요.', ['원장 → 강사 목록에서 선생님 추가']),
     spreview: () => viewPlaceholder('수강생 화면', '수강생·학부모가 로그인하면 보는 화면이에요. 지금은 "내 레슨"과 "학원 일정"이 있어요. 여기서 미리 보기를 만들 예정이에요.', ['내 레슨 (진행 회차·마감일)', '학원 일정', '연습실 예약', '가입 신청 승인은 직원 → 오늘 챙길 것에서']),
     formedit: viewFormEdit, today: viewToday, chat: () => chatPanel(true), exam: viewExam, calendar: viewCalendar, links: viewLinks, templates: viewTemplates, tasks: viewTasks, checks: viewChecks, students: viewStudents, settings: viewSettings }[S.view] || viewToday;
   if (String(S.view).indexOf('t:') === 0) { m.appendChild(viewTeacher(S.view.slice(2))); return; }
@@ -538,14 +538,15 @@ function renderNav() {
     if (!S.tFirst) { S.tFirst = true; if (S.view === 'today') S.view = 't:' + S.data.me.teacher; }
   }
   // 원장만: 위쪽 큰 묶음(원장·직원·강사·수강생). 직원·강사는 자기 메뉴만 보임
-  const GROUPS = { owner: ['원장', [['ownerhome', '원장 공간'], ['formedit', '가입 신청서 편집'], ['settings', '설정']]], staff: ['직원', staffTabs],
+  const GROUPS = { owner: ['원장', [['ownerhome', '원장 공간'], ['formedit', '가입 신청서'], ['studentedit', '수강생 화면'], ['teacheredit', '강사 목록'], ['templates', '안내문구'], ['links', '바로가기'], ['settings', '설정']]], staff: ['직원', staffTabs],
     teacher: ['강사', teacherList().length ? teacherList().map(n => ['t:' + n, n + ' 선생님']) : [['tpreview', '강사 화면']]], student: ['수강생', [['spreview', '수강생 화면']]] };
   const rb = $('rolebar'); rb.textContent = '';
   const nav = $('nav'); nav.textContent = '';
   const tabBtn = ([k, label, cnt]) => el('button', { class: S.view === k ? 'on' : '', onclick: () => { S.view = k; render(); } }, label, cnt ? el('span', { class: 'cnt' }, cnt) : null);
   if (S.data.me.role === '원장') {
     // 원장: 위쪽 = 큰 묶음, 아래 줄 = 고른 묶음의 메뉴
-    const own = Object.keys(GROUPS).find(g => GROUPS[g][1].some(t => t[0] === S.view));
+    const inGroup = g => GROUPS[g] && GROUPS[g][1].some(t => t[0] === S.view);
+    const own = inGroup(S.group) ? S.group : Object.keys(GROUPS).find(inGroup);
     if (own) S.group = own; else if (!S.group) S.group = 'staff';
     const tabs = GROUPS[S.group][1];
     if (!tabs.some(t => t[0] === S.view)) S.view = tabs[0][0];
@@ -816,6 +817,72 @@ function applyFormDraw(st, info, previewOnly) {
 }
 
 /* ---------- 가입 신청서 편집 (원장) ---------- */
+/* ---------- 원장 공간: 고칠 수 있는 것 모음 ---------- */
+function viewOwnerHome() {
+  const card = (view, title, desc) => el('div', { class: 'panel', style: 'cursor:pointer', onclick: () => { S.view = view; render(); } },
+    el('h2', { style: 'font-size:16px' }, title), el('div', { class: 'muted', style: 'font-size:13px' }, desc));
+  return el('div', null,
+    el('p', { class: 'muted', style: 'margin:0 0 12px' }, '원장님만 고칠 수 있는 것들을 모아 뒀어요. 눌러서 들어가세요.'),
+    el('div', { style: 'display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:14px' },
+      card('formedit', '가입 신청서', '수강생 가입 신청서의 안내 문장, 정보 칸, 추가 질문, 체크 문구, 개인정보 안내'),
+      card('studentedit', '수강생 화면', '학원 문의의 카카오톡 버튼, 인스타·유튜브·홈페이지·블로그 버튼'),
+      card('teacheredit', '강사 목록', '강사 묶음에 보일 선생님 추가·빼기'),
+      card('templates', '안내문구', '안내 보내기에 쓰는 문구 (수강료 안내, 마감 임박 안내 등)'),
+      card('links', '바로가기', '결제선생, 구글 시트 등 자주 가는 사이트'),
+      card('settings', '설정', '사용자(직원·선생님·수강생) 등록과 역할, 시트 점검 결과')),
+    el('div', { class: 'muted', style: 'font-size:12.5px;margin-top:16px' }, '레슨확인서 안내문(필독 공지)과 학원 전화번호는 구글 드라이브 "레슨확인서 원본"에서 고치면 앱에도 바뀌어요.'));
+}
+/* 수강생 화면 편집: 카카오톡 문의 버튼, 학원 채널 버튼 */
+function viewStudentEdit() {
+  const p = el('div', null, el('div', { class: 'panel' }, el('div', { class: 'empty' }, '불러오는 중…')));
+  api('apiFormConfig').then(cfg => {
+    p.textContent = '';
+    const kakao = el('input', { type: 'text', value: cfg.kakao || '', placeholder: 'https://pf.kakao.com/_xxxx (비우면 버튼 없음)', style: 'width:100%' });
+    const rows = (cfg.social || []).map(l => ({ l, url: el('input', { type: 'text', value: l.url || '', placeholder: '비우면 "준비 중"으로 보여요 (https://...)', style: 'width:100%' }), on: el('input', { type: 'checkbox', checked: l.on !== false }) }));
+    const table = el('table', null, el('thead', null, el('tr', null, el('th', { style: 'white-space:nowrap' }, '보이기'), el('th', null, '채널'), el('th', null, '주소'))),
+      el('tbody', null, rows.map(r => el('tr', null, el('td', null, r.on), el('td', { style: 'white-space:nowrap' }, r.l.label), el('td', { style: 'width:100%' }, r.url)))));
+    const save = el('button', { class: 'btn pri', onclick: () => {
+      save.disabled = true;
+      const c = Object.assign({}, cfg, { kakao: kakao.value.trim(), social: rows.map(r => ({ key: r.l.key, label: r.l.label, url: r.url.value.trim(), on: r.on.checked })) });
+      api('apiSaveFormConfig', c).then(() => toast('저장했어요. 수강생 화면에 바로 반영돼요.')).catch(fail).finally(() => { save.disabled = false; });
+    } }, '저장');
+    p.appendChild(el('div', { class: 'panel' },
+      el('div', { class: 'toolbar' }, el('h2', { style: 'margin:0' }, '수강생 화면 편집'), el('div', { class: 'sp' }), save),
+      el('p', { class: 'muted' }, '수강생이 로그인하면 보는 화면 아래쪽 "학원 문의" 칸이에요. 전화번호는 레슨확인서 원본에 적힌 번호가 나와요.'),
+      el('div', { class: 'exsec' }, el('h3', null, '카카오톡 문의 버튼 주소'), kakao),
+      el('div', { class: 'exsec' }, el('h3', null, '학원 채널 버튼'), el('div', { class: 'muted', style: 'font-size:12.5px;margin-bottom:6px' }, '주소를 비워 두면 버튼에 "준비 중"이라고 나와요. 안 보이게 하려면 "보이기" 체크를 끄세요.'), table)));
+  }).catch(fail);
+  return p;
+}
+/* 강사 목록 편집 (강사 묶음에 보일 선생님) */
+function viewTeacherEdit() {
+  let list = teacherList().slice();
+  const box = el('div'), sugBox = el('div', { class: 'chips', style: 'margin-top:8px' });
+  const inp = el('input', { type: 'text', placeholder: '선생님 이름 (예: 홍길동)', onkeydown: e => { if (e.key === 'Enter') add(); } });
+  function add(n) { n = String(n || inp.value).trim().replace(/\s*선생님$/, ''); if (!n) return; if (list.indexOf(n) < 0) list.push(n); inp.value = ''; draw(); }
+  let folders = null;
+  function draw() {
+    box.textContent = '';
+    if (!list.length) box.appendChild(el('div', { class: 'muted', style: 'padding:8px 0' }, '아직 선생님이 없어요.'));
+    list.forEach((n, i) => box.appendChild(el('div', { class: 'srow', style: 'cursor:default;align-items:center' }, el('span', null, (i + 1) + '. ' + n + ' 선생님'),
+      el('span', null,
+        el('button', { class: 'btn ghost', disabled: i === 0 ? true : null, onclick: () => { [list[i - 1], list[i]] = [list[i], list[i - 1]]; draw(); } }, '↑'),
+        el('button', { class: 'btn ghost', disabled: i === list.length - 1 ? true : null, onclick: () => { [list[i + 1], list[i]] = [list[i], list[i + 1]]; draw(); } }, '↓'),
+        el('button', { class: 'btn ghost danger', onclick: () => { list.splice(i, 1); draw(); } }, '빼기')))));
+    sugBox.textContent = '';
+    if (folders) folders.filter(f => list.indexOf(f.name) < 0).forEach(f => sugBox.appendChild(el('button', { class: 'chip', onclick: () => add(f.name) }, '+ ' + f.name + (f.subject ? ' (' + f.subject + ')' : ''))));
+  }
+  api('apiTeacherFolders').then(fs => { folders = fs.filter((f, i, a) => a.findIndex(x => x.name === f.name) === i); draw(); }).catch(() => {});
+  draw();
+  const save = el('button', { class: 'btn pri', onclick: () => { save.disabled = true;
+    api('apiSaveTeacherList', list).then(r => { S.data.meta['강사목록'] = r; toast('저장했어요.'); render(); }).catch(fail).finally(() => { save.disabled = false; }); } }, '저장');
+  return el('div', { class: 'panel' },
+    el('div', { class: 'toolbar' }, el('h2', { style: 'margin:0' }, '강사 목록'), el('div', { class: 'sp' }), save),
+    el('p', { class: 'muted' }, '여기 있는 선생님이 "강사" 묶음에 이 순서대로 보여요. 선생님은 로그인하면 자기 화면만 보여요.'),
+    box,
+    el('div', { class: 'toolbar', style: 'margin-top:12px' }, inp, el('button', { class: 'btn', onclick: () => add() }, '추가')),
+    el('div', { class: 'muted', style: 'font-size:12.5px;margin-top:10px' }, '구글 드라이브에 폴더가 있는데 목록에 없는 선생님 (눌러서 추가):'), sugBox);
+}
 function viewFormEdit() {
   const p = el('div', { class: 'stack' }, el('div', { class: 'panel' }, el('div', { class: 'empty' }, '불러오는 중…')));
   Promise.all([api('apiFormConfig'), S.applyInfo ? Promise.resolve(S.applyInfo) : api('apiApplyInfo').then(x => (S.applyInfo = x))])
@@ -825,9 +892,6 @@ function viewFormEdit() {
 function formEditor(cfg, info) {
   const ta = (v, rows) => { const t = el('textarea', { rows: rows || 2, style: 'width:100%' }, v || ''); return t; };
   const intro = ta(cfg.intro), noticeCheck = el('input', { type: 'text', value: cfg.noticeCheck || '' }), privacyCheck = el('input', { type: 'text', value: cfg.privacyCheck || '' });
-  const socialRows = (cfg.social || []).map(l => ({ l, url: el('input', { type: 'text', value: l.url || '', placeholder: '비우면 "준비 중"으로 보여요 (https://...)', style: 'width:100%' }), on: el('input', { type: 'checkbox', checked: l.on !== false }) }));
-  const socialBox = el('table', null, el('thead', null, el('tr', null, el('th', { style: 'white-space:nowrap' }, '보이기'), el('th', null, '채널'), el('th', null, '주소'))),
-    el('tbody', null, socialRows.map(r => el('tr', null, el('td', null, r.on), el('td', { style: 'white-space:nowrap' }, r.l.label), el('td', { style: 'width:100%' }, r.url)))));
   const privacy = ta(cfg.privacy, 5), footer = ta(cfg.footer), kakao = el('input', { type: 'text', value: cfg.kakao || '', placeholder: 'https://pf.kakao.com/_xxxx (비우면 버튼 없음)' });
   const rows = cfg.fields.map(f => {
     const r = { key: f.key, on: el('input', { type: 'checkbox' }), req: el('input', { type: 'checkbox' }),
@@ -854,7 +918,7 @@ function formEditor(cfg, info) {
     });
   };
   drawCustom();
-  const collect = () => ({ intro: intro.value, noticeCheck: noticeCheck.value, privacyCheck: privacyCheck.value, privacy: privacy.value, footer: footer.value, kakao: kakao.value.trim(), social: socialRows.map(r => ({ key: r.l.key, label: r.l.label, url: r.url.value.trim(), on: r.on.checked })),
+  const collect = () => ({ intro: intro.value, noticeCheck: noticeCheck.value, privacyCheck: privacyCheck.value, privacy: privacy.value, footer: footer.value, kakao: cfg.kakao || '', social: cfg.social || [],
     fields: rows.map(r => ({ key: r.key, on: r.on.checked, required: r.req.checked, label: r.label.value.trim(), placeholder: r.ph.value, options: r.opts ? r.opts.value : undefined })),
     custom: customs.filter(q => (q.label || '').trim()) });
   const previewCfg = () => { const c = collect(); return Object.assign({}, c, { fields: rows.map(r => Object.assign({}, r.f, { on: r.f.fixed || r.on.checked, required: r.f.fixed || (r.req.checked && r.on.checked), label: r.label.value.trim() || r.f.label, placeholder: r.ph.value, options: r.opts ? r.opts.value.split(',').map(x => x.trim()).filter(Boolean) : r.f.options })) }); };
@@ -873,8 +937,6 @@ function formEditor(cfg, info) {
     el('div', { class: 'exsec' }, el('h3', null, '체크 문구'), el('label', null, '안내문 확인'), noticeCheck, el('label', null, '개인정보 확인'), privacyCheck),
     el('div', { class: 'exsec' }, el('h3', null, '개인정보 안내 ("자세히 보기" 내용)'), privacy),
     el('div', { class: 'exsec' }, el('h3', null, '맨 아래 안내'), footer),
-    el('div', { class: 'exsec' }, el('h3', null, '수강생 화면 — 카카오톡 문의 버튼 주소'), kakao),
-    el('div', { class: 'exsec' }, el('h3', null, '수강생 화면 — 학원 채널 버튼 (학원 문의 아래)'), el('div', { class: 'muted', style: 'font-size:12.5px;margin-bottom:6px' }, '주소를 비워 두면 버튼에 "준비 중"이라고 나와요. 안 보이게 하려면 "보이기" 체크를 끄세요.'), socialBox),
     el('div', { style: 'margin-top:16px;text-align:right' }, save.cloneNode ? null : null, el('button', { class: 'btn pri', onclick: () => save.click() }, '저장')));
 }
 
@@ -1942,6 +2004,7 @@ const Mock = {
       { key: '출생연도', label: '출생연도 (4자리)', on: true }, { key: '성별', label: '성별', type: 'select', options: ['남', '여'], fixedOptions: true, on: true }, { key: '보호자관계', label: '보호자 관계', type: 'select', options: ['보호자 연락처', '성인'], fixedOptions: true, on: true },
       { key: '보호자연락처', label: '보호자 연락처', on: true }, { key: '목표', label: '목표', on: true }, { key: '메모', label: '메모', on: true }], custom: [], social: [{ key: 'insta', label: '인스타그램', url: '', on: true }, { key: 'youtube', label: '유튜브', url: '', on: true }, { key: 'home', label: '홈페이지', url: '', on: true }, { key: 'blog', label: '블로그', url: '', on: true }] }; },
   apiSaveFormConfig(c) { return c; },
+  apiSaveTeacherList(l) { return l.join(', '); },
   apiTeacherDocs(name, month) { const row = (t, c) => ({ time: t, cells: c }); const days = ['월요일', '화요일', '수요일', '목요일', '금요일', '토요일'];
     return { name, canPay: true, sections: [{ label: name + ' 선생님 (드럼)', schedule: { url: 'https://docs.google.com/x', adjust: { days, dates: ['12/14', '12/15', '12/16', '12/17', '12/18', '12/19'], guide: '조정 시간표는 선생님이 직접 업데이트해 주세요.', rows: [row('4:00~5:00', ['학생B', '', '학생F', '', '', '']), row('5:00~6:00', ['', '학생A 입시', '', '', '', ''])] },
       fixed: { days, dates: [], rows: [row('4:00~5:00', ['학생B', '', '학생F', '', '', '']), row('5:00~6:00', ['', '학생A 입시', '', '', '', ''])] }, notes: [['학생C', '12/3', '2월말쯤 복귀']] },
