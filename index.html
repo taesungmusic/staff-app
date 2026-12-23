@@ -87,6 +87,7 @@
   table{width:100%;border-collapse:collapse}
   th,td{text-align:left;padding:10px 8px;border-bottom:1px solid var(--line);vertical-align:middle}
   th{font-size:12px;color:var(--sub);font-weight:600}
+  table.sched th,table.sched td{padding:6px 8px;font-size:13px;white-space:nowrap;border:1px solid var(--line)} table.sched td.tm{color:var(--sub)} table.sched .today{background:var(--accent-soft)}
   .split{display:grid;grid-template-columns:300px minmax(0,1fr);gap:20px;align-items:start}
   .list{max-height:calc(100vh - 200px);overflow:auto}
   .srow{padding:9px 10px;border-radius:7px;cursor:pointer;display:flex;justify-content:space-between;gap:8px}
@@ -442,6 +443,11 @@ function viewTeacher(name) {
     right.appendChild(el('div', { class: 'toolbar', style: 'margin-bottom:6px' }, el('button', { class: 'btn ghost', onclick: () => { S.studentSel = null; render(); } }, '← 선생님 화면으로')));
     const d = el('div', null, el('div', { class: 'muted' }, '불러오는 중…')); right.appendChild(d); loadStudent(d);
   } else {
+    const canPay = me.role === '원장' || me.role === '선생님';
+    const tabs = [['home', '한눈에'], ['sched', '시간표']].concat(canPay ? [['pay', '급여내역서']] : []);
+    if (!tabs.some(t => t[0] === S.tTab)) S.tTab = 'home';
+    right.appendChild(el('div', { class: 'chips' }, tabs.map(([k, l]) => el('button', { class: 'chip' + (S.tTab === k ? ' on' : ''), onclick: () => { S.tTab = k; render(); } }, l))));
+    if (S.tTab !== 'home') { right.appendChild(teacherDocsPanel(name, S.tTab)); return el('div', { class: 'split' }, left, right); }
     right.appendChild(el('h2', null, '지금 챙길 것', el('span', { class: 'n' }, alerts.length + '개')));
     if (!alerts.length) right.appendChild(el('div', { class: 'muted', style: 'padding:6px 0 10px' }, '지금 챙길 게 없어요.'));
     alerts.forEach(a => right.appendChild(alertItem(a)));
@@ -450,6 +456,75 @@ function viewTeacher(name) {
     evs.forEach(e => right.appendChild(el('div', { class: 'srow', style: 'cursor:default' }, el('span', null, e['제목']), el('small', null, evRange(e) + (e['종류'] ? ' · ' + e['종류'] : '')))));
   }
   return el('div', { class: 'split' }, left, right);
+}
+/* 선생님 폴더의 시간표·급여내역서 (엔진이 시트를 읽어서 보내 줌. 주민번호는 엔진에서 뺌) */
+function teacherDocsPanel(name, tab) {
+  S.tdocs = S.tdocs || {};
+  const month = (S.tPayMonth || {})[name] || '';
+  const key = name + '|' + (tab === 'pay' ? month : '');
+  const box = el('div');
+  const d = S.tdocs[key];
+  if (!d) {
+    box.appendChild(el('div', { class: 'muted' }, '구글 드라이브에서 불러오는 중… (처음엔 몇 초 걸려요)'));
+    api('apiTeacherDocs', name, tab === 'pay' ? month : '').then(r => { S.tdocs[key] = r; if (tab !== 'pay') S.tdocs[name + '|'] = r; render(); })
+      .catch(e => { box.textContent = ''; box.appendChild(el('div', { class: 'muted' }, '불러오지 못했어요: ' + ((e && e.message) || e))); });
+    return box;
+  }
+  const reload = el('a', { style: 'cursor:pointer;color:var(--sub);font-size:12.5px', onclick: () => { delete S.tdocs[key]; render(); } }, '다시 불러오기');
+  if (!d.sections || !d.sections.length) { box.appendChild(el('div', { class: 'muted' }, d.note || '선생님 폴더를 찾지 못했어요.')); return box; }
+  d.sections.forEach(sec => {
+    if (d.sections.length > 1) box.appendChild(el('h3', { style: 'margin:14px 0 6px' }, sec.label));
+    if (tab === 'sched') box.appendChild(schedView(sec.schedule, reload));
+    else box.appendChild(payView(sec.pay, name, reload));
+  });
+  return box;
+}
+function schedTable(title, b, today) {
+  if (!b) return null;
+  const cols = b.days.map((dname, i) => ({ dname, date: b.dates[i] || '' })).filter((c, i) => c.dname || b.rows.some(r => r.cells[i]));
+  const idx = b.days.map((_, i) => i).filter(i => b.days[i] || b.rows.some(r => r.cells[i]));
+  const isToday = i => b.dates[i] && b.dates[i].replace(/^0/, '') === today;
+  const rows = b.rows.filter(r => r.cells.some(c => c && c.trim()));
+  return el('div', { style: 'margin-bottom:16px' },
+    el('h2', { style: 'font-size:15px' }, title),
+    b.guide ? el('div', { class: 'muted', style: 'font-size:12.5px;margin-bottom:6px' }, b.guide) : null,
+    el('div', { style: 'overflow-x:auto' }, el('table', { class: 'sched' },
+      el('thead', null, el('tr', null, el('th', null, '시간'), idx.map(i => el('th', { class: isToday(i) ? 'today' : '' }, (b.days[i] || '').replace('요일', ''), b.dates[i] ? el('div', { style: 'font-weight:400' }, b.dates[i]) : null)))),
+      el('tbody', null, rows.length ? rows.map(r => el('tr', null, el('td', { class: 'tm' }, r.time), idx.map(i => el('td', { class: isToday(i) ? 'today' : '' }, r.cells[i] || ''))))
+        : el('tr', null, el('td', { colspan: idx.length + 1, class: 'muted' }, '비어 있어요.'))))));
+}
+function schedView(s, reload) {
+  const box = el('div');
+  if (!s) { box.appendChild(el('div', { class: 'muted' }, '이 선생님 폴더에 시간표 시트가 없어요.')); return box; }
+  if (s.error) { box.appendChild(el('div', { class: 'muted' }, '시간표를 읽지 못했어요: ' + s.error)); return box; }
+  const t = todayD(), today = (t.getMonth() + 1) + '/' + t.getDate();
+  box.appendChild(el('div', { class: 'toolbar', style: 'margin-bottom:8px' }, el('div', { class: 'sp' }), reload, safeLink(s.url) ? el('a', { class: 'btn', href: s.url, target: '_blank' }, '시간표 시트 열기') : null));
+  box.appendChild(schedTable('조정 시간표 (이번 주)', s.adjust, today));
+  box.appendChild(schedTable('고정 시간표', s.fixed, today));
+  if (s.notes && s.notes.length) {
+    box.appendChild(el('h2', { style: 'font-size:15px' }, '특이사항 · 정지/대기'));
+    box.appendChild(el('div', null, s.notes.map(n => el('div', { class: 'srow', style: 'cursor:default' }, el('span', null, n.filter(Boolean).join('  ·  '))))));
+  }
+  return box;
+}
+function payView(p, name, reload) {
+  const box = el('div');
+  if (!p) { box.appendChild(el('div', { class: 'muted' }, '이 선생님 폴더에 급여내역서 시트가 없어요.')); return box; }
+  if (p.error) { box.appendChild(el('div', { class: 'muted' }, '급여내역서를 읽지 못했어요: ' + p.error)); return box; }
+  const sel = el('select', { onchange: e => { S.tPayMonth = S.tPayMonth || {}; S.tPayMonth[name] = e.target.value; render(); } },
+    p.months.slice().reverse().map(m => el('option', { value: m, selected: m === p.month ? 'selected' : null }, m)));
+  box.appendChild(el('div', { class: 'toolbar', style: 'margin-bottom:8px' }, sel, el('div', { class: 'sp' }), reload, safeLink(p.url) ? el('a', { class: 'btn', href: p.url, target: '_blank' }, '급여내역서 시트 열기') : null));
+  box.appendChild(el('h2', { style: 'font-size:15px' }, p.title || p.month));
+  if (p.summary.length) box.appendChild(el('div', { class: 'kv' }, p.summary.map(([k, v]) => el('div', null, el('span', null, k), v))));
+  if (p.items.length) {
+    box.appendChild(el('div', { style: 'overflow-x:auto;margin-top:10px' }, el('table', null,
+      el('thead', null, el('tr', null, (p.cols || []).map(c => el('th', null, c === '성명/항목' ? '수강생' : c)))),
+      el('tbody', null, p.items.map(r => el('tr', null, r.map(c => el('td', null, c))))))));
+    box.appendChild(el('div', { style: 'text-align:right;margin-top:8px;font-weight:700' }, p.items.length + '건 · 합계 ' + (p.total || '-')));
+  } else box.appendChild(el('div', { class: 'muted', style: 'margin-top:8px' }, '이 달 내역이 없거나 양식이 달라요. 시트에서 직접 확인해 주세요.'));
+  if (p.notes.length) box.appendChild(el('div', { class: 'muted', style: 'margin-top:10px;font-size:12.5px' }, p.notes.join(' / ')));
+  box.appendChild(el('div', { class: 'muted', style: 'margin-top:10px;font-size:12px' }, '원장님과 본인 선생님만 볼 수 있어요. 주민등록번호는 앱에 나오지 않아요.'));
+  return box;
 }
 function renderNav() {
   const open = allAlerts().filter(a => !a.done && a.level === 'high').length + ((isStaff() && S.data.applies) ? S.data.applies.length : 0);
@@ -1857,6 +1932,11 @@ const Mock = {
       { key: '출생연도', label: '출생연도 (4자리)', on: true }, { key: '성별', label: '성별', type: 'select', options: ['남', '여'], fixedOptions: true, on: true }, { key: '보호자관계', label: '보호자 관계', type: 'select', options: ['보호자 연락처', '성인'], fixedOptions: true, on: true },
       { key: '보호자연락처', label: '보호자 연락처', on: true }, { key: '목표', label: '목표', on: true }, { key: '메모', label: '메모', on: true }], custom: [] }; },
   apiSaveFormConfig(c) { return c; },
+  apiTeacherDocs(name, month) { const row = (t, c) => ({ time: t, cells: c }); const days = ['월요일', '화요일', '수요일', '목요일', '금요일', '토요일'];
+    return { name, canPay: true, sections: [{ label: name + ' 선생님 (드럼)', schedule: { url: 'https://docs.google.com/x', adjust: { days, dates: ['12/14', '12/15', '12/16', '12/17', '12/18', '12/19'], guide: '조정 시간표는 선생님이 직접 업데이트해 주세요.', rows: [row('4:00~5:00', ['학생B', '', '학생F', '', '', '']), row('5:00~6:00', ['', '학생A 입시', '', '', '', ''])] },
+      fixed: { days, dates: [], rows: [row('4:00~5:00', ['학생B', '', '학생F', '', '', '']), row('5:00~6:00', ['', '학생A 입시', '', '', '', ''])] }, notes: [['학생C', '12/3', '2월말쯤 복귀']] },
+      pay: { url: 'https://docs.google.com/y', months: ['10월', '11월'], month: month || '11월', title: (month || '11월') + ' 급여내역서', summary: [['이름', name], ['지급일자', '2026년11월30일'], ['강의비', '250,000'], ['공제합계', '8,250']],
+        cols: ['성명/항목', '클래스', '등록일', '시작일', '강의비', '회차'], items: [['학생B', '취미', '11/5', '11/11', '90,000', '3회'], ['학생A', '입시', '11/10', '11/3', '160,000', '9회']], total: '250,000', notes: ['3.3% 사업소득세 처리 전'] } }] }; },
   apiApplyInfo() { return { form: Mock._form(), heading: '안내문 (필독 공지)', items: [{ title: '수업 진행 및 수강 기간', text: '수업은 4회 단위로 진행됩니다.' }, { title: '결석 안내', text: '당일 취소 시 1회 차감됩니다.' }], account: ['계좌안내', '(미리보기)'], subjects: ['보컬', '피아노', '기타', '베이스', '드럼', '작곡', '미디', '뮤지컬', '랩'], classes: ['취미', '전문', '입시', '그룹'] }; },
   apiTeacherFolders() { return [{ name: '선생님A', subject: '피아노', label: '선생님A 선생님 (피아노)', ok: true }, { name: '선생님B', subject: '보컬', label: '선생님B 선생님 (보컬)', ok: false }]; },
   apiApproveNew(id, o) { return { url: 'https://docs.google.com', title: '학생B 피아노', teacher: o.teacherLabel, note: '7행에 기록' }; },
