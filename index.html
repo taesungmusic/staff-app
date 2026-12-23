@@ -566,6 +566,7 @@ function reviewNew(a, info, tabs, reject) {
 /* ---------- 가입 신청 화면 (등록 안 된 계정) ---------- */
 function showApply() {
   S.data = null;
+  const bs = document.querySelector('header .brand span'); if (bs) bs.textContent = '태성실용음악학원';
   $('nav').textContent = ''; $('meta').textContent = '';
   $('meta').appendChild(el('div', null, AUTH.email, el('button', { class: 'out', onclick: () => { signOut(); showLogin(); } }, '로그아웃')));
   const m = $('main'); m.textContent = ''; m.appendChild(el('div', { class: 'loading' }, '확인하는 중…'));
