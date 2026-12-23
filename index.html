@@ -825,6 +825,9 @@ function viewFormEdit() {
 function formEditor(cfg, info) {
   const ta = (v, rows) => { const t = el('textarea', { rows: rows || 2, style: 'width:100%' }, v || ''); return t; };
   const intro = ta(cfg.intro), noticeCheck = el('input', { type: 'text', value: cfg.noticeCheck || '' }), privacyCheck = el('input', { type: 'text', value: cfg.privacyCheck || '' });
+  const socialRows = (cfg.social || []).map(l => ({ l, url: el('input', { type: 'text', value: l.url || '', placeholder: '비우면 "준비 중"으로 보여요 (https://...)', style: 'width:100%' }), on: el('input', { type: 'checkbox', checked: l.on !== false }) }));
+  const socialBox = el('table', null, el('thead', null, el('tr', null, el('th', { style: 'white-space:nowrap' }, '보이기'), el('th', null, '채널'), el('th', null, '주소'))),
+    el('tbody', null, socialRows.map(r => el('tr', null, el('td', null, r.on), el('td', { style: 'white-space:nowrap' }, r.l.label), el('td', { style: 'width:100%' }, r.url)))));
   const privacy = ta(cfg.privacy, 5), footer = ta(cfg.footer), kakao = el('input', { type: 'text', value: cfg.kakao || '', placeholder: 'https://pf.kakao.com/_xxxx (비우면 버튼 없음)' });
   const rows = cfg.fields.map(f => {
     const r = { key: f.key, on: el('input', { type: 'checkbox' }), req: el('input', { type: 'checkbox' }),
@@ -851,7 +854,7 @@ function formEditor(cfg, info) {
     });
   };
   drawCustom();
-  const collect = () => ({ intro: intro.value, noticeCheck: noticeCheck.value, privacyCheck: privacyCheck.value, privacy: privacy.value, footer: footer.value, kakao: kakao.value.trim(),
+  const collect = () => ({ intro: intro.value, noticeCheck: noticeCheck.value, privacyCheck: privacyCheck.value, privacy: privacy.value, footer: footer.value, kakao: kakao.value.trim(), social: socialRows.map(r => ({ key: r.l.key, label: r.l.label, url: r.url.value.trim(), on: r.on.checked })),
     fields: rows.map(r => ({ key: r.key, on: r.on.checked, required: r.req.checked, label: r.label.value.trim(), placeholder: r.ph.value, options: r.opts ? r.opts.value : undefined })),
     custom: customs.filter(q => (q.label || '').trim()) });
   const previewCfg = () => { const c = collect(); return Object.assign({}, c, { fields: rows.map(r => Object.assign({}, r.f, { on: r.f.fixed || r.on.checked, required: r.f.fixed || (r.req.checked && r.on.checked), label: r.label.value.trim() || r.f.label, placeholder: r.ph.value, options: r.opts ? r.opts.value.split(',').map(x => x.trim()).filter(Boolean) : r.f.options })) }); };
@@ -871,6 +874,7 @@ function formEditor(cfg, info) {
     el('div', { class: 'exsec' }, el('h3', null, '개인정보 안내 ("자세히 보기" 내용)'), privacy),
     el('div', { class: 'exsec' }, el('h3', null, '맨 아래 안내'), footer),
     el('div', { class: 'exsec' }, el('h3', null, '수강생 화면 — 카카오톡 문의 버튼 주소'), kakao),
+    el('div', { class: 'exsec' }, el('h3', null, '수강생 화면 — 학원 채널 버튼 (학원 문의 아래)'), el('div', { class: 'muted', style: 'font-size:12.5px;margin-bottom:6px' }, '주소를 비워 두면 버튼에 "준비 중"이라고 나와요. 안 보이게 하려면 "보이기" 체크를 끄세요.'), socialBox),
     el('div', { style: 'margin-top:16px;text-align:right' }, save.cloneNode ? null : null, el('button', { class: 'btn pri', onclick: () => save.click() }, '저장')));
 }
 
@@ -966,11 +970,17 @@ function studentContact() {
   const info = S.data.info || {};
   const tel = String(info.phone || '').replace(/[^\d]/g, '');
   const kakao = /^https:\/\/(pf\.kakao\.com|open\.kakao\.com)\//.test(S.data.kakao || '') ? S.data.kakao : '';
-  if (!tel && !kakao) return el('div');
+  const social = (S.data.social || []).filter(l => l.on !== false);
+  if (!tel && !kakao && !social.length) return el('div');
+  const sbtn = l => { const u = safeLink(l.url);
+    return u ? el('a', { class: 'btn', href: u, target: '_blank', rel: 'noopener' }, l.label)
+      : el('button', { class: 'btn', style: 'border-style:dashed;color:var(--sub)', onclick: () => toast(l.label + ' — 아직 준비 중이에요.') }, l.label, el('span', { class: 'muted', style: 'font-size:11px;margin-left:4px' }, '준비 중')); };
   return el('div', { class: 'panel', style: 'margin-top:14px' }, el('h2', null, '학원 문의'),
-    el('div', { class: 'acts', style: 'justify-content:flex-start' },
+    (tel || kakao) ? el('div', { class: 'acts', style: 'justify-content:flex-start' },
       kakao ? el('a', { class: 'btn pri', href: kakao, target: '_blank', rel: 'noopener' }, '카카오톡으로 문의') : null,
-      tel ? el('a', { class: 'btn', href: 'tel:' + tel }, '전화하기 ' + info.phone) : null));
+      tel ? el('a', { class: 'btn', href: 'tel:' + tel }, '전화하기 ' + info.phone) : null) : null,
+    social.length ? el('div', { style: 'margin-top:12px' }, el('div', { class: 'muted', style: 'font-size:12.5px;margin-bottom:6px' }, '태성실용음악학원 둘러보기'),
+      el('div', { class: 'acts', style: 'justify-content:flex-start;flex-wrap:wrap' }, social.map(sbtn))) : null);
 }
 function studentSchedule() {
   const t = iso(todayD());
@@ -1930,7 +1940,7 @@ const Mock = {
     fields: [{ key: '이름', label: '이름', placeholder: '이름', fixed: true, on: true, required: true }, { key: '연락처', label: '연락처', placeholder: '010-0000-0000', fixed: true, on: true, required: true }, { key: '자녀이름', label: '자녀(수강생) 이름', fixed: true, on: true, required: true },
       { key: '과목', label: '과목', type: 'select', options: ['보컬', '피아노', '드럼'], placeholder: '과목 고르기', on: true }, { key: '클래스', label: '취미/전문/입시', type: 'select', options: ['취미', '전문', '입시', '그룹'], on: true },
       { key: '출생연도', label: '출생연도 (4자리)', on: true }, { key: '성별', label: '성별', type: 'select', options: ['남', '여'], fixedOptions: true, on: true }, { key: '보호자관계', label: '보호자 관계', type: 'select', options: ['보호자 연락처', '성인'], fixedOptions: true, on: true },
-      { key: '보호자연락처', label: '보호자 연락처', on: true }, { key: '목표', label: '목표', on: true }, { key: '메모', label: '메모', on: true }], custom: [] }; },
+      { key: '보호자연락처', label: '보호자 연락처', on: true }, { key: '목표', label: '목표', on: true }, { key: '메모', label: '메모', on: true }], custom: [], social: [{ key: 'insta', label: '인스타그램', url: '', on: true }, { key: 'youtube', label: '유튜브', url: '', on: true }, { key: 'home', label: '홈페이지', url: '', on: true }, { key: 'blog', label: '블로그', url: '', on: true }] }; },
   apiSaveFormConfig(c) { return c; },
   apiTeacherDocs(name, month) { const row = (t, c) => ({ time: t, cells: c }); const days = ['월요일', '화요일', '수요일', '목요일', '금요일', '토요일'];
     return { name, canPay: true, sections: [{ label: name + ' 선생님 (드럼)', schedule: { url: 'https://docs.google.com/x', adjust: { days, dates: ['12/14', '12/15', '12/16', '12/17', '12/18', '12/19'], guide: '조정 시간표는 선생님이 직접 업데이트해 주세요.', rows: [row('4:00~5:00', ['학생B', '', '학생F', '', '', '']), row('5:00~6:00', ['', '학생A 입시', '', '', '', ''])] },
