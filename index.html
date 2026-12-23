@@ -232,7 +232,7 @@ function api(fn, ...args) {
     .then(res => {
       if (res.ok) return res.data;
       if (res.code === 'auth') { signOut(true); showLogin(res.error); }
-      if (res.code === 'denied') { showLogin(res.error); }
+      if (res.code === 'denied') { showApply(); }
       throw new Error(res.error || '오류가 났어요.');
     });
 }
@@ -285,8 +285,8 @@ function showLogin(msg) {
   }
   const box = el('div', { class: 'box' },
     el('img', { class: 'logo', src: 'icons/logo-full.png', alt: 'TAESUNG MUSIC ACADEMY' }),
-    el('h1', null, '직원앱'),
-    el('p', null, '학원에 등록된 구글 계정으로 로그인해 주세요.'),
+    el('h1', null, '태성 앱'),
+    el('p', null, '구글 계정으로 로그인해 주세요. 처음 오신 수강생·학부모님은 로그인한 뒤 가입 신청을 하시면 돼요.'),
     btn,
     el('div', { class: 'err' }, msg || ''),
     tips.length ? el('div', { class: 'install' }, tips) : null);
@@ -325,7 +325,7 @@ function toast(msg, err) {
 }
 function fail(e) { toast((e && e.message) || String(e), true); }
 function safeLink(u) { return /^https:\/\//.test(u || '') ? u : null; }
-function isStaff() { return S.data && S.data.me.role !== '선생님'; }
+function isStaff() { return !!S.data && (S.data.me.role === '원장' || S.data.me.role === '직원'); }
 
 /* ---------- 날짜 ---------- */
 function todayD() { const p = S.data.today.split('-'); return new Date(+p[0], +p[1] - 1, +p[2]); }
@@ -381,13 +381,14 @@ function allAlerts() {
 
 /* ---------- 렌더 ---------- */
 function render() {
+  if (S.data && S.data.kind === 'student') return renderStudent();
   renderNav();
   const m = $('main'); m.textContent = '';
   const v = { today: viewToday, chat: () => chatPanel(true), exam: viewExam, calendar: viewCalendar, links: viewLinks, templates: viewTemplates, tasks: viewTasks, checks: viewChecks, students: viewStudents, settings: viewSettings }[S.view] || viewToday;
   m.appendChild(v());
 }
 function renderNav() {
-  const open = allAlerts().filter(a => !a.done && a.level === 'high').length;
+  const open = allAlerts().filter(a => !a.done && a.level === 'high').length + ((isStaff() && S.data.applies) ? S.data.applies.length : 0);
   const tabs = [['today', '오늘 챙길 것', open]];
   if (isStaff()) tabs.push(['chat', '채팅', chatUnread()]);
   tabs.push(['calendar', '달력'], ['tasks', '업무'], ['checks', '정기 점검'], ['students', '수강생']);
@@ -443,6 +444,7 @@ function viewToday() {
   if (doneCnt) left.appendChild(el('button', { class: 'btn ghost', onclick: () => { S.showDone = !S.showDone; render(); } }, S.showDone ? '처리한 알림 숨기기' : '처리한 알림 ' + doneCnt + '개 보기'));
 
   const right = el('div', { class: 'stack' });
+  if (isStaff() && S.data.applies && S.data.applies.length) right.appendChild(appliesPanel());
   if (isStaff()) right.appendChild(chatPanel(false));
   if (isStaff() && S.data.inbox.length) right.appendChild(inboxPanel());
   right.appendChild(myTasksPanel());
@@ -470,6 +472,132 @@ function inboxPanel() {
       el('button', { class: 'btn ghost danger', onclick: () => { if (confirm('이 메모를 지울까요?')) resolveInbox(m, 'delete'); } }, '삭제')))));
   box.appendChild(list);
   return box;
+}
+
+/* ---------- 가입 신청 승인 (원장·직원) ---------- */
+function appliesPanel() {
+  return el('div', { class: 'panel', style: 'border-color:#e8b4ad' },
+    el('h2', null, '가입 신청', el('span', { class: 'n' }, '승인 대기 ' + S.data.applies.length + '명')),
+    S.data.applies.map(a => el('div', { class: 'item' },
+      el('div', { class: 'body' }, el('b', null, a['이름']), ' ', el('span', { class: 'st go' }, a['구분']),
+        el('div', { class: 'muted', style: 'font-size:12.5px' }, [a['과목'], a['선생님'] && a['선생님'] + ' 선생님', a['구분'] === '학부모' && a['자녀이름'] ? '자녀: ' + a['자녀이름'] : '', a['신청일시']].filter(Boolean).join(' · '))),
+      el('div', { class: 'acts' }, el('button', { class: 'btn pri', onclick: () => reviewApply(a) }, '확인·승인')))));
+}
+function reviewApply(a) {
+  const picked = [];
+  const box = el('div');
+  const guess = (a['구분'] === '학부모' ? a['자녀이름'] : a['이름']) || '';
+  const keyOf = s => s.name + '/' + s.teacher;
+  const draw = () => {
+    box.textContent = '';
+    picked.forEach((k, i) => box.appendChild(el('span', { class: 'chip on', style: 'margin:0 6px 6px 0' }, k.replace('/', ' · '), ' ', el('a', { style: 'cursor:pointer;margin-left:4px', onclick: () => { picked.splice(i, 1); draw(); } }, '✕'))));
+    if (!picked.length) box.appendChild(el('div', { class: 'muted' }, '아래에서 학생을 골라 주세요.'));
+  };
+  const q = el('input', { type: 'text', value: guess, placeholder: '학생 이름으로 찾기' });
+  const res = el('div', { style: 'max-height:180px;overflow:auto;margin-top:6px' });
+  const search = () => {
+    res.textContent = '';
+    const v = q.value.trim();
+    const hits = S.data.students.filter(s => !v || s.name.indexOf(v) >= 0).slice(0, 30);
+    if (!hits.length) res.appendChild(el('div', { class: 'muted' }, '명단에 없어요. 아직 등록 전이면 수강생 명단(레슨확인서)에 올라온 뒤 승인해 주세요.'));
+    hits.forEach(s => res.appendChild(el('div', { class: 'srow', onclick: () => { if (picked.indexOf(keyOf(s)) < 0) picked.push(keyOf(s)); draw(); } },
+      el('span', null, el('b', null, s.name), ' ', el('small', null, s.teacher + ' · ' + s.subject + (s.status ? ' · ' + s.status : ''))), el('small', null, '+ 연결'))));
+  };
+  q.addEventListener('input', search);
+  openModal('가입 신청 확인', [
+    el('div', { class: 'kv' }, [['구분', a['구분']], ['이름', a['이름']], ['연락처', a['연락처']], ['과목', a['과목']], ['담당 선생님', a['선생님']], ['자녀 이름', a['자녀이름']], ['구글 이메일', a['이메일']], ['메모', a['메모']]]
+      .filter(x => x[1]).map(x => el('div', null, el('div', { class: 'muted', style: 'font-size:12px' }, x[0]), el('div', null, x[1])))),
+    el('label', null, '연결할 학생 (이 계정은 연결한 학생 정보만 볼 수 있어요. 형제는 여러 명 연결)'), box, q, res],
+    [el('button', { class: 'btn ghost danger', onclick: () => { if (confirm(a['이름'] + ' 님의 신청을 거절할까요?')) api('apiRejectApply', a.id).then(() => { closeModal(); return reloadAll(); }).then(() => toast('거절했어요')).catch(fail); } }, '거절'),
+     el('div', { class: 'sp' }), el('button', { class: 'btn', onclick: closeModal }, '닫기'),
+     el('button', { class: 'btn pri', onclick: () => { if (!picked.length) return toast('연결할 학생을 골라 주세요', true);
+       api('apiApproveApply', a.id, picked).then(() => { closeModal(); return reloadAll(); }).then(() => toast('승인했어요. 이제 수강생 화면으로 들어올 수 있어요.')).catch(fail); } }, '승인')]);
+  draw(); search();
+}
+
+/* ---------- 가입 신청 화면 (등록 안 된 계정) ---------- */
+function showApply() {
+  S.data = null;
+  $('nav').textContent = ''; $('meta').textContent = '';
+  $('meta').appendChild(el('div', null, AUTH.email, el('button', { class: 'out', onclick: () => { signOut(); showLogin(); } }, '로그아웃')));
+  const m = $('main'); m.textContent = ''; m.appendChild(el('div', { class: 'loading' }, '확인하는 중…'));
+  api('apiApplyStatus').then(st => {
+    m.textContent = '';
+    if (st.status === '등록됨') return reloadAll();
+    if (st.status === '대기') return m.appendChild(el('div', { class: 'login' }, el('div', { class: 'box' },
+      el('img', { class: 'logo', src: 'icons/logo-full.png', alt: '' }), el('h1', null, '승인을 기다리고 있어요'),
+      el('p', null, (st.name || '') + ' 님의 가입 신청이 학원에 전달됐어요. 학원에서 확인하면 바로 이용할 수 있어요.'),
+      el('button', { class: 'btn pri', onclick: showApply }, '다시 확인하기'), ' ',
+      el('button', { class: 'btn', onclick: () => applyForm(st) }, '신청 내용 고치기'))));
+    applyForm(st);
+  }).catch(e => { m.textContent = ''; m.appendChild(el('div', { class: 'empty' }, e.message)); });
+}
+function applyForm(st) {
+  const m = $('main'); m.textContent = '';
+  const kind = el('select', null, ['수강생', '학부모'].map(k => el('option', { value: k }, k === '수강생' ? '수강생 본인' : '학부모 (자녀가 수강)')));
+  const f = { name: el('input', { type: 'text', placeholder: '이름' }), phone: el('input', { type: 'text', placeholder: '010-0000-0000' }),
+    subject: el('input', { type: 'text', placeholder: '예: 보컬, 드럼' }), teacher: el('input', { type: 'text', placeholder: '알면 적어 주세요' }),
+    child: el('input', { type: 'text', placeholder: '자녀 이름 (형제면 쉼표로)' }), memo: el('input', { type: 'text', placeholder: '하고 싶은 말 (선택)' }) };
+  const childRow = el('div', { style: 'display:none' }, el('label', null, '자녀 이름'), f.child);
+  kind.addEventListener('change', () => { childRow.style.display = kind.value === '학부모' ? '' : 'none'; });
+  const err = el('div', { class: 'err' });
+  const box = el('div', { class: 'box', style: 'text-align:left;max-width:420px' },
+    el('img', { class: 'logo', src: 'icons/logo-full.png', alt: '' }),
+    el('h1', { style: 'text-align:center' }, '가입 신청'),
+    el('p', { style: 'text-align:center' }, st && st.status === '거절' ? '이전 신청이 승인되지 않았어요. 학원에 문의하시거나 내용을 확인해 다시 신청해 주세요.' : '학원 수강생·학부모님만 신청할 수 있어요. 학원에서 확인 후 승인해 드려요.'),
+    el('label', null, '구분'), kind, el('label', null, '이름'), f.name, el('label', null, '연락처'), f.phone, childRow,
+    el('label', null, '수강 과목'), f.subject, el('label', null, '담당 선생님'), f.teacher, el('label', null, '메모'), f.memo,
+    el('div', { style: 'margin-top:14px;text-align:center' }, el('button', { class: 'btn pri', onclick: () => {
+      err.textContent = '';
+      api('apiApply', { '구분': kind.value, '이름': f.name.value, '연락처': f.phone.value, '과목': f.subject.value, '선생님': f.teacher.value, '자녀이름': f.child.value, '메모': f.memo.value })
+        .then(showApply).catch(e => { err.textContent = e.message; }); } }, '신청하기')),
+    err,
+    el('p', { class: 'muted', style: 'font-size:12px;margin-top:14px' }, '직원·강사 선생님은 신청하지 말고 원장님께 구글 이메일 등록을 요청해 주세요. 로그인한 계정: ' + AUTH.email));
+  box.querySelectorAll('input,select').forEach(x => { x.style.width = '100%'; x.style.marginBottom = '4px'; });
+  m.appendChild(el('div', { class: 'login' }, box));
+}
+
+/* ---------- 수강생 입구 ---------- */
+function renderStudent() {
+  const bs = document.querySelector('header .brand span'); if (bs) bs.textContent = '태성실용음악학원';
+  const tabs = [['mylesson', '내 레슨'], ['schedule', '학원 일정']];
+  if (['mylesson', 'schedule'].indexOf(S.view) < 0) S.view = 'mylesson';
+  const nav = $('nav'); nav.textContent = '';
+  tabs.forEach(([k, label]) => nav.appendChild(el('button', { class: S.view === k ? 'on' : '', onclick: () => { S.view = k; render(); } }, label)));
+  const meta = $('meta'); meta.textContent = '';
+  meta.appendChild(el('div', null, el('b', null, S.data.me.name),
+    PREVIEW ? null : el('button', { class: 'out', onclick: () => { if (confirm('로그아웃할까요?')) { signOut(); S.data = null; showLogin(); } } }, '로그아웃')));
+  const m = $('main'); m.textContent = '';
+  m.appendChild(S.view === 'schedule' ? studentSchedule() : studentLessons());
+}
+function studentLessons() {
+  const p = el('div', { class: 'stack' });
+  const L = S.data.lessons || [];
+  if (!L.length) p.appendChild(el('div', { class: 'panel' }, el('div', { class: 'empty' }, '연결된 레슨 정보가 아직 없어요. 학원에 문의해 주세요.')));
+  L.forEach(l => {
+    const dl = l.deadline ? parseD(l.deadline) : null; const left = dl ? dd(todayD(), dl) : null;
+    p.appendChild(el('div', { class: 'panel' },
+      el('div', { class: 'toolbar' }, el('h2', { style: 'margin:0' }, l.name, ' ', el('span', { class: 'muted', style: 'font-size:14px;font-weight:400' }, l.subject + ' · ' + l.teacher + ' 선생님')),
+        el('div', { class: 'sp' }), l.status ? el('span', { class: stCls(l.status) }, l.status) : null),
+      el('div', { class: 'kv' },
+        el('div', null, el('div', { class: 'muted', style: 'font-size:12px' }, '이번 회차 진행'), el('div', { style: 'font-size:20px;font-weight:700' }, l.progress || '—')),
+        el('div', null, el('div', { class: 'muted', style: 'font-size:12px' }, '등록일'), el('div', null, l.start || '—')),
+        el('div', null, el('div', { class: 'muted', style: 'font-size:12px' }, '마감일'), el('div', null, l.deadline || '—', left != null && left >= 0 ? el('span', { class: left <= 7 ? 'st no' : 'st', style: 'margin-left:6px' }, 'D-' + left) : null)),
+        el('div', null, el('div', { class: 'muted', style: 'font-size:12px' }, '최근 레슨'), el('div', null, l.last || '—'))),
+      el('p', { class: 'muted', style: 'font-size:12px;margin:8px 0 0' }, '레슨 기록은 매일 아침 업데이트돼요. 일정 변경은 담당 선생님이나 학원에 말씀해 주세요.')));
+  });
+  return p;
+}
+function studentSchedule() {
+  const t = iso(todayD());
+  const until = iso(new Date(todayD().getTime() + 90 * 864e5));
+  const rows = [];
+  (S.data.events || []).forEach(e => { if ((e['종료일'] || e['시작일']) >= t && e['시작일'] <= until) rows.push({ d: e['시작일'], end: e['종료일'], title: e['제목'], kind: e['종류'] }); });
+  (S.data.holidays || []).forEach(h => { if (h.off && h.date >= t && h.date <= until) rows.push({ d: h.date, title: h.name, kind: '공휴일 휴원' }); });
+  rows.sort((a, b) => a.d.localeCompare(b.d));
+  return el('div', { class: 'panel' }, el('h2', null, '학원 일정 (앞으로 3개월)'),
+    rows.length ? el('table', null, rows.map(r => el('tr', null, el('td', { style: 'white-space:nowrap' }, r.d + (r.end && r.end !== r.d ? ' ~ ' + r.end : '')), el('td', null, el('b', null, r.title)), el('td', null, el('span', { class: 'st' }, r.kind)))))
+      : el('div', { class: 'empty' }, '예정된 일정이 없어요.'));
 }
 
 /* ---------- 직원 채팅 ---------- */
@@ -616,7 +744,7 @@ function viewTasks() {
 }
 
 function userOptions(sel, allowEmpty) {
-  const names = S.data.users.filter(u => u.role !== '선생님').map(u => u.name);
+  const names = S.data.users.filter(u => u.role === '원장' || u.role === '직원').map(u => u.name);
   if (sel && names.indexOf(sel) < 0) names.push(sel);
   return [allowEmpty ? el('option', { value: '' }, '(없음)') : null].concat(names.map(n => el('option', { value: n, selected: n === sel ? 'selected' : null }, n)));
 }
@@ -1294,12 +1422,13 @@ function deleteLink(l) {
 function viewSettings() {
   const wrap = el('div', { class: 'stack' });
   const tb = el('tbody');
-  S.data.users.forEach(u => tb.appendChild(el('tr', null, el('td', null, u.name), el('td', null, u.email), el('td', null, u.role), el('td', null, u.teacher || '-'),
+  const RO = { '원장': 0, '직원': 1, '선생님': 2, '수강생': 3 };
+  S.data.users.slice().sort((a, b) => (RO[a.role] - RO[b.role]) || String(a.name).localeCompare(String(b.name), 'ko')).forEach(u => tb.appendChild(el('tr', null, el('td', null, u.name), el('td', null, u.email), el('td', null, u.role === '선생님' ? '선생님 (강사)' : u.role), el('td', null, u.role === '수강생' ? (u.links || '-').replace(/\//g, ' · ') : (u.teacher || '-')),
     el('td', null, el('div', { class: 'acts' }, el('button', { class: 'btn', onclick: () => editUser(u) }, '수정'),
       u.email !== S.data.me.email ? el('button', { class: 'btn ghost danger', onclick: () => { if (confirm(u.name + ' 님을 사용자에서 뺄까요?')) api('apiDeleteUser', u.email).then(reloadAll).catch(fail); } }, '빼기') : null)))));
   wrap.appendChild(el('div', { class: 'panel' },
     el('div', { class: 'toolbar' }, el('h2', { style: 'margin:0' }, '사용자'), el('div', { class: 'sp' }), el('button', { class: 'btn pri', onclick: () => editUser({}) }, '+ 사용자 추가')),
-    el('table', null, el('thead', null, el('tr', null, ['이름', '구글 이메일', '역할', '선생님 이름', ''].map(h => el('th', null, h)))), tb),
+    el('table', null, el('thead', null, el('tr', null, ['이름', '구글 이메일', '역할', '선생님 이름 / 연결 학생', ''].map(h => el('th', null, h)))), tb),
     el('p', { class: 'muted' }, '여기에 구글 이메일을 추가하면 그 계정으로 앱에 들어올 수 있어요. (지금은 구글 로그인 키가 테스트 상태라, 새 직원은 Claude에게 구글 클라우드 테스트 사용자 추가도 부탁해 주세요.) 선생님 역할은 "선생님 이름"에 레슨확인서 폴더의 이름을 적으면 담당 학생만 보여요.'),
     el('button', { class: 'btn', onclick: () => api('apiDataSheetUrl').then(u => window.open(u, '_blank')).catch(fail) }, '데이터 시트 열기')));
   let diag = []; try { diag = JSON.parse(S.data.meta['진단'] || '[]'); } catch (e) {}
@@ -1310,11 +1439,12 @@ function viewSettings() {
 }
 function editUser(u) {
   const f = { name: el('input', { type: 'text', value: u.name || '' }), email: el('input', { type: 'email', value: u.email || '', placeholder: 'example@gmail.com' }),
-    role: el('select', null, ['원장', '직원', '선생님'].map(r => el('option', { value: r, selected: (u.role || '직원') === r ? 'selected' : null }, r))),
-    teacher: el('input', { type: 'text', value: u.teacher || '', placeholder: '선생님 역할일 때만 (예: 홍길동)' }) };
-  openModal(u.email ? '사용자 수정' : '사용자 추가', [el('label', null, '이름 (앱에 보일 이름)'), f.name, el('label', null, '구글 이메일'), f.email, el('label', null, '역할'), f.role, el('label', null, '선생님 이름'), f.teacher],
+    role: el('select', null, ['원장', '직원', '선생님', '수강생'].map(r => el('option', { value: r, selected: (u.role || '직원') === r ? 'selected' : null }, r === '선생님' ? '선생님 (강사)' : r))),
+    teacher: el('input', { type: 'text', value: u.teacher || '', placeholder: '선생님 역할일 때만 (예: 홍길동)' }),
+    links: el('input', { type: 'text', value: u.links || '', placeholder: '수강생 역할일 때만 (예: 홍길동/김선생, 홍길순/박선생)' }) };
+  openModal(u.email ? '사용자 수정' : '사용자 추가', [el('label', null, '이름 (앱에 보일 이름)'), f.name, el('label', null, '구글 이메일'), f.email, el('label', null, '역할'), f.role, el('label', null, '선생님 이름'), f.teacher, el('label', null, '연결 학생 (수강생 역할)'), f.links],
     [el('div', { class: 'sp' }), el('button', { class: 'btn', onclick: closeModal }, '취소'),
-     el('button', { class: 'btn pri', onclick: () => api('apiSaveUser', { name: f.name.value.trim(), email: f.email.value.trim(), role: f.role.value, teacher: f.teacher.value.trim() }).then(() => { closeModal(); return reloadAll(); }).catch(fail) }, '저장')]);
+     el('button', { class: 'btn pri', onclick: () => api('apiSaveUser', { name: f.name.value.trim(), email: f.email.value.trim(), role: f.role.value, teacher: f.teacher.value.trim(), links: f.links.value.trim() }).then(() => { closeModal(); return reloadAll(); }).catch(fail) }, '저장')]);
 }
 
 /* ---------- 모달 ---------- */
@@ -1348,6 +1478,7 @@ const Mock = {
     return {
       me: { name: '원장', role: '원장', email: 'owner@example.com' }, today: '2026-12-18',
       meta: { '마지막점검': '12/18 08:21', '학생수': '86', '진단': '["안수영 · 김OO 보컬: 레슨 기록 칸을 찾지 못함 (양식 확인)"]' },
+      applies: [{ id: 'ap1', '이메일': 'parent@example.com', '구분': '학부모', '이름': '학부모A', '연락처': '010-0000-0000', '과목': '피아노', '선생님': '선생님A', '자녀이름': '학생B', '메모': '', '상태': '대기', '신청일시': '12/18 09:10' }],
       users: [{ name: '원장', role: '원장', email: 'owner@example.com' }, { name: '직원A', role: '직원', email: 'staff@example.com' }, { name: '선생님A', role: '선생님', email: 'teacher@example.com', teacher: '선생님A' }],
       alerts: [
         { key: 'a1', cat: '미납·미등록', level: 'high', student: '학생A', teacher: '원장', text: '미등록 2회 진행 · 자동 정지 대상 (학원 판단 필요)', link: 'https://docs.google.com' },
@@ -1402,6 +1533,7 @@ const Mock = {
   apiSaveTemplate(t) { return Object.assign({}, t, { id: t.id || 'p' + Date.now() }); },
   apiDeleteTemplate() { return true; },
   apiChatSince(v) { return { ver: 'v1', same: true }; },
+  apiApproveApply() { return true; }, apiRejectApply() { return true; },
   apiExamList() { return { student: [{ id: 'x1', '이름': '입시생A', '전공': '보컬', '담당선생님': '선생님A', '학년': '고3', '상태': '준비중', '목표학교': '서울예대', '수강과목': '보컬, 시창청음' }], mock: [{ id: 'm1', '학생id': 'x1', '날짜': '2026-12-10', '구분': '학원 실기', '내용': '자유곡', '점수': '82', '평가': '고음 안정 필요' }], school: [{ id: 's1', '학교': '서울예대', '구분': '대학교', '학과': '실용음악 보컬', '전형': '수시 실기', '원서접수': '2026-12-28', '실기일': '2027-01-12', '발표일': '2027-01-30', '실기곡': '자유곡 1곡' }], apply: [{ id: 'a1', '학생id': 'x1', '학교id': 's1', '학교': '서울예대', '전형': '수시 실기', '결과': '지원 예정' }] }; },
   apiExamSave(k, o) { return Object.assign({}, o, { id: o.id || k + Date.now() }); },
   apiExamDelete() { return true; },
