@@ -395,7 +395,7 @@ function render() {
   const v = { ownerhome: () => viewPlaceholder('원장 공간', '원장님만 보는 공간이에요. 지금은 "설정"(사용자 관리·시트 점검 결과)만 있어요.', ['이번 달 현황·매출 요약', '선생님 급여 초안 확인·승인', '가입 승인 권한 관리', '원장 전용 메모']),
     tpreview: () => viewPlaceholder('강사 화면', '강사 선생님이 로그인하면 보게 될 화면을 여기서 미리 볼 수 있게 만들 예정이에요.', ['본인 담당 학생 레슨 현황', '조정 시간표 날짜 미수정 알림', '학원 공지·일정', '푸시 알림']),
     spreview: () => viewPlaceholder('수강생 화면', '수강생·학부모가 로그인하면 보는 화면이에요. 지금은 "내 레슨"과 "학원 일정"이 있어요. 여기서 미리 보기를 만들 예정이에요.', ['내 레슨 (진행 회차·마감일)', '학원 일정', '연습실 예약', '가입 신청 승인은 직원 → 오늘 챙길 것에서']),
-    today: viewToday, chat: () => chatPanel(true), exam: viewExam, calendar: viewCalendar, links: viewLinks, templates: viewTemplates, tasks: viewTasks, checks: viewChecks, students: viewStudents, settings: viewSettings }[S.view] || viewToday;
+    formedit: viewFormEdit, today: viewToday, chat: () => chatPanel(true), exam: viewExam, calendar: viewCalendar, links: viewLinks, templates: viewTemplates, tasks: viewTasks, checks: viewChecks, students: viewStudents, settings: viewSettings }[S.view] || viewToday;
   m.appendChild(v());
 }
 function renderNav() {
@@ -405,7 +405,7 @@ function renderNav() {
   staffTabs.push(['calendar', '달력'], ['tasks', '업무'], ['checks', '정기 점검'], ['students', '수강생']);
   if (isStaff()) staffTabs.push(['exam', '입시'], ['templates', '안내문구'], ['links', '바로가기']);
   // 원장만: 위쪽 큰 묶음(원장·직원·강사·수강생). 직원·강사는 자기 메뉴만 보임
-  const GROUPS = { owner: ['원장', [['ownerhome', '원장 공간'], ['settings', '설정']]], staff: ['직원', staffTabs],
+  const GROUPS = { owner: ['원장', [['ownerhome', '원장 공간'], ['formedit', '가입 신청서 편집'], ['settings', '설정']]], staff: ['직원', staffTabs],
     teacher: ['강사', [['tpreview', '강사 화면']]], student: ['수강생', [['spreview', '수강생 화면']]] };
   const rb = $('rolebar'); rb.textContent = '';
   const nav = $('nav'); nav.textContent = '';
@@ -519,7 +519,7 @@ function reviewApply(a, mode) {
   mode = mode || 'link';
   const info = el('div', { class: 'kv' }, [['구분', a['구분']], ['이름', a['이름']], ['연락처', a['연락처']], ['자녀 이름', a['자녀이름']], ['과목', a['과목']], ['취미/전문/입시', a['클래스']],
     ['출생연도', a['출생연도']], ['성별', a['성별']], ['보호자', [a['보호자관계'], a['보호자연락처']].filter(Boolean).join(' ')], ['희망 선생님', a['선생님']], ['목표', a['목표']],
-    ['메모', a['메모']], ['안내문', a['안내확인']], ['구글 이메일', a['이메일']]]
+    ['메모', a['메모']]].concat((() => { try { return Object.entries(JSON.parse(a['추가답변'] || '{}')); } catch (e) { return []; } })()).concat([['안내문', a['안내확인']], ['구글 이메일', a['이메일']]])
     .filter(x => x[1]).map(x => el('div', null, el('div', { class: 'muted', style: 'font-size:12px' }, x[0]), el('div', null, x[1]))));
   const tabs = el('div', { class: 'subtabs', style: 'margin:10px 0' },
     el('button', { class: 'chip' + (mode === 'link' ? ' on' : ''), onclick: () => reviewApply(a, 'link') }, '기존 학생 연결'),
@@ -618,61 +618,127 @@ function applyForm(st) {
   const m = $('main'); m.textContent = ''; m.appendChild(el('div', { class: 'loading' }, '불러오는 중…'));
   api('apiApplyInfo').then(info => applyFormDraw(st, info)).catch(e => { m.textContent = ''; m.appendChild(el('div', { class: 'empty' }, e.message)); });
 }
-function applyFormDraw(st, info) {
-  const m = $('main'); m.textContent = '';
-  const opt = (list, first) => [first ? el('option', { value: '' }, first) : null].concat(list.map(x => el('option', { value: x }, x)));
-  const kind = el('select', null, ['수강생', '학부모'].map(k => el('option', { value: k }, k === '수강생' ? '수강생 본인' : '학부모 (자녀가 수강)')));
-  const f = {
-    name: el('input', { type: 'text', placeholder: '이름' }), phone: el('input', { type: 'text', placeholder: '010-0000-0000' }),
-    child: el('input', { type: 'text', placeholder: '자녀 이름' }),
-    subject: el('select', null, opt(info.subjects, '과목 고르기')), cls: el('select', null, opt(info.classes, '고르기')),
-    birth: el('input', { type: 'number', placeholder: '예: 2011', min: '1940' }), gender: el('select', null, opt(['남', '여'], '고르기')),
-    rel: el('select', null, opt(['보호자 연락처', '어머님 연락처', '아버님 연락처', '성인'], '관계 고르기')), gphone: el('input', { type: 'text', placeholder: '보호자 연락처 (성인은 비워도 돼요)' }),
-    goal: el('input', { type: 'text', placeholder: '예: 취미로 좋아하는 곡 치기, 입시 준비' }),
-    memo: el('input', { type: 'text', placeholder: '하고 싶은 말 (선택)' }),
+function applyFormDraw(st, info, previewOnly) {
+  const m = previewOnly ? null : $('main'); if (m) m.textContent = '';
+  const F = info.form || {};
+  const fields = F.fields || [];
+  const fd = k => fields.find(x => x.key === k) || { key: k, label: k, on: true };
+  const inputs = {};
+  const mk = f => {
+    if (f.type === 'select' || (f.options && f.options.length)) return el('select', null, [el('option', { value: '' }, f.placeholder || '고르기')].concat((f.options || []).map(x => el('option', { value: x }, x))));
+    return el('input', { type: f.key === '출생연도' ? 'number' : 'text', placeholder: f.placeholder || '' });
   };
+  fields.forEach(f => { if (f.on) inputs[f.key] = mk(f); });
+  const custom = (F.custom || []).map(q => ({ q, input: mk(q) }));
+  const kind = el('select', null, ['수강생', '학부모'].map(k => el('option', { value: k }, k === '수강생' ? '수강생 본인' : '학부모 (자녀가 수강)')));
   const agree1 = el('input', { type: 'checkbox' }), agree2 = el('input', { type: 'checkbox' });
-  const nameLabel = el('label', null, '수강생 이름'), phoneLabel = el('label', null, '수강생 연락처');
-  const childRow = el('div', { style: 'display:none' }, el('label', null, '자녀(수강생) 이름'), f.child);
-  kind.addEventListener('change', () => { const p = kind.value === '학부모'; childRow.style.display = p ? '' : 'none'; nameLabel.textContent = p ? '보호자 이름' : '수강생 이름'; phoneLabel.textContent = p ? '보호자 연락처' : '수강생 연락처'; });
+  const lab = (f, text) => el('label', null, text || f.label, f.required && !f.fixed ? el('span', { style: 'color:var(--high)' }, ' *') : null);
+  const nameLabel = lab(fd('이름'), '수강생 ' + fd('이름').label), phoneLabel = lab(fd('연락처'), '수강생 ' + fd('연락처').label);
+  const childRow = el('div', { style: 'display:none' }, lab(fd('자녀이름')), inputs['자녀이름']);
+  kind.addEventListener('change', () => { const p = kind.value === '학부모'; childRow.style.display = p ? '' : 'none'; nameLabel.firstChild.textContent = (p ? '보호자 ' : '수강생 ') + fd('이름').label; phoneLabel.firstChild.textContent = (p ? '보호자 ' : '수강생 ') + fd('연락처').label; });
   const notice = el('div', { style: 'border:1px solid var(--line);border-radius:10px;padding:12px 14px;max-height:280px;overflow:auto;background:#fffdf5;font-size:13px;line-height:1.55' },
     el('div', { style: 'font-weight:700;margin-bottom:6px' }, info.heading),
     info.items.map(it => el('div', { style: 'margin:0 0 9px' }, el('div', { style: 'font-weight:600' }, '· ' + it.title), el('div', { style: 'white-space:pre-wrap;color:#444' }, it.text))),
     info.account && info.account.length ? el('div', { style: 'color:#444' }, info.account.join('  ')) : null);
-  const privacy = el('div', { style: 'display:none;font-size:12px;color:#555;background:#f7f6f2;border-radius:8px;padding:10px;margin-top:6px;line-height:1.55' },
-    '· 받는 정보: 이름, 연락처, 보호자 연락처, 출생연도, 성별, 수강 과목·목표, 구글 이메일', el('br'),
-    '· 쓰는 곳: 수강 등록과 레슨 관리, 레슨 현황·학원 일정 안내', el('br'),
-    '· 보관 기간: 퇴원 또는 탈퇴할 때까지 (그 뒤 지체 없이 삭제, 법령상 보관이 필요한 기록은 그 기간만 따로 보관)', el('br'),
-    '· 문의: 태성실용음악학원 010-3143-4878');
+  const privacy = el('div', { style: 'display:none;font-size:12px;color:#555;background:#f7f6f2;border-radius:8px;padding:10px;margin-top:6px;line-height:1.55;white-space:pre-wrap' }, F.privacy || '');
   const err = el('div', { class: 'err' });
-  const row2 = (a, b) => el('div', { style: 'display:grid;grid-template-columns:1fr 1fr;gap:8px' }, el('div', null, a[0], a[1]), el('div', null, b[0], b[1]));
+  const pairs = [['과목', '클래스'], ['출생연도', '성별'], ['보호자관계', '보호자연락처']];
+  const used = {};
+  const rows = [];
+  pairs.forEach(([a, b]) => {
+    const A = fd(a), B = fd(b);
+    if (A.on && B.on) rows.push(el('div', { style: 'display:grid;grid-template-columns:1fr 1fr;gap:8px' }, el('div', null, lab(A), inputs[a]), el('div', null, lab(B), inputs[b])));
+    else { if (A.on) rows.push(el('div', null, lab(A), inputs[a])); if (B.on) rows.push(el('div', null, lab(B), inputs[b])); }
+    used[a] = used[b] = true;
+  });
+  ['목표', '메모'].forEach(k => { const f = fd(k); if (f.on) rows.push(el('div', null, lab(f), inputs[k])); });
+  custom.forEach(({ q, input }) => rows.push(el('div', null, el('label', null, q.label, q.required ? el('span', { style: 'color:var(--high)' }, ' *') : null), input)));
+  const submit = el('button', { class: 'btn pri', onclick: () => {
+    if (previewOnly) return toast('미리보기에서는 신청되지 않아요');
+    err.textContent = '';
+    if (!agree1.checked) { err.textContent = '안내문을 읽고 확인에 체크해 주세요.'; return; }
+    if (!agree2.checked) { err.textContent = '개인정보 안내를 확인하고 체크해 주세요.'; return; }
+    const data = { '구분': kind.value, '안내확인': true, '개인정보확인': true, '추가답변': {} };
+    Object.keys(inputs).forEach(k => { data[k] = inputs[k].value; });
+    custom.forEach(({ q, input }) => { data['추가답변'][q.id] = input.value; });
+    api('apiApply', data).then(showApply).catch(e => { err.textContent = e.message; }); } }, '신청하기');
   const box = el('div', { class: 'box', style: 'text-align:left;max-width:460px' },
     el('img', { class: 'logo', src: 'icons/logo-full.png', alt: '' }),
     el('h1', { style: 'text-align:center' }, '가입 신청'),
-    el('p', { style: 'text-align:center' }, st && st.status === '거절' ? '이전 신청이 승인되지 않았어요. 학원에 문의하시거나 내용을 확인해 다시 신청해 주세요.' : '학원 수강생·학부모님만 신청할 수 있어요. 학원에서 확인 후 승인해 드려요.'),
+    el('p', { style: 'text-align:center;white-space:pre-wrap' }, st && st.status === '거절' ? '이전 신청이 승인되지 않았어요. 학원에 문의하시거나 내용을 확인해 다시 신청해 주세요.' : (F.intro || '')),
     el('h3', { style: 'margin:14px 0 6px;font-size:15px' }, '1. 안내문 확인'), notice,
-    el('label', { style: 'display:flex;gap:8px;align-items:flex-start;margin-top:8px;color:var(--ink);font-weight:600' }, agree1, '안내문을 모두 읽고 이해했어요. (필수)'),
+    el('label', { style: 'display:flex;gap:8px;align-items:flex-start;margin-top:8px;color:var(--ink);font-weight:600' }, agree1, (F.noticeCheck || '') + ' (필수)'),
     el('h3', { style: 'margin:18px 0 6px;font-size:15px' }, '2. 수강생 정보'),
-    el('label', null, '구분'), kind, nameLabel, f.name, phoneLabel, f.phone, childRow,
-    row2([el('label', null, '과목'), f.subject], [el('label', null, '취미/전문/입시'), f.cls]),
-    row2([el('label', null, '출생연도 (4자리)'), f.birth], [el('label', null, '성별'), f.gender]),
-    row2([el('label', null, '보호자 관계'), f.rel], [el('label', null, '보호자 연락처'), f.gphone]),
-    el('label', null, '목표'), f.goal, el('label', null, '메모'), f.memo,
+    el('label', null, '구분'), kind, nameLabel, inputs['이름'], phoneLabel, inputs['연락처'], childRow, rows,
     el('h3', { style: 'margin:18px 0 6px;font-size:15px' }, '3. 개인정보 안내'),
-    el('label', { style: 'display:flex;gap:8px;align-items:flex-start;color:var(--ink);font-weight:600' }, agree2, '수강 관리를 위해 위 정보를 사용하는 것을 확인했어요. (필수)'),
+    el('label', { style: 'display:flex;gap:8px;align-items:flex-start;color:var(--ink);font-weight:600' }, agree2, (F.privacyCheck || '') + ' (필수)'),
     el('a', { style: 'font-size:12px;cursor:pointer;color:#4a6fa5', onclick: () => { privacy.style.display = privacy.style.display === 'none' ? '' : 'none'; } }, '자세히 보기'), privacy,
-    el('div', { style: 'margin-top:16px;text-align:center' }, el('button', { class: 'btn pri', onclick: () => {
-      err.textContent = '';
-      if (!agree1.checked) { err.textContent = '안내문을 읽고 확인에 체크해 주세요.'; return; }
-      if (!agree2.checked) { err.textContent = '개인정보 안내를 확인하고 체크해 주세요.'; return; }
-      api('apiApply', { '구분': kind.value, '이름': f.name.value, '연락처': f.phone.value, '자녀이름': f.child.value, '과목': f.subject.value, '클래스': f.cls.value,
-        '출생연도': f.birth.value, '성별': f.gender.value, '보호자관계': f.rel.value, '보호자연락처': f.gphone.value, '목표': f.goal.value,
-        '메모': f.memo.value, '안내확인': true, '개인정보확인': true })
-        .then(showApply).catch(e => { err.textContent = e.message; }); } }, '신청하기')),
+    el('div', { style: 'margin-top:16px;text-align:center' }, submit),
     err,
-    el('p', { class: 'muted', style: 'font-size:12px;margin-top:14px' }, '만 14세 미만은 보호자 연락처를 꼭 적어 주세요. 직원·강사 선생님은 신청하지 말고 원장님께 구글 이메일 등록을 요청해 주세요. 로그인한 계정: ' + AUTH.email));
+    el('p', { class: 'muted', style: 'font-size:12px;margin-top:14px;white-space:pre-wrap' }, (F.footer || '') + (previewOnly ? '' : '\n로그인한 계정: ' + AUTH.email)));
   box.querySelectorAll('input[type=text],input[type=number],select').forEach(x => { x.style.width = '100%'; x.style.marginBottom = '4px'; });
-  m.appendChild(el('div', { class: 'login' }, box));
+  const wrap = el('div', { class: 'login' }, box);
+  if (m) m.appendChild(wrap);
+  return wrap;
+}
+
+/* ---------- 가입 신청서 편집 (원장) ---------- */
+function viewFormEdit() {
+  const p = el('div', { class: 'stack' }, el('div', { class: 'panel' }, el('div', { class: 'empty' }, '불러오는 중…')));
+  Promise.all([api('apiFormConfig'), S.applyInfo ? Promise.resolve(S.applyInfo) : api('apiApplyInfo').then(x => (S.applyInfo = x))])
+    .then(([cfg, info]) => { p.textContent = ''; p.appendChild(formEditor(cfg, info)); }).catch(fail);
+  return p;
+}
+function formEditor(cfg, info) {
+  const ta = (v, rows) => { const t = el('textarea', { rows: rows || 2, style: 'width:100%' }, v || ''); return t; };
+  const intro = ta(cfg.intro), noticeCheck = el('input', { type: 'text', value: cfg.noticeCheck || '' }), privacyCheck = el('input', { type: 'text', value: cfg.privacyCheck || '' });
+  const privacy = ta(cfg.privacy, 5), footer = ta(cfg.footer), kakao = el('input', { type: 'text', value: cfg.kakao || '', placeholder: 'https://pf.kakao.com/_xxxx (비우면 버튼 없음)' });
+  const rows = cfg.fields.map(f => {
+    const r = { key: f.key, on: el('input', { type: 'checkbox' }), req: el('input', { type: 'checkbox' }),
+      label: el('input', { type: 'text', value: f.label }), ph: el('input', { type: 'text', value: f.placeholder || '' }),
+      opts: (f.type === 'select' && !f.fixedOptions) ? el('input', { type: 'text', value: (f.options || []).join(', ') }) : null, f };
+    r.on.checked = f.on; r.req.checked = f.required;
+    if (f.fixed) { r.on.disabled = true; r.req.disabled = true; }
+    return r;
+  });
+  const customBox = el('div');
+  const customs = (cfg.custom || []).map(q => Object.assign({}, q));
+  const drawCustom = () => {
+    customBox.textContent = '';
+    if (!customs.length) customBox.appendChild(el('div', { class: 'muted' }, '추가 질문이 없어요.'));
+    customs.forEach((q, i) => {
+      const lab = el('input', { type: 'text', value: q.label || '', placeholder: '질문 (예: 학원을 어떻게 알게 되셨나요?)' });
+      const ph = el('input', { type: 'text', value: q.placeholder || '', placeholder: '예시 글자 (선택)' });
+      const op = el('input', { type: 'text', value: (q.options || []).join(', '), placeholder: '고르기 목록 (쉼표로, 비우면 글로 답하기)' });
+      const rq = el('input', { type: 'checkbox' }); rq.checked = !!q.required;
+      lab.oninput = () => q.label = lab.value; ph.oninput = () => q.placeholder = ph.value; op.oninput = () => q.options = op.value.split(',').map(x => x.trim()).filter(Boolean); rq.onchange = () => q.required = rq.checked;
+      customBox.appendChild(el('div', { class: 'tpl', style: 'display:grid;gap:6px' }, lab, ph, op,
+        el('div', { style: 'display:flex;gap:10px;align-items:center' }, el('label', { style: 'display:flex;gap:6px;align-items:center;margin:0' }, rq, '필수'), el('div', { style: 'flex:1' }),
+          el('button', { class: 'btn ghost danger', onclick: () => { customs.splice(i, 1); drawCustom(); } }, '질문 빼기'))));
+    });
+  };
+  drawCustom();
+  const collect = () => ({ intro: intro.value, noticeCheck: noticeCheck.value, privacyCheck: privacyCheck.value, privacy: privacy.value, footer: footer.value, kakao: kakao.value.trim(),
+    fields: rows.map(r => ({ key: r.key, on: r.on.checked, required: r.req.checked, label: r.label.value.trim(), placeholder: r.ph.value, options: r.opts ? r.opts.value : undefined })),
+    custom: customs.filter(q => (q.label || '').trim()) });
+  const previewCfg = () => { const c = collect(); return Object.assign({}, c, { fields: rows.map(r => Object.assign({}, r.f, { on: r.f.fixed || r.on.checked, required: r.f.fixed || (r.req.checked && r.on.checked), label: r.label.value.trim() || r.f.label, placeholder: r.ph.value, options: r.opts ? r.opts.value.split(',').map(x => x.trim()).filter(Boolean) : r.f.options })) }); };
+  const table = el('table', null, el('tr', null, ['보이기', '필수', '칸 이름', '예시 글자', '고르기 목록 (쉼표로)'].map(h => el('th', null, h))),
+    rows.map(r => el('tr', null, el('td', null, r.on), el('td', null, r.req), el('td', null, r.label, r.f.fixed ? el('div', { class: 'muted', style: 'font-size:11px' }, '꼭 필요한 칸') : null), el('td', null, r.ph), el('td', null, r.opts || el('span', { class: 'muted', style: 'font-size:12px' }, r.f.type === 'select' ? '고정' : '—')))));
+  table.querySelectorAll('input[type=text]').forEach(x => { x.style.width = '100%'; });
+  [noticeCheck, privacyCheck, kakao].forEach(x => { x.style.width = '100%'; });
+  const save = el('button', { class: 'btn pri', onclick: () => { save.disabled = true; api('apiSaveFormConfig', collect()).then(() => { toast('저장했어요. 이제 가입 신청서에 바로 반영돼요.'); }).catch(fail).finally(() => { save.disabled = false; }); } }, '저장');
+  return el('div', { class: 'panel' },
+    el('div', { class: 'toolbar' }, el('h2', { style: 'margin:0' }, '가입 신청서 편집'), el('div', { class: 'sp' }),
+      el('button', { class: 'btn', onclick: () => { openModal('미리보기 (수강생 화면)', [applyFormDraw({ status: '없음' }, Object.assign({}, info, { form: previewCfg() }), true)], [el('div', { class: 'sp' }), el('button', { class: 'btn pri', onclick: closeModal }, '닫기')]); } }, '미리보기'), save),
+    el('p', { class: 'muted' }, '여기서 고치면 수강생이 보는 가입 신청서에 바로 반영돼요. 안내문(필독 공지) 내용은 구글 드라이브의 "레슨확인서 원본" 시트에서 고치면 앱에도 같이 바뀌어요(1시간 안).'),
+    el('div', { class: 'exsec' }, el('h3', null, '맨 위 안내 문장'), intro),
+    el('div', { class: 'exsec' }, el('h3', null, '수강생 정보 칸'), table),
+    el('div', { class: 'exsec' }, el('h3', null, '추가 질문', el('div', { style: 'flex:1' }), el('button', { class: 'btn', onclick: () => { customs.push({ id: '', label: '', placeholder: '', required: false, options: [] }); drawCustom(); } }, '+ 질문 추가')), customBox),
+    el('div', { class: 'exsec' }, el('h3', null, '체크 문구'), el('label', null, '안내문 확인'), noticeCheck, el('label', null, '개인정보 확인'), privacyCheck),
+    el('div', { class: 'exsec' }, el('h3', null, '개인정보 안내 ("자세히 보기" 내용)'), privacy),
+    el('div', { class: 'exsec' }, el('h3', null, '맨 아래 안내'), footer),
+    el('div', { class: 'exsec' }, el('h3', null, '수강생 화면 — 카카오톡 문의 버튼 주소'), kakao),
+    el('div', { style: 'margin-top:16px;text-align:right' }, save.cloneNode ? null : null, el('button', { class: 'btn pri', onclick: () => save.click() }, '저장')));
 }
 
 /* ---------- 수강생 입구 ---------- */
@@ -1726,7 +1792,14 @@ const Mock = {
   apiDeleteTemplate() { return true; },
   apiChatSince(v) { return { ver: 'v1', same: true }; },
   apiApproveApply() { return true; }, apiRejectApply() { return true; },
-  apiApplyInfo() { return { heading: '안내문 (필독 공지)', items: [{ title: '수업 진행 및 수강 기간', text: '수업은 4회 단위로 진행됩니다.' }, { title: '결석 안내', text: '당일 취소 시 1회 차감됩니다.' }], account: ['계좌안내', '(미리보기)'], subjects: ['보컬', '피아노', '기타', '베이스', '드럼', '작곡', '미디', '뮤지컬', '랩'], classes: ['취미', '전문', '입시', '그룹'] }; },
+  apiFormConfig() { return Mock._form(); },
+  _form() { return { intro: '학원 수강생·학부모님만 신청할 수 있어요.', noticeCheck: '안내문을 모두 읽고 이해했어요.', privacyCheck: '수강 관리를 위해 위 정보를 사용하는 것을 확인했어요.', privacy: '· 받는 정보: 이름, 연락처', footer: '만 14세 미만은 보호자 연락처를 꼭 적어 주세요.', kakao: '',
+    fields: [{ key: '이름', label: '이름', placeholder: '이름', fixed: true, on: true, required: true }, { key: '연락처', label: '연락처', placeholder: '010-0000-0000', fixed: true, on: true, required: true }, { key: '자녀이름', label: '자녀(수강생) 이름', fixed: true, on: true, required: true },
+      { key: '과목', label: '과목', type: 'select', options: ['보컬', '피아노', '드럼'], placeholder: '과목 고르기', on: true }, { key: '클래스', label: '취미/전문/입시', type: 'select', options: ['취미', '전문', '입시', '그룹'], on: true },
+      { key: '출생연도', label: '출생연도 (4자리)', on: true }, { key: '성별', label: '성별', type: 'select', options: ['남', '여'], fixedOptions: true, on: true }, { key: '보호자관계', label: '보호자 관계', type: 'select', options: ['보호자 연락처', '성인'], fixedOptions: true, on: true },
+      { key: '보호자연락처', label: '보호자 연락처', on: true }, { key: '목표', label: '목표', on: true }, { key: '메모', label: '메모', on: true }], custom: [] }; },
+  apiSaveFormConfig(c) { return c; },
+  apiApplyInfo() { return { form: Mock._form(), heading: '안내문 (필독 공지)', items: [{ title: '수업 진행 및 수강 기간', text: '수업은 4회 단위로 진행됩니다.' }, { title: '결석 안내', text: '당일 취소 시 1회 차감됩니다.' }], account: ['계좌안내', '(미리보기)'], subjects: ['보컬', '피아노', '기타', '베이스', '드럼', '작곡', '미디', '뮤지컬', '랩'], classes: ['취미', '전문', '입시', '그룹'] }; },
   apiTeacherFolders() { return [{ name: '선생님A', subject: '피아노', label: '선생님A 선생님 (피아노)', ok: true }, { name: '선생님B', subject: '보컬', label: '선생님B 선생님 (보컬)', ok: false }]; },
   apiApproveNew(id, o) { return { url: 'https://docs.google.com', title: '학생B 피아노', teacher: o.teacherLabel, note: '7행에 기록' }; },
   apiExamList() { return { student: [{ id: 'x1', '이름': '입시생A', '전공': '보컬', '담당선생님': '선생님A', '학년': '고3', '상태': '준비중', '목표학교': '서울예대', '수강과목': '보컬, 시창청음' }], mock: [{ id: 'm1', '학생id': 'x1', '날짜': '2026-12-10', '구분': '학원 실기', '내용': '자유곡', '점수': '82', '평가': '고음 안정 필요' }], school: [{ id: 's1', '학교': '서울예대', '구분': '대학교', '학과': '실용음악 보컬', '전형': '수시 실기', '원서접수': '2026-12-28', '실기일': '2027-01-12', '발표일': '2027-01-30', '실기곡': '자유곡 1곡' }], apply: [{ id: 'a1', '학생id': 'x1', '학교id': 's1', '학교': '서울예대', '전형': '수시 실기', '결과': '지원 예정' }] }; },
