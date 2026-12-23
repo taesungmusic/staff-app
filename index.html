@@ -206,6 +206,11 @@
 .cday{align-self:center;font-size:11px;color:#999;margin:4px 0}
 .cin{display:flex;gap:8px;margin-top:10px;align-items:flex-end}
 .cin textarea{flex:1;resize:none;min-height:42px;max-height:140px;border:1px solid var(--line);border-radius:10px;padding:9px 10px;background:#fff}
+.rolebar{display:flex;gap:6px;padding:8px 24px;background:#2b2a27;border-top:1px solid #3a3935;overflow-x:auto}
+.rolebar button{background:#3a3935;border:0;color:#d9d6cc;padding:6px 16px;border-radius:16px;cursor:pointer;font-weight:600;font-size:13px;white-space:nowrap}
+.rolebar button.on{background:#c9a227;color:#1c1c1c}
+.rolebar .hint{color:#8d8a80;font-size:12px;align-self:center;margin-left:6px;white-space:nowrap}
+@media (max-width:760px){.rolebar{padding:6px 12px}}
 .newcnt{display:inline-block;background:#c0392b;color:#fff;border-radius:9px;font-size:11px;padding:0 6px;margin-left:6px;vertical-align:middle}
 </style>
 </head>
@@ -215,6 +220,7 @@
   <nav id="nav"></nav>
   <div class="meta" id="meta"></div>
 </header>
+<div id="rolebar" class="rolebar" style="display:none"></div>
 <main id="main"><div class="loading">불러오는 중…</div></main>
 <div class="modal-bg" id="modalBg"><div class="modal" id="modal"></div></div>
 <div class="toast" id="toast"></div>
@@ -275,6 +281,7 @@ function isIos() { return /iphone|ipad|ipod/i.test(navigator.userAgent); }
 function isStandalone() { return window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true; }
 function showLoginError(msg) { const e = document.querySelector('.login .err'); if (e) e.textContent = msg; }
 function showLogin(msg) {
+  $('rolebar').style.display = 'none';
   $('nav').textContent = ''; $('meta').textContent = '';
   const btn = el('div', { class: 'gbtn' });
   const tips = [];
@@ -384,16 +391,32 @@ function render() {
   if (S.data && S.data.kind === 'student') return renderStudent();
   renderNav();
   const m = $('main'); m.textContent = '';
-  const v = { today: viewToday, chat: () => chatPanel(true), exam: viewExam, calendar: viewCalendar, links: viewLinks, templates: viewTemplates, tasks: viewTasks, checks: viewChecks, students: viewStudents, settings: viewSettings }[S.view] || viewToday;
+  const v = { ownerhome: () => viewPlaceholder('원장 공간', '원장님만 보는 공간이에요. 지금은 "설정"(사용자 관리·시트 점검 결과)만 있어요.', ['이번 달 현황·매출 요약', '선생님 급여 초안 확인·승인', '가입 승인 권한 관리', '원장 전용 메모']),
+    tpreview: () => viewPlaceholder('강사 화면', '강사 선생님이 로그인하면 보게 될 화면을 여기서 미리 볼 수 있게 만들 예정이에요.', ['본인 담당 학생 레슨 현황', '조정 시간표 날짜 미수정 알림', '학원 공지·일정', '푸시 알림']),
+    spreview: () => viewPlaceholder('수강생 화면', '수강생·학부모가 로그인하면 보는 화면이에요. 지금은 "내 레슨"과 "학원 일정"이 있어요. 여기서 미리 보기를 만들 예정이에요.', ['내 레슨 (진행 회차·마감일)', '학원 일정', '연습실 예약', '가입 신청 승인은 직원 → 오늘 챙길 것에서']),
+    today: viewToday, chat: () => chatPanel(true), exam: viewExam, calendar: viewCalendar, links: viewLinks, templates: viewTemplates, tasks: viewTasks, checks: viewChecks, students: viewStudents, settings: viewSettings }[S.view] || viewToday;
   m.appendChild(v());
 }
 function renderNav() {
   const open = allAlerts().filter(a => !a.done && a.level === 'high').length + ((isStaff() && S.data.applies) ? S.data.applies.length : 0);
-  const tabs = [['today', '오늘 챙길 것', open]];
-  if (isStaff()) tabs.push(['chat', '채팅', chatUnread()]);
-  tabs.push(['calendar', '달력'], ['tasks', '업무'], ['checks', '정기 점검'], ['students', '수강생']);
-  if (isStaff()) tabs.push(['exam', '입시'], ['templates', '안내문구'], ['links', '바로가기']);
-  if (S.data.me.role === '원장') tabs.push(['settings', '설정']);
+  const staffTabs = [['today', '오늘 챙길 것', open]];
+  if (isStaff()) staffTabs.push(['chat', '채팅', chatUnread()]);
+  staffTabs.push(['calendar', '달력'], ['tasks', '업무'], ['checks', '정기 점검'], ['students', '수강생']);
+  if (isStaff()) staffTabs.push(['exam', '입시'], ['templates', '안내문구'], ['links', '바로가기']);
+  // 원장만: 위쪽 큰 묶음(원장·직원·강사·수강생). 직원·강사는 자기 메뉴만 보임
+  const GROUPS = { owner: ['원장', [['ownerhome', '원장 공간'], ['settings', '설정']]], staff: ['직원', staffTabs],
+    teacher: ['강사', [['tpreview', '강사 화면']]], student: ['수강생', [['spreview', '수강생 화면']]] };
+  const rb = $('rolebar'); rb.textContent = '';
+  let tabs = staffTabs;
+  if (S.data.me.role === '원장') {
+    const own = Object.keys(GROUPS).find(g => GROUPS[g][1].some(t => t[0] === S.view));
+    if (own) S.group = own; else if (!S.group) S.group = 'staff';
+    tabs = GROUPS[S.group][1];
+    if (!tabs.some(t => t[0] === S.view)) S.view = tabs[0][0];
+    rb.style.display = '';
+    Object.keys(GROUPS).forEach(g => rb.appendChild(el('button', { class: S.group === g ? 'on' : '', onclick: () => { S.group = g; S.view = GROUPS[g][1][0][0]; render(); } }, GROUPS[g][0])));
+    if (S.group === 'teacher' || S.group === 'student') rb.appendChild(el('span', { class: 'hint' }, '준비 중'));
+  } else rb.style.display = 'none';
   const nav = $('nav'); nav.textContent = '';
   tabs.forEach(([k, label, cnt]) => nav.appendChild(el('button', { class: S.view === k ? 'on' : '', onclick: () => { S.view = k; render(); } }, label, cnt ? el('span', { class: 'cnt' }, cnt) : null)));
   const meta = $('meta'); meta.textContent = '';
@@ -565,6 +588,7 @@ function reviewNew(a, info, tabs, reject) {
 
 /* ---------- 가입 신청 화면 (등록 안 된 계정) ---------- */
 function showApply() {
+  $('rolebar').style.display = 'none';
   S.data = null;
   const bs = document.querySelector('header .brand span'); if (bs) bs.textContent = '태성실용음악학원';
   $('nav').textContent = ''; $('meta').textContent = '';
@@ -644,6 +668,7 @@ function applyFormDraw(st, info) {
 
 /* ---------- 수강생 입구 ---------- */
 function renderStudent() {
+  $('rolebar').style.display = 'none';
   const bs = document.querySelector('header .brand span'); if (bs) bs.textContent = '태성실용음악학원';
   const tabs = [['mylesson', '내 레슨'], ['schedule', '학원 일정']];
   if (['mylesson', 'schedule'].indexOf(S.view) < 0) S.view = 'mylesson';
@@ -1448,6 +1473,13 @@ function pickTemplate(a) {
           el('button', { class: 'btn ' + (t['분류'] === want ? 'pri' : ''), onclick: () => useTemplate(t, vals) }, '이 문구 쓰기')))))],
       [el('div', { class: 'sp' }), el('button', { class: 'btn', onclick: closeModal }, '닫기')]);
   });
+}
+
+function viewPlaceholder(title, desc, plans) {
+  return el('div', { class: 'panel' }, el('h2', null, title, el('span', { class: 'st', style: 'margin-left:8px' }, '준비 중')),
+    el('p', { class: 'muted' }, desc),
+    el('div', { class: 'muted', style: 'font-size:13px;margin-top:10px' }, '들어갈 예정인 것'),
+    el('ul', null, plans.map(x => el('li', { style: 'margin:4px 0' }, x))));
 }
 
 /* ---------- 바로가기 (추가·수정·삭제는 원장만) ---------- */
