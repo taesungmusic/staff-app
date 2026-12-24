@@ -190,7 +190,7 @@
 .exsec{margin-top:18px}.exsec h3{display:flex;align-items:center;gap:8px;font-size:15px;margin:0 0 6px}
 .exsec table td,.exsec table th{padding:8px 6px;font-size:13.5px}
 table.roomt,table.sched{display:table!important;width:auto}table.roomt thead,table.sched thead{display:table-header-group!important}table.roomt tbody,table.sched tbody{display:table-row-group!important}table.roomt tr,table.sched tr{display:table-row!important;padding:0}table.roomt th,table.roomt td,table.sched th,table.sched td{display:table-cell!important}
-table.roomt{border-collapse:collapse}table.roomt th,table.roomt td{border:1px solid var(--line);padding:5px 6px;font-size:12px;text-align:center;min-width:54px;white-space:nowrap}table.roomt td.tm{color:var(--sub);min-width:44px}table.roomt td.mine{background:#cfe8c4;font-weight:600}table.roomt td.busy{background:#e6e4de;color:#8a877f;font-size:11px}table.roomt td.free{background:#fff;cursor:pointer}table.roomt td.free:hover{background:#f3f7ff}table.roomt td.book{background:#1c4587;color:#fff;font-weight:600;cursor:pointer}.rk.book{background:#1c4587}table.roomt td.minex{background:#fff;color:#b45309;text-decoration:line-through;cursor:pointer}
+table.roomt{border-collapse:collapse}table.roomt th,table.roomt td{border:1px solid var(--line);padding:5px 6px;font-size:12px;text-align:center;min-width:54px;white-space:nowrap}table.roomt td.tm{color:var(--sub);min-width:44px}table.roomt td.mine{background:#cfe8c4;font-weight:600}table.roomt td.busy{background:#e6e4de;color:#8a877f;font-size:11px}table.roomt td.free{background:#fff;cursor:pointer}table.roomt td.free:hover{background:#f3f7ff}table.roomt td.book{background:#6d9eeb;color:#000;font-weight:600;cursor:pointer}.rk.book{background:#6d9eeb}table.roomt td.minex{background:#fff;color:#b45309;text-decoration:line-through;cursor:pointer}
 .rk{display:inline-block;width:12px;height:12px;border:1px solid var(--line);vertical-align:-2px;border-radius:3px}.rk.mine{background:#cfe8c4}.rk.busy{background:#e6e4de}.rk.free{background:#fff}.rk.minex{background:#fff;border-color:#b45309}
 label.flab{display:block;font-size:12.5px;color:var(--sub);margin:10px 0 4px}
 .fgrid{display:grid;grid-template-columns:1fr 1fr;gap:4px 12px}.fgrid .w2{grid-column:1/-1}
@@ -1258,7 +1258,7 @@ function roomBox(name) {
   const canBook = !!d0.canBook;
   const ask = (ti, ri) => canBook ? roomBookForm(name, d, ti, ri) : roomRequestForm(name, d, d.times[ti], d.rooms[ri]);
   if (d0.canBook) box.appendChild(el('div', { class: 'muted', style: 'font-size:12.5px;margin:0 0 6px;padding:7px 10px;border-radius:8px;background:#eef3fb' },
-    (staff ? name + ' 선생님 이름으로 넣어져요 (원장 전용). ' : '') + '빈 칸을 눌러 예약표에 바로 이름을 넣을 수 있어요. 예약표에 진한 파란색으로 들어가고, 내가 넣은 칸은 이름을 바꾸거나 지울 수 있어요.'));
+    (staff ? name + ' 선생님 이름으로 넣어져요 (원장 전용). ' : '') + '빈 칸을 눌러 예약표에 바로 이름을 넣을 수 있어요. 예약표에 파란색으로 들어가고, 내가 넣은 칸은 이름을 바꾸거나 지울 수 있어요.'));
   box.appendChild(el('div', { style: 'overflow-x:auto' }, el('table', { class: 'roomt' },
     el('thead', null, el('tr', null, el('th', null, '시간'), idx.map(i => el('th', null, d.rooms[i].name, d.rooms[i].sub ? el('div', { style: 'font-weight:400;font-size:10.5px' }, d.rooms[i].sub) : null)))),
     el('tbody', null, d.times.map((t, ti) => el('tr', null, el('td', { class: 'tm' }, t.replace(/~.*/, '')),
@@ -1298,7 +1298,7 @@ function roomBookForm(name, d, ti, ri, c) {
   openModal(edit ? '내가 넣은 칸' : '예약표에 이름 넣기', [
     el('div', null, el('b', null, d.day + ' ' + d.date + (d.date === S.room[name].today ? ' (오늘)' : '') + ' · ' + time + ' · ' + room.name + (room.sub ? ' (' + room.sub + ')' : ''))),
     el('label', { class: 'flab' }, '이름'), inp,
-    el('div', { class: 'muted', style: 'font-size:12px;margin-top:8px' }, '예약표 칸에 이름만 들어가고 진한 파란색으로 칠해져요. 메모는 바뀌지 않아요. 직원 채팅에도 바로 알려져요.')],
+    el('div', { class: 'muted', style: 'font-size:12px;margin-top:8px' }, '예약표 칸에 이름만 들어가고 파란색으로 칠해져요. 메모는 바뀌지 않아요. 직원 채팅에도 바로 알려져요.')],
     [del, el('div', { class: 'sp' }), other, el('button', { class: 'btn', onclick: closeModal }, '닫기'), save]);
   setTimeout(() => inp.focus(), 50);
 }
