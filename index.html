@@ -1259,8 +1259,13 @@ function roomBox(name) {
     el('thead', null, el('tr', null, el('th', null, '시간'), idx.map(i => el('th', null, d.rooms[i].name, d.rooms[i].sub ? el('div', { style: 'font-weight:400;font-size:10.5px' }, d.rooms[i].sub) : null)))),
     el('tbody', null, d.times.map((t, ti) => el('tr', null, el('td', { class: 'tm' }, t.replace(/~.*/, '')),
       idx.map(i => { const c = d.cells[ti][i];
-        if (c.s === 'mine') return el('td', { class: 'mine', title: [c.name, c.subj, c.temp ? '임시' : ''].filter(Boolean).join(' · ') }, c.name, c.temp ? el('div', { style: 'font-size:10px' }, '임시') : null);
-        if (c.s === 'mineX') return el('td', { class: 'minex', onclick: () => ask(ti, i) }, c.name, el('div', { style: 'font-size:10px' }, '취소'));
+        const showMine = () => openModal(d.day + (d.date ? ' ' + d.date : '') + ' · ' + t + ' · ' + d.rooms[i].name, [
+          el('div', null, el('b', null, c.name), c.subj ? ' · ' + c.subj : '', c.temp ? ' · 임시' : '', c.s === 'mineX' ? el('span', { class: 'st no', style: 'margin-left:6px' }, '이날 취소') : null),
+          el('label', { class: 'flab' }, '예약표 메모'), el('div', { style: 'white-space:pre-wrap;background:#f6f5f1;border-radius:8px;padding:8px 10px' }, c.note || '(메모 없음)'),
+          el('div', { class: 'muted', style: 'font-size:12px;margin-top:8px' }, '본인 레슨 칸의 메모만 보여요. 바꿀 내용이 있으면 학원에 말씀해 주세요.')],
+          [el('div', { class: 'sp' }), c.s === 'mineX' ? el('button', { class: 'btn', onclick: () => { closeModal(); ask(ti, i); } }, '이 칸 사용 요청') : null, el('button', { class: 'btn pri', onclick: closeModal }, '닫기')]);
+        if (c.s === 'mine') return el('td', { class: 'mine', style: 'cursor:pointer', onclick: showMine }, c.name, c.temp ? el('div', { style: 'font-size:10px' }, '임시') : null);
+        if (c.s === 'mineX') return el('td', { class: 'minex', onclick: showMine }, c.name, el('div', { style: 'font-size:10px' }, '취소'));
         if (c.s === 'busy') return el('td', { class: 'busy' }, '사용 중');
         return el('td', { class: 'free', onclick: () => ask(ti, i) }, ''); })))))));
   const reqs = d0.requests || [];
@@ -2654,7 +2659,7 @@ const Mock = {
   apiTeacherLogDelete() { return true; },
   apiRoomView(name) { const rooms = ['1번', '2번', '3번', '4번', '5번', '6번', '7번', '8번', '9번', '10번', '11번', '12번'].map((n, i) => ({ name: n, sub: i >= 6 && i < 11 ? '드럼' : i === 11 ? '합주실' : '보컬/피아노', group: 'main' })).concat([{ name: '1번', sub: '로직', group: 'studio' }, { name: '2-1번', sub: '큐베이스', group: 'desk' }]);
     const times = ['11:00~12:00', '12:00~1:00', '1:00~2:00', '2:00~3:00', '3:00~4:00', '4:00~5:00', '5:00~6:00', '6:00~7:00', '7:00~8:00', '8:00~9:00', '9:00~10:00'];
-    const cells = times.map((t, ti) => rooms.map((r, ri) => (ti * 7 + ri * 3) % 5 === 0 ? { s: 'busy' } : (ri === 10 && ti > 4 && ti < 9) ? { s: ti === 7 ? 'mineX' : 'mine', name: ['학생B', '학생F', '학생K', '학생J'][ti - 5], subj: '드럼' } : { s: 'free' }));
+    const cells = times.map((t, ti) => rooms.map((r, ri) => (ti * 7 + ri * 3) % 5 === 0 ? { s: 'busy' } : (ri === 10 && ti > 4 && ti < 9) ? { s: ti === 7 ? 'mineX' : 'mine', name: ['학생B', '학생F', '학생K', '학생J'][ti - 5], subj: '드럼', note: ['학생B', '학생F', '학생K', '학생J'][ti - 5] + ' 드럼 선생님A T' + (ti === 7 ? ' 12/18x' : '') } : { s: 'free' }));
     return { teacher: name, at: '12/18 14:00', days: [{ day: '목', date: '12/18', rooms, times, cells }, { day: '금', date: '12/19', rooms, times, cells: cells.map(r => r.map(c => c.s === 'mine' ? { s: 'busy' } : c)) }], requests: [{ id: 'q1', '요일': '목', '날짜': '12/18', '시간': '8:00~9:00', '방': '3번', '용도': '보강', '학생': '학생B', '메모': '', '상태': '요청', '선생님': name }] }; },
   apiRoomRequest(o) { return { id: 'q' + Date.now(), '요일': o.day, '날짜': o.date, '시간': o.time, '방': o.room, '용도': o.purpose, '학생': o.student, '메모': o.memo, '상태': '요청', '선생님': o.teacher }; },
   apiRoomReqDone(id, st) { return { '상태': st, '처리자': '원장' }; },
