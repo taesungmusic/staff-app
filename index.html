@@ -586,6 +586,7 @@ function renderNav() {
   }
   const meta = $('meta'); meta.textContent = '';
   meta.appendChild(el('div', null, el('b', null, S.data.me.name), ' · ', S.data.me.role,
+    el('button', { class: 'out', onclick: openPushSettings, title: '이 기기 알림 설정' }, pushOn() ? '🔔 알림' : '🔕 알림'),
     PREVIEW ? null : el('button', { class: 'out', onclick: () => { if (confirm('로그아웃할까요?')) { signOut(); S.data = null; showLogin(); } } }, '로그아웃')));
   const prog = S.data.meta['진행'];
   meta.appendChild(el('div', null, prog && prog !== '완료' ? '시트 점검 중 (' + prog + ') · 이전 결과 ' : '시트 점검 ', S.data.meta['마지막점검'] || '아직 안 함',
@@ -1185,6 +1186,7 @@ function renderStudent() {
   tabs.forEach(([k, label]) => nav.appendChild(el('button', { class: S.view === k ? 'on' : '', onclick: () => { S.view = k; render(); } }, label)));
   const meta = $('meta'); meta.textContent = '';
   meta.appendChild(el('div', null, el('b', null, S.data.me.name),
+    el('button', { class: 'out', onclick: openPushSettings, title: '이 기기 알림 설정' }, pushOn() ? '🔔 알림' : '🔕 알림'),
     PREVIEW ? null : el('button', { class: 'out', onclick: () => { if (confirm('로그아웃할까요?')) { signOut(); S.data = null; showLogin(); } } }, '로그아웃')));
   const m = $('main'); m.textContent = '';
   m.appendChild(S.view === 'change' ? studentChange() : S.view === 'schedule' ? studentSchedule() : S.view === 'notice' ? studentNotice() : S.view === 'report' ? studentReport() : S.view === 'coupon' ? studentCoupons() : S.view === 'ensemble' ? studentEnsemble() : studentLessons());
@@ -2799,7 +2801,7 @@ $('modalBg').addEventListener('click', e => { if (e.target.id === 'modalBg') clo
 document.addEventListener('keydown', e => { if (e.key === 'Escape') closeModal(); });
 
 /* ---------- 로드 ---------- */
-function reloadQuiet() { return api('apiBootstrap').then(d => { S.data = d; }); }
+function reloadQuiet() { return api('apiBootstrap').then(d => { S.data = d; if (PUSH_V != null) { goView(PUSH_V); PUSH_V = null; } pushResync(); }); }
 function reloadAll() { return reloadQuiet().then(render).catch(e => { if (!S.data && !PREVIEW && !document.querySelector('.login')) showLogin((e && e.message) || ''); else fail(e); }); }
 function refresh() {
   toast('레슨확인서를 다시 점검하는 중이에요. 학생이 많아서 5~10분 걸려요. 끝나면 자동으로 바뀌어요.');
@@ -2943,6 +2945,95 @@ const Mock = {
   apiSaveMonthNote(k, t) { return t ? { '월': k, '내용': t } : null; },
   apiCheckLog() { return [{ '일시': '12/1 10:12', '처리자': '직원A', '메모': '스네어 헤드 교체 필요' }]; },
 };
+
+/* ---------- 푸시 알림 (이 기기) ---------- */
+let PUSH_V = (() => { try { const v = new URLSearchParams(location.search).get('v'); if (v != null) history.replaceState(null, '', location.pathname); return v; } catch (e) { return null; } })();
+function goView(v) {
+  if (!S.data || !v) return;
+  if (S.data.kind === 'student') { if (['change', 'report', 'coupon', 'ensemble', 'schedule', 'notice', 'mylesson'].indexOf(v) >= 0) S.view = v; return; }
+  if (v.indexOf('t:') === 0) { if (S.data.me.teacher) { S.view = 't:' + S.data.me.teacher; S.tTab = v.slice(2); S.studentSel = null; } return; }
+  S.view = v;
+}
+if ('serviceWorker' in navigator) navigator.serviceWorker.addEventListener('message', e => { if (e.data && e.data.pushView != null && S.data) { goView(e.data.pushView); render(); } });
+const PUSH_CATS_BY_ROLE = { '원장': ['chat', 'report', 'lchg', 'room', 'sched', 'apply', 'ens'], '직원': ['chat', 'report', 'lchg', 'room', 'sched', 'apply', 'ens'], '선생님': ['lchg', 'room', 'sched'] };
+const PUSH_CAT_LABEL = { chat: '직원 채팅 (사람이 쓴 글)', report: '수강생 알림 (고장·불편 신고)', lchg: '레슨 변경 요청', room: '연습실 요청·예약', sched: '시간표 알림', apply: '새 가입 신청', ens: '앙상블 신청' };
+function pushLocal() { try { return JSON.parse(localStorage.getItem('ts_push') || 'null'); } catch (e) { return null; } }
+function pushOn() { return !!pushLocal() && typeof Notification !== 'undefined' && Notification.permission === 'granted'; }
+function pdbOpen() { return new Promise((res, rej) => { const r = indexedDB.open('ts-push', 1); r.onupgradeneeded = () => r.result.createObjectStore('kv'); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); }); }
+function pdbSet(k, v) { return pdbOpen().then(db => new Promise(res => { const t = db.transaction('kv', 'readwrite'); v == null ? t.objectStore('kv').delete(k) : t.objectStore('kv').put(v, k); t.oncomplete = () => res(); t.onerror = () => res(); })); }
+function b64uToU8(s) { s = s.replace(/-/g, '+').replace(/_/g, '/'); while (s.length % 4) s += '='; const b = atob(s), u = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); return u; }
+function pushDevice() { const u = navigator.userAgent; return /iPhone/.test(u) ? '아이폰' : /iPad/.test(u) ? '아이패드' : /Android/.test(u) ? '안드로이드' : /Mac/.test(u) ? '맥' : /Windows/.test(u) ? '윈도우 PC' : '기기'; }
+function pushSupport() {
+  const ios = /iPhone|iPad|iPod/.test(navigator.userAgent);
+  const standalone = window.matchMedia && window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+  if (ios && !standalone) return 'ios-browser';
+  if (!('serviceWorker' in navigator) || !('PushManager' in window) || typeof Notification === 'undefined') return 'none';
+  if (location.protocol !== 'https:') return 'none';
+  return 'ok';
+}
+async function pushSubscribe(off) {
+  const reg = await navigator.serviceWorker.ready;
+  const k = await api('apiPushKey');
+  let sub = await reg.pushManager.getSubscription();
+  if (sub) { try { const cur = sub.options && sub.options.applicationServerKey ? btoa(String.fromCharCode.apply(null, new Uint8Array(sub.options.applicationServerKey))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '') : ''; if (cur && cur !== k.key) { await sub.unsubscribe(); sub = null; } } catch (e) {} }
+  if (!sub) sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64uToU8(k.key) });
+  const r = await api('apiPushSubscribe', sub.toJSON(), pushDevice(), off || []);
+  await pdbSet('push', { api: CFG.API_URL, key: r.key, id: r.id });
+  localStorage.setItem('ts_push', JSON.stringify({ id: r.id, off: off || [], email: S.data.me.email, at: Date.now() }));
+  return r;
+}
+function pushResync() {   // 알림 켠 기기: 하루 한 번 구독 정보를 새로 맞춤 (주소가 바뀌어도 계속 오게)
+  try {
+    const l = pushLocal(); if (!l || PREVIEW || pushSupport() !== 'ok' || Notification.permission !== 'granted') return;
+    if (l.email && S.data.me.email && l.email !== S.data.me.email) { localStorage.removeItem('ts_push'); pdbSet('push', null); return; }
+    if (Date.now() - (l.at || 0) < 86400000) return;
+    pushSubscribe(l.off).catch(() => {});
+  } catch (e) {}
+}
+function openPushSettings() {
+  const sup = pushSupport(), l = pushLocal(), on = pushOn();
+  const role = S.data.kind === 'student' ? '수강생' : S.data.me.role;
+  const cats = PUSH_CATS_BY_ROLE[role] || [];
+  const body = [];
+  if (PREVIEW) body.push(el('div', { class: 'muted' }, '미리보기에서는 알림을 켤 수 없어요.'));
+  else if (sup === 'ios-browser') body.push(el('div', null, el('b', null, '아이폰은 홈 화면에 추가한 앱에서만 알림을 켤 수 있어요.'),
+    el('ol', { style: 'margin:8px 0 0 18px;padding:0;line-height:1.7' }, el('li', null, '사파리 아래쪽 공유 버튼(네모에 위 화살표)을 눌러요.'), el('li', null, '"홈 화면에 추가"를 눌러요.'), el('li', null, '홈 화면에 생긴 학원 앱으로 들어와서 다시 🔔 알림을 눌러요.')),
+    el('div', { class: 'muted', style: 'font-size:12.5px;margin-top:6px' }, 'iOS 16.4 이상에서 돼요.')));
+  else if (sup !== 'ok') body.push(el('div', null, '이 브라우저는 알림을 지원하지 않아요. 안드로이드·PC는 크롬, 아이폰은 홈 화면에 추가한 앱으로 열어 주세요.'));
+  else if (Notification.permission === 'denied') body.push(el('div', null, el('b', null, '이 기기에서 알림이 막혀 있어요.'), el('div', { style: 'margin-top:6px' }, '핸드폰 설정 → 알림 (또는 브라우저 주소창 왼쪽 자물쇠 → 알림)에서 학원 앱 알림을 "허용"으로 바꾼 다음 다시 눌러 주세요.')));
+  else {
+    body.push(el('div', null, on ? el('b', { style: 'color:#2e7d32' }, '이 기기에서 알림을 받고 있어요.') : el('b', null, '이 기기는 아직 알림이 꺼져 있어요.')));
+    body.push(el('div', { class: 'muted', style: 'font-size:12.5px;margin:4px 0 10px' }, '앱이 꺼져 있어도 핸드폰 알림으로 와요. 소리·진동은 핸드폰 설정대로 울려요. 기기마다 따로 켜야 해요.'));
+    const boxes = {};
+    if (cats.length) {
+      body.push(el('label', { class: 'flab' }, '받을 알림'));
+      const offNow = (l && l.off) || [];
+      cats.forEach(c => { const cb = el('input', { type: 'checkbox', checked: offNow.indexOf(c) < 0 }); boxes[c] = cb; body.push(el('label', { style: 'display:flex;gap:8px;align-items:center;padding:3px 0' }, cb, PUSH_CAT_LABEL[c])); });
+    } else body.push(el('div', { class: 'muted', style: 'font-size:13px' }, '레슨 변경 답변, 학원 답변, 쿠폰, 앙상블 배정 같은 소식이 와요.'));
+    const off = () => cats.filter(c => boxes[c] && !boxes[c].checked);
+    const status = el('div', { class: 'muted', style: 'font-size:12.5px;margin-top:8px' });
+    const turnOn = el('button', { class: 'btn pri', onclick: async () => {
+      turnOn.disabled = true; status.textContent = '켜는 중…';
+      try {
+        const perm = await Notification.requestPermission();
+        if (perm !== 'granted') { status.textContent = '알림을 허용해야 받을 수 있어요.'; turnOn.disabled = false; return; }
+        await pushSubscribe(off()); toast('알림을 켰어요. 시험 알림을 보내 볼게요.');
+        try { await api('apiPushTest', pushLocal().id); } catch (e) {}
+        closeModal(); render();
+      } catch (e) { turnOn.disabled = false; status.textContent = '켜지 못했어요: ' + ((e && e.message) || e); }
+    } }, on ? '설정 저장' : '이 기기에서 알림 켜기');
+    if (on) turnOn.onclick = () => { turnOn.disabled = true; api('apiPushPrefs', l.id, off()).then(() => { localStorage.setItem('ts_push', JSON.stringify(Object.assign({}, l, { off: off() }))); toast('저장했어요.'); closeModal(); }).catch(e => { turnOn.disabled = false; fail(e); }); };
+    const test = on ? el('button', { class: 'btn', onclick: () => { test.disabled = true; api('apiPushTest', l.id).then(r => { toast('시험 알림을 보냈어요. 몇 초 안에 와요.'); test.disabled = false; }).catch(e => { test.disabled = false; fail(e); }); } }, '시험 알림') : null;
+    const offBtn = on ? el('button', { class: 'btn ghost danger', onclick: async () => {
+      try { const reg = await navigator.serviceWorker.ready; const sub = await reg.pushManager.getSubscription(); if (sub) await sub.unsubscribe(); } catch (e) {}
+      try { await api('apiPushUnsubscribe', l.id); } catch (e) {}
+      localStorage.removeItem('ts_push'); await pdbSet('push', null); toast('이 기기 알림을 껐어요.'); closeModal(); render();
+    } }, '알림 끄기') : null;
+    openModal('알림 설정', body.concat([status]), [offBtn, el('div', { class: 'sp' }), test, el('button', { class: 'btn', onclick: closeModal }, '닫기'), turnOn]);
+    return;
+  }
+  openModal('알림 설정', body, [el('div', { class: 'sp' }), el('button', { class: 'btn pri', onclick: closeModal }, '닫기')]);
+}
 
 /* ---------- 시작 ---------- */
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
