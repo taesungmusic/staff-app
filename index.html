@@ -304,6 +304,7 @@ function showLoginError(msg) { const e = document.querySelector('.login .err'); 
 function showLogin(msg) {
   $('rolebar').style.display = 'none';
   $('nav').textContent = ''; $('meta').textContent = '';
+  $('meta').appendChild(langPicker(() => showLogin(msg)));
   const btn = el('div', { class: 'gbtn' });
   const tips = [];
   if (!isStandalone()) {
@@ -320,7 +321,7 @@ function showLogin(msg) {
     tips.length ? el('div', { class: 'install' }, tips) : null);
   const m = $('main'); m.textContent = ''; m.appendChild(el('div', { class: 'login' }, box));
   initGis(() => {
-    google.accounts.id.renderButton(btn, { theme: 'filled_black', size: 'large', shape: 'pill', text: 'signin_with', locale: 'ko', width: 260 });
+    google.accounts.id.renderButton(btn, { theme: 'filled_black', size: 'large', shape: 'pill', text: 'signin_with', locale: LANG === 'zh-CN' ? 'zh_CN' : LANG, width: 260 });
     if (!msg) google.accounts.id.prompt();
   });
 }
@@ -761,7 +762,7 @@ function showApply() {
   S.data = null;
   const bs = document.querySelector('header .brand span'); if (bs) bs.textContent = '태성실용음악학원';
   $('nav').textContent = ''; $('meta').textContent = '';
-  $('meta').appendChild(el('div', null, AUTH.email, el('button', { class: 'out', onclick: () => { signOut(); showLogin(); } }, '로그아웃')));
+  $('meta').appendChild(el('div', null, AUTH.email, langPicker(() => showApply()), el('button', { class: 'out', onclick: () => { signOut(); showLogin(); } }, '로그아웃')));
   const m = $('main'); m.textContent = ''; m.appendChild(el('div', { class: 'loading' }, '확인하는 중…'));
   api('apiApplyStatus').then(st => {
     m.textContent = '';
@@ -1192,10 +1193,11 @@ function renderStudent() {
   const nav = $('nav'); nav.textContent = '';
   tabs.forEach(([k, label]) => nav.appendChild(el('button', { class: S.view === k ? 'on' : '', onclick: () => { S.view = k; render(); } }, label)));
   const meta = $('meta'); meta.textContent = '';
-  meta.appendChild(el('div', null, el('b', null, S.data.me.name),
+  meta.appendChild(el('div', null, el('b', { 'data-notr': '1' }, S.data.me.name), langPicker(() => render()),
     el('button', { class: 'out', onclick: openPushSettings, title: '이 기기 알림 설정' }, pushOn() ? '🔔 알림' : '🔕 알림'),
     PREVIEW ? null : el('button', { class: 'out', onclick: () => { if (confirm('로그아웃할까요?')) { signOut(); S.data = null; showLogin(); } } }, '로그아웃')));
   const m = $('main'); m.textContent = '';
+  const tn = trNote(); if (tn) m.appendChild(tn);
   m.appendChild(S.view === 'sroom' ? studentRoom() : S.view === 'change' ? studentChange() : S.view === 'schedule' ? studentSchedule() : S.view === 'notice' ? studentNotice() : S.view === 'report' ? studentReport() : S.view === 'coupon' ? studentCoupons() : S.view === 'ensemble' ? studentEnsemble() : studentLessons());
   if (S.view !== 'report' && S.view !== 'change' && S.view !== 'sroom') m.appendChild(studentContact());
 }
@@ -1628,6 +1630,7 @@ function lchgBox(teacher) {
       el('div', { style: 'margin-top:4px' }, el('b', null, lchgDateText(r.date) + (r.time ? ' ' + r.time : '') + ' 레슨'), ' · ' + r.kind),
       r.want ? el('div', null, '희망: ' + r.want) : null,
       r.reason ? el('div', { class: 'muted', style: 'font-size:13px' }, '사유: ' + r.reason) : null,
+      foreignNote([r.want, r.reason].filter(Boolean).join('\n')),
       el('div', { class: 'muted', style: 'font-size:12px;margin-top:2px' }, '신청 ' + r.at + (r.by && r.by !== r.student ? ' · ' + r.by : '') + (r.replyBy ? ' · 답변 ' + r.replyBy + ' ' + (r.replyAt || '') : '')),
       r.status === '취소' ? null : el('div', { style: 'margin-top:8px' }, reply,
         el('div', { class: 'acts', style: 'justify-content:flex-start;margin-top:6px' },
@@ -2183,7 +2186,7 @@ function viewReports() {
       el('div', { class: 'body' },
         el('div', null, el('span', { class: 'who' }, r['작성자']), r['학생'] && r['학생'] !== r['작성자'] ? el('span', { class: 'tch' }, r['학생']) : null, ' ',
           el('b', null, r['종류']), r['장소'] ? ' · ' + r['장소'] : '', ' ', el('span', { class: 'muted', style: 'font-size:12px' }, r['일시']), ' ', el('span', { class: RPT_ST[r['상태']] || 'st' }, r['상태'])),
-        el('div', { class: 'txt', style: 'white-space:pre-wrap' }, r['내용']),
+        el('div', { class: 'txt', style: 'white-space:pre-wrap' }, r['내용']), foreignNote(r['내용']),
         el('div', { style: 'margin-top:6px' }, reply),
         r['답변자'] ? el('div', { class: 'muted', style: 'font-size:12px' }, '마지막 답변: ' + r['답변자'] + ' ' + r['답변일시']) : null),
       el('div', { class: 'acts', style: 'flex-direction:column;align-items:stretch' },
@@ -3349,6 +3352,76 @@ function openPushSettings() {
     return;
   }
   openModal('알림 설정', body, [el('div', { class: 'sp' }), el('button', { class: 'btn pri', onclick: closeModal }, '닫기')]);
+}
+
+/* ---------- 수강생 화면 다국어 (영어·중국어·일본어) ----------
+ * 화면을 다 그린 뒤 한국어 글자를 찾아 바꿔요. 메뉴·버튼은 아래 사전, 나머지는 구글 번역(엔진)으로 바꾸고 이 기기에 저장해 둬요. */
+const LANGS = [['ko', '한국어'], ['en', 'English'], ['zh-CN', '中文'], ['ja', '日本語']];
+let LANG = (() => { try { const v = localStorage.getItem('ts_lang'); return LANGS.some(l => l[0] === v) ? v : 'ko'; } catch (e) { return 'ko'; } })();
+const LDICT = {
+  en: { '내 레슨': 'My Lessons', '레슨 변경': 'Reschedule', '연습실': 'Practice Rooms', '일정': 'Calendar', '안내문': 'Notices', '앙상블': 'Ensemble', '쿠폰함': 'Coupons', '학원에 알리기': 'Contact Us', '로그아웃': 'Log out', '🔔 알림': '🔔 Alerts', '🔕 알림': '🔕 Alerts',
+    '남은 레슨': 'Lessons left', '이번 회차 진행': 'This round', '등록일': 'Start date', '마감일': 'Deadline', '최근 레슨': 'Last lesson', '학원 문의': 'Contact the academy', '학원 와이파이': 'Academy Wi‑Fi', '이름': 'Name', '비밀번호': 'Password', '복사': 'Copy',
+    '신청하기': 'Submit', '예약하기': 'Book', '보내기': 'Send', '확인': 'Confirm', '닫기': 'Close', '저장': 'Save', '새로고침': 'Refresh', '카카오톡': 'KakaoTalk', '카카오톡으로 문의': 'Ask on KakaoTalk', '사용 중': 'In use', '내 예약': 'My booking', '예약 가능': 'Available', '내 레슨 기록': 'My lesson record',
+    '태성실용음악학원': 'Taesung Music Academy', '태성 앱': 'Taesung App', '구글 계정으로 로그인해 주세요. 처음 오신 수강생·학부모님은 로그인한 뒤 가입 신청을 하시면 돼요.': 'Please sign in with your Google account. New students and parents can apply after signing in.' },
+  'zh-CN': { '내 레슨': '我的课程', '레슨 변경': '课程调整', '연습실': '练习室', '일정': '日程', '안내문': '通知', '앙상블': '合奏', '쿠폰함': '优惠券', '학원에 알리기': '联系学院', '로그아웃': '退出登录', '🔔 알림': '🔔 通知', '🔕 알림': '🔕 通知',
+    '남은 레슨': '剩余课程', '이번 회차 진행': '本期进度', '등록일': '报名日', '마감일': '截止日', '최근 레슨': '最近上课', '학원 문의': '联系学院', '학원 와이파이': '学院 Wi‑Fi', '이름': '名称', '비밀번호': '密码', '복사': '复制',
+    '신청하기': '提交', '예약하기': '预约', '보내기': '发送', '확인': '确认', '닫기': '关闭', '저장': '保存', '새로고침': '刷新', '카카오톡': 'KakaoTalk', '카카오톡으로 문의': '通过 KakaoTalk 咨询', '사용 중': '使用中', '내 예약': '我的预约', '예약 가능': '可预约',
+    '태성실용음악학원': '泰成实用音乐学院', '태성 앱': '泰成 App', '구글 계정으로 로그인해 주세요. 처음 오신 수강생·학부모님은 로그인한 뒤 가입 신청을 하시면 돼요.': '请使用 Google 账号登录。新学员和家长登录后即可申请注册。' },
+  ja: { '내 레슨': 'マイレッスン', '레슨 변경': 'レッスン変更', '연습실': '練習室', '일정': '予定', '안내문': 'お知らせ', '앙상블': 'アンサンブル', '쿠폰함': 'クーポン', '학원에 알리기': 'お問い合わせ', '로그아웃': 'ログアウト', '🔔 알림': '🔔 通知', '🔕 알림': '🔕 通知',
+    '남은 레슨': '残りレッスン', '이번 회차 진행': '今回の進み具合', '등록일': '登録日', '마감일': '期限', '최근 레슨': '最近のレッスン', '학원 문의': 'お問い合わせ', '학원 와이파이': '教室の Wi‑Fi', '이름': '名前', '비밀번호': 'パスワード', '복사': 'コピー',
+    '신청하기': '申し込む', '예약하기': '予約する', '보내기': '送信', '확인': '確認', '닫기': '閉じる', '저장': '保存', '새로고침': '更新', '카카오톡': 'KakaoTalk', '카카오톡으로 문의': 'KakaoTalk で問い合わせ', '사용 중': '使用中', '내 예약': '自分の予約', '예약 가능': '予約可',
+    '태성실용음악학원': 'テソン実用音楽学院', '태성 앱': 'テソン アプリ', '구글 계정으로 로그인해 주세요. 처음 오신 수강생·학부모님은 로그인한 뒤 가입 신청을 하시면 돼요.': 'Google アカウントでログインしてください。初めての方はログイン後に入会申請ができます。' }
+};
+const LCACHE = (() => { try { return JSON.parse(localStorage.getItem('ts_tr') || '{}'); } catch (e) { return {}; } })();
+const HANGUL = /[가-힣]/;
+let trBusy = false, trQueue = new Set(), trTimer = null, trApplying = false; const trDone = new WeakSet(), trTried = new Set();
+function i18nOn() { return LANG !== 'ko' && (!S.data || S.data.kind === 'student'); }
+function trGet(ko) { const k = ko.trim(); return (LDICT[LANG] || {})[k] || (LCACHE[LANG] || {})[k] || null; }
+function trApply(root) {
+  if (!i18nOn()) return;
+  trApplying = true;
+  try {
+    const w = document.createTreeWalker(root || document.body, NodeFilter.SHOW_TEXT, { acceptNode: n => {
+      if (trDone.has(n)) return NodeFilter.FILTER_REJECT;
+      const p = n.parentNode; if (!p || /^(SCRIPT|STYLE|TEXTAREA)$/.test(p.nodeName) || (p.closest && p.closest('[data-notr]'))) return NodeFilter.FILTER_REJECT;
+      return HANGUL.test(n.nodeValue) ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_REJECT; } });
+    const nodes = []; while (w.nextNode()) nodes.push(w.currentNode);
+    nodes.forEach(n => { const ko = n.nodeValue, t = trGet(ko); if (t) { const lead = ko.match(/^\s*/)[0], tail = ko.match(/\s*$/)[0]; n.nodeValue = lead + t + tail; trDone.add(n); } else if (ko.trim().length < 1500 && !trTried.has(LANG + '|' + ko.trim())) trQueue.add(ko.trim()); });
+    (root || document.body).querySelectorAll && (root || document.body).querySelectorAll('input[placeholder],textarea[placeholder]').forEach(e => { const ko = e.getAttribute('placeholder'); if (!HANGUL.test(ko) || e.__tr === ko) return; const t = trGet(ko); if (t) { e.setAttribute('placeholder', t); e.__tr = t; } else trQueue.add(ko.trim()); });
+  } finally { trApplying = false; }
+  if (trQueue.size) trFetch();
+}
+function trFetch() {
+  if (trBusy) return; if (!AUTH.token && !PREVIEW) return;
+  const lang = LANG, batch = Array.from(trQueue).slice(0, 40); batch.forEach(t => { trQueue.delete(t); trTried.add(lang + '|' + t); });
+  if (!batch.length) return;
+  trBusy = true;
+  const done = res => { LCACHE[lang] = LCACHE[lang] || {}; batch.forEach((t, i) => { if (res && res[i]) LCACHE[lang][t] = res[i]; });
+    try { localStorage.setItem('ts_tr', JSON.stringify(LCACHE)); } catch (e) { try { localStorage.removeItem('ts_tr'); } catch (x) {} }
+    trBusy = false; if (lang === LANG) { trApply(document.body); } };
+  (PREVIEW ? Promise.resolve(batch.map(t => '[' + lang + '] ' + t)) : api('apiTranslate', batch, lang, 'ko')).then(done).catch(() => { trBusy = false; });
+}
+const trObs = new MutationObserver(() => { if (trApplying || !i18nOn()) return; clearTimeout(trTimer); trTimer = setTimeout(() => trApply(document.body), 40); });
+trObs.observe(document.body, { childList: true, subtree: true, characterData: false });
+function langPicker(onChange) {
+  const sel = el('select', { 'data-notr': '1', title: 'Language', style: 'background:transparent;color:inherit;border:1px solid #ffffff40;border-radius:8px;padding:3px 6px;font-size:12px;margin-left:6px' },
+    LANGS.map(([k, l]) => el('option', { value: k, selected: k === LANG ? 'selected' : null, style: 'color:#222' }, '🌐 ' + l)));
+  sel.addEventListener('change', () => { LANG = sel.value; try { localStorage.setItem('ts_lang', LANG); } catch (e) {} if (onChange) onChange(); else location.reload(); });
+  return sel;
+}
+function trNote() {   // 자동 번역 안내 (한국어로 볼 수 있게)
+  if (!i18nOn()) return null;
+  const msg = { en: 'Some text is machine-translated. If anything is unclear, please ask the academy.', 'zh-CN': '部分内容为机器翻译。如有不清楚的地方，请咨询学院。', ja: '一部は自動翻訳です。わかりにくい点は教室にお問い合わせください。' }[LANG];
+  return el('div', { 'data-notr': '1', class: 'muted', style: 'font-size:12px;margin:0 0 10px;display:flex;gap:8px;align-items:center;flex-wrap:wrap' }, '🌐 ' + msg,
+    el('a', { style: 'cursor:pointer;text-decoration:underline', onclick: () => { LANG = 'ko'; try { localStorage.setItem('ts_lang', 'ko'); } catch (e) {} location.reload(); } }, '한국어로 보기'));
+}
+/** 직원 화면: 외국어로 쓴 글을 한국어로 보기 */
+function foreignNote(text) {
+  text = String(text || '');
+  if (!text.trim() || HANGUL.test(text) || !/[A-Za-z\u3040-\u30ff\u4e00-\u9fff]{3,}/.test(text)) return null;
+  const box = el('div', { style: 'font-size:12.5px;margin-top:4px' });
+  box.appendChild(el('a', { style: 'cursor:pointer;color:#3a5f8a', onclick: () => { box.textContent = '번역하는 중…'; api('apiTranslate', [text], 'ko', '').then(r => { box.textContent = ''; box.appendChild(el('div', { style: 'background:#f2f5fa;border-radius:6px;padding:6px 8px;white-space:pre-wrap' }, '🌐 한국어 번역: ' + ((r && r[0]) || '(번역하지 못했어요)'))); }).catch(e => { box.textContent = '번역하지 못했어요: ' + e.message; }); } }, '🌐 한국어로 번역해 보기'));
+  return box;
 }
 
 /* ---------- 시작 ---------- */
