@@ -189,7 +189,7 @@
 .st.ok{background:#e3f4e8;color:#1e8449}.st.no{background:#fbe5e1;color:#b03a2e}.st.go{background:#efe6f6;color:#6c3483}
 .exsec{margin-top:18px}.exsec h3{display:flex;align-items:center;gap:8px;font-size:15px;margin:0 0 6px}
 .exsec table td,.exsec table th{padding:8px 6px;font-size:13.5px}
-label.blk{display:block;font-size:12.5px;color:var(--sub);margin:10px 0 4px}
+label.flab{display:block;font-size:12.5px;color:var(--sub);margin:10px 0 4px}
 .fgrid{display:grid;grid-template-columns:1fr 1fr;gap:4px 12px}.fgrid .w2{grid-column:1/-1}
 @media (max-width:760px){.fgrid{grid-template-columns:1fr}}
 .chat .clist{height:380px;overflow-y:auto;background:#f7f6f2;border-radius:10px;padding:10px;display:flex;flex-direction:column;gap:8px}
@@ -397,7 +397,7 @@ function render() {
   const v = { ownerhome: viewOwnerHome, studentedit: viewStudentEdit, teacheredit: viewTeacherEdit,
     spreview: viewStudentPreview,
     tpreview: () => viewPlaceholder('강사 화면', '강사 목록에 선생님을 넣으면 여기에 선생님별 화면이 나와요.', ['원장 → 강사 목록에서 선생님 추가']),
-    formedit: viewFormEdit, consult: viewConsult, reports: viewReports, coupons: viewCoupons, today: viewToday, chat: () => chatPanel(true), exam: viewExam, calendar: viewCalendar, links: viewLinks, templates: viewTemplates, tasks: viewTasks, checks: viewChecks, students: viewStudents, settings: viewSettings }[S.view] || viewToday;
+    formedit: viewFormEdit, consult: viewConsult, reports: viewReports, coupons: viewCoupons, ensemble: viewEnsemble, today: viewToday, chat: () => chatPanel(true), exam: viewExam, calendar: viewCalendar, links: viewLinks, templates: viewTemplates, tasks: viewTasks, checks: viewChecks, students: viewStudents, settings: viewSettings }[S.view] || viewToday;
   if (String(S.view).indexOf('t:') === 0) { m.appendChild(viewTeacher(S.view.slice(2))); return; }
   if (S.view === 'teachers') { m.appendChild(viewTeachers()); return; }
   m.appendChild(v());
@@ -530,7 +530,7 @@ function payView(p, name, reload) {
 function renderNav() {
   const open = allAlerts().filter(a => !a.done && a.level === 'high').length + ((isStaff() && S.data.applies) ? S.data.applies.length : 0);
   const staffTabs = [['today', '오늘 챙길 것', open]];
-  if (isStaff()) staffTabs.push(['chat', '채팅', chatUnread()], ['consult', '상담'], ['reports', '수강생 알림', S.data.reportsOpen || 0], ['coupons', '쿠폰']);
+  if (isStaff()) staffTabs.push(['chat', '채팅', chatUnread()], ['consult', '상담'], ['reports', '수강생 알림', S.data.reportsOpen || 0], ['ensemble', '앙상블'], ['coupons', '쿠폰']);
   staffTabs.push(['calendar', '달력'], ['tasks', '업무'], ['checks', '정기 점검'], ['students', '수강생']);
   if (isStaff()) staffTabs.push(['exam', '입시'], ['templates', '안내문구'], ['links', '바로가기']);
   if (S.data.me.role === '직원') staffTabs.push(['teachers', '강사']);
@@ -938,13 +938,13 @@ function viewStudentPreview() {
     api('apiStudentPreview', sel.name, sel.teacher).then(d => { if (S.spv.sel !== sel) return; S.spv.data = d; render(); }).catch(fail);
   } else {
     const d = S.spv.data;
-    const tabs = [['mylesson', '내 레슨'], ['schedule', '일정'], ['notice', '안내문'], ['coupon', '쿠폰함'], ['report', '학원에 알리기']];
+    const tabs = [['mylesson', '내 레슨'], ['schedule', '일정'], ['notice', '안내문'], ['ensemble', '앙상블'], ['coupon', '쿠폰함'], ['report', '학원에 알리기']];
     bar.appendChild(el('div', { style: 'display:flex;gap:6px;flex-wrap:wrap' }, tabs.map(([k, l]) => el('button', {
       style: 'border:0;border-radius:8px;padding:6px 10px;cursor:pointer;font-weight:600;' + (S.spv.tab === k ? 'background:#3a3935;color:#fff' : 'background:transparent;color:#ccc'),
       onclick: () => { S.spv.tab = k; render(); } }, l))));
     const keep = { data: S.data, my: S.myLessons, pv: S.previewStu };
     S.data = d; S.myLessons = d.myLessons || []; S.previewStu = true;
-    try { body.appendChild(S.spv.tab === 'schedule' ? studentSchedule() : S.spv.tab === 'notice' ? studentNotice() : S.spv.tab === 'report' ? studentReport() : S.spv.tab === 'coupon' ? studentCoupons() : studentLessons()); if (S.spv.tab !== 'report') body.appendChild(studentContact()); }
+    try { body.appendChild(S.spv.tab === 'schedule' ? studentSchedule() : S.spv.tab === 'notice' ? studentNotice() : S.spv.tab === 'report' ? studentReport() : S.spv.tab === 'coupon' ? studentCoupons() : S.spv.tab === 'ensemble' ? studentEnsemble() : studentLessons()); if (S.spv.tab !== 'report') body.appendChild(studentContact()); }
     finally { S.data = keep.data; S.myLessons = keep.my; S.previewStu = keep.pv; }
   }
   return el('div', { class: 'split' }, left, right);
@@ -1078,15 +1078,15 @@ function formEditor(cfg, info) {
 function renderStudent() {
   $('rolebar').style.display = 'none';
   const bs = document.querySelector('header .brand span'); if (bs) bs.textContent = '태성실용음악학원';
-  const tabs = [['mylesson', '내 레슨'], ['schedule', '일정'], ['notice', '안내문'], ['coupon', '쿠폰함'], ['report', '학원에 알리기']];
-  if (['mylesson', 'schedule', 'notice', 'coupon', 'report'].indexOf(S.view) < 0) S.view = 'mylesson';
+  const tabs = [['mylesson', '내 레슨'], ['schedule', '일정'], ['notice', '안내문'], ['ensemble', '앙상블'], ['coupon', '쿠폰함'], ['report', '학원에 알리기']];
+  if (['mylesson', 'schedule', 'notice', 'ensemble', 'coupon', 'report'].indexOf(S.view) < 0) S.view = 'mylesson';
   const nav = $('nav'); nav.textContent = '';
   tabs.forEach(([k, label]) => nav.appendChild(el('button', { class: S.view === k ? 'on' : '', onclick: () => { S.view = k; render(); } }, label)));
   const meta = $('meta'); meta.textContent = '';
   meta.appendChild(el('div', null, el('b', null, S.data.me.name),
     PREVIEW ? null : el('button', { class: 'out', onclick: () => { if (confirm('로그아웃할까요?')) { signOut(); S.data = null; showLogin(); } } }, '로그아웃')));
   const m = $('main'); m.textContent = '';
-  m.appendChild(S.view === 'schedule' ? studentSchedule() : S.view === 'notice' ? studentNotice() : S.view === 'report' ? studentReport() : S.view === 'coupon' ? studentCoupons() : studentLessons());
+  m.appendChild(S.view === 'schedule' ? studentSchedule() : S.view === 'notice' ? studentNotice() : S.view === 'report' ? studentReport() : S.view === 'coupon' ? studentCoupons() : S.view === 'ensemble' ? studentEnsemble() : studentLessons());
   if (S.view !== 'report') m.appendChild(studentContact());
 }
 function studentLessons() {
@@ -1204,6 +1204,160 @@ function studentReport() {
     r.reply ? el('div', { style: 'margin-top:8px;background:#f2f7ef;border-radius:8px;padding:8px 10px' }, el('div', { class: 'muted', style: 'font-size:12px' }, '학원 답변' + (r.replyAt ? ' · ' + r.replyAt : '')), el('div', { style: 'white-space:pre-wrap' }, r.reply)) : null)));
   p.appendChild(list);
   return p;
+}
+/* ---------- 앙상블(합주) ---------- */
+const ENS_ST = { '오픈 예정': 'st', '모집중': 'st go', '마감': 'st no', '진행중': 'st ok', '종료': 'st' };
+const ENSA_ST = { '신청함': 'st go', '배정': 'st ok', '대기': 'st', '취소': 'st no' };
+function ensInfoLines(e) {
+  return el('div', { class: 'muted', style: 'font-size:13px;margin-top:4px' }, [e.when && '일정 ' + e.when, e.place && '장소 ' + e.place, e.fee && '참가비 ' + e.fee,
+    e.due && '신청 마감 ' + ymdShow(e.due), e.teacher && '담당 ' + e.teacher].filter(Boolean).join(' · '));
+}
+function surveyForm(survey, ans) {
+  ans = ans || {};
+  const get = [];
+  const nodes = survey.map(q => {
+    let input;
+    if (q.type === 'one') { input = el('select', { style: 'width:100%' }, el('option', { value: '' }, '고르기'), q.options.map(o => el('option', { value: o, selected: ans[q.id] === o ? 'selected' : null }, o))); get.push(() => [q, input.value]); }
+    else if (q.type === 'multi') { const cur = Array.isArray(ans[q.id]) ? ans[q.id] : []; const boxes = q.options.map(o => ({ o, c: el('input', { type: 'checkbox', checked: cur.indexOf(o) >= 0 }) }));
+      input = el('div', { style: 'display:flex;flex-wrap:wrap;gap:6px 14px' }, boxes.map(b => el('label', { style: 'display:flex;gap:4px;align-items:center;margin:0;color:inherit;font-size:14px' }, b.c, b.o)));
+      get.push(() => [q, boxes.filter(b => b.c.checked).map(b => b.o)]); }
+    else { input = el('textarea', { rows: 2, style: 'width:100%' }, ans[q.id] || ''); get.push(() => [q, input.value.trim()]); }
+    return el('div', null, el('label', { class: 'flab' }, q.label + (q.required ? ' *' : '')), input);
+  });
+  return { nodes, collect: () => { const out = {}; for (const g of get) { const [q, v] = g(); if (q.required && (!v || (Array.isArray(v) && !v.length))) { toast('"' + q.label + '" 항목을 답해 주세요.', true); return null; } out[q.id] = v; } return out; } };
+}
+function studentEnsemble() {
+  const pv = !!S.previewStu;
+  const list = S.data.ensembles || [];
+  const p = el('div', { class: 'stack' });
+  if (!list.length) { p.appendChild(el('div', { class: 'panel' }, el('h2', null, '앙상블 (합주)'), el('div', { class: 'empty' }, '지금은 열린 앙상블이 없어요. 새 앙상블이 열리면 여기에 공지돼요.'))); return p; }
+  list.forEach(e => {
+    const mine = e.mine;
+    const acts = el('div', { class: 'acts', style: 'justify-content:flex-start;margin-top:10px' });
+    const apply = () => {
+      if (pv) return toast('미리보기에서는 신청할 수 없어요.');
+      const f = surveyForm(e.survey, mine && mine.kind === '신청' ? mine.answers : null);
+      const go = el('button', { class: 'btn pri', onclick: () => { const a = f.collect(); if (!a) return; go.disabled = true;
+        api('apiEnsembleApply', e.id, '신청', a).then(r => { e.mine = r; closeModal(); toast('설문을 보냈어요. 학원에서 배정 후 알려 드려요.'); render(); }).catch(er => { go.disabled = false; fail(er); }); } }, '보내기');
+      openModal(e.title + ' 설문', [el('div', { class: 'muted', style: 'font-size:13px' }, '설문을 보고 학원에서 팀과 파트를 배정해요. 참가비' + (e.fee ? ' ' + e.fee : '') + '는 배정된 뒤에 안내해 드려요.')].concat(f.nodes),
+        [el('div', { class: 'sp' }), el('button', { class: 'btn', onclick: closeModal }, '닫기'), go]);
+    };
+    if (e.status === '오픈 예정') {
+      if (mine) acts.appendChild(el('span', { class: 'st ok' }, '✓ 관심 있어요 (열리면 신청해 주세요)'));
+      else acts.appendChild(el('button', { class: 'btn pri', onclick: () => { if (pv) return toast('미리보기에서는 누를 수 없어요.'); api('apiEnsembleApply', e.id, '관심').then(r => { e.mine = r; toast('관심 표시했어요. 모집이 열리면 설문을 작성해 주세요.'); render(); }).catch(fail); } }, '관심 있어요'));
+    } else if (e.status === '모집중') {
+      if (mine && mine.kind === '신청') {
+        acts.appendChild(el('span', { class: ENSA_ST[mine.status] || 'st' }, mine.status === '신청함' ? '설문 보냄 · 배정 기다리는 중' : mine.status));
+        if (mine.status !== '배정') { acts.appendChild(el('button', { class: 'btn', onclick: apply }, '설문 고치기'));
+          acts.appendChild(el('button', { class: 'btn ghost danger', onclick: () => { if (pv) return toast('미리보기에서는 누를 수 없어요.'); if (!confirm('신청을 취소할까요?')) return; api('apiEnsembleCancel', e.id).then(() => { e.mine = null; toast('신청을 취소했어요.'); render(); }).catch(fail); } }, '신청 취소')); }
+      } else acts.appendChild(el('button', { class: 'btn pri', onclick: apply }, '설문 작성하고 신청하기'));
+    } else if (mine && mine.kind === '신청') acts.appendChild(el('span', { class: ENSA_ST[mine.status] || 'st' }, mine.status === '신청함' ? '배정 기다리는 중' : mine.status));
+    p.appendChild(el('div', { class: 'panel' },
+      el('div', { style: 'display:flex;gap:8px;align-items:center' }, el('h2', { style: 'margin:0;flex:1' }, e.title), el('span', { class: ENS_ST[e.status] || 'st' }, e.status)),
+      ensInfoLines(e),
+      e.intro ? el('div', { style: 'white-space:pre-wrap;margin-top:8px' }, e.intro) : null,
+      mine && mine.status === '배정' ? el('div', { style: 'margin-top:10px;background:#f2f7ef;border-radius:8px;padding:10px 12px' }, el('b', null, '배정되었어요'),
+        el('div', null, [mine.part && '파트 ' + mine.part, mine.team && '팀 ' + mine.team].filter(Boolean).join(' · ')), mine.memo ? el('div', { style: 'white-space:pre-wrap;margin-top:4px' }, mine.memo) : null,
+        e.fee ? el('div', { class: 'muted', style: 'font-size:12.5px;margin-top:4px' }, '참가비 ' + e.fee + ' 안내는 학원에서 따로 드려요.') : null) : null,
+      mine && mine.status === '대기' ? el('div', { class: 'muted', style: 'margin-top:8px' }, '지금은 대기 중이에요. 자리가 나면 학원에서 연락드려요.') : null,
+      acts));
+  });
+  return p;
+}
+function viewEnsemble() {
+  const p = el('div');
+  if (!S.ens) { p.appendChild(el('div', { class: 'panel' }, el('div', { class: 'empty' }, '불러오는 중…'))); api('apiEnsembleData').then(r => { S.ens = r; render(); }).catch(fail); return p; }
+  const sel = S.ens.list.find(e => e.id === S.ensSel);
+  if (sel) { p.appendChild(ensembleDetail(sel)); return p; }
+  const panel = el('div', { class: 'panel' },
+    el('div', { class: 'toolbar' }, el('h2', { style: 'margin:0' }, '앙상블 (합주)'), el('div', { class: 'sp' }),
+      el('a', { style: 'cursor:pointer;color:var(--sub);font-size:12.5px', onclick: () => { S.ens = null; render(); } }, '새로고침'),
+      el('button', { class: 'btn pri', onclick: () => ensembleEdit(null) }, '+ 앙상블 열기')),
+    el('p', { class: 'muted', style: 'margin-top:-4px' }, '오픈 예정 → 모집중(설문 받기) → 마감 → 진행중 → 종료 순서로 상태를 바꿔요. 수강생 화면 "앙상블" 탭에 그대로 보여요.'));
+  if (!S.ens.list.length) panel.appendChild(el('div', { class: 'empty' }, '아직 연 앙상블이 없어요. "+ 앙상블 열기"를 눌러 보세요.'));
+  S.ens.list.forEach(e => {
+    const apps = S.ens.apps.filter(a => a.ensId === e.id && a.status !== '취소');
+    const n = k => apps.filter(a => a.kind === '신청' && (!k || a.status === k)).length;
+    panel.appendChild(el('div', { class: 'item ' + (e.status === '모집중' ? 'mid' : 'low'), style: 'cursor:pointer', onclick: () => { S.ensSel = e.id; render(); } },
+      el('div', { class: 'body' }, el('div', null, el('span', { class: 'who' }, e.title), ' ', el('span', { class: ENS_ST[e.status] || 'st' }, e.status)), ensInfoLines(e),
+        el('div', { class: 'txt' }, '관심 ' + apps.filter(a => a.kind === '관심').length + '명 · 설문 신청 ' + n() + '명 · 배정 ' + n('배정') + '명 · 대기 ' + n('대기') + '명')),
+      el('div', { class: 'acts' }, el('button', { class: 'btn' }, '열기'))));
+  });
+  p.appendChild(panel);
+  return p;
+}
+function ensembleEdit(e) {
+  const isNew = !e; e = e || { status: '오픈 예정', fee: '10만원', survey: JSON.parse(JSON.stringify(S.ens.defaultSurvey)) };
+  const I = (v, ph) => el('input', { type: 'text', value: v || '', placeholder: ph || '', style: 'width:100%' });
+  const title = I(e.title, '예: 겨울방학 밴드 합주반'), when = I(e.when, '예: 1/10~2/28 매주 토요일 오후 3시'), place = I(e.place, '예: 합주실'), fee = I(e.fee, '예: 10만원'), teacher = I(e.teacher, '예: 지태성');
+  const due = el('input', { type: 'date', value: /^\d{8}$/.test(e.due || '') ? e.due.slice(0, 4) + '-' + e.due.slice(4, 6) + '-' + e.due.slice(6) : '' });
+  const status = el('select', null, S.ens.states.map(x => el('option', { value: x, selected: x === e.status ? 'selected' : null }, x)));
+  const intro = el('textarea', { rows: 4, style: 'width:100%', placeholder: '수강생에게 보일 소개 (무엇을 하는지, 누구에게 좋은지, 공연 계획 등)' }, e.intro || '');
+  let qs = (e.survey || []).map(q => Object.assign({}, q));
+  const qBox = el('div');
+  function drawQ() {
+    qBox.textContent = '';
+    qs.forEach((q, i) => {
+      const lab = el('input', { type: 'text', value: q.label, style: 'width:100%', oninput: ev => { q.label = ev.target.value; } });
+      const ty = el('select', { onchange: ev => { q.type = ev.target.value; drawQ(); } }, [['one', '하나 고르기'], ['multi', '여러 개 고르기'], ['text', '직접 쓰기']].map(([v, l]) => el('option', { value: v, selected: q.type === v ? 'selected' : null }, l)));
+      const op = el('input', { type: 'text', value: (q.options || []).join(', '), placeholder: '고르기 목록 (쉼표로 구분)', style: 'width:100%', oninput: ev => { q.options = ev.target.value.split(',').map(x => x.trim()).filter(Boolean); } });
+      const rq = el('input', { type: 'checkbox', checked: !!q.required, onchange: ev => { q.required = ev.target.checked; } });
+      qBox.appendChild(el('div', { style: 'border:1px solid var(--line);border-radius:10px;padding:8px 10px;margin-bottom:8px' },
+        el('div', { style: 'display:flex;gap:6px;align-items:center' }, el('b', null, (i + 1) + '.'), lab, ty,
+          el('label', { style: 'display:flex;gap:3px;align-items:center;margin:0;white-space:nowrap' }, rq, '필수'),
+          el('button', { class: 'btn ghost danger', onclick: () => { qs.splice(i, 1); drawQ(); } }, '빼기')),
+        q.type !== 'text' ? el('div', { style: 'margin-top:6px' }, op) : null));
+    });
+    qBox.appendChild(el('button', { class: 'btn', onclick: () => { qs.push({ label: '', type: 'text', options: [], required: false }); drawQ(); } }, '+ 질문 추가'));
+  }
+  drawQ();
+  const L = (t, x, w2) => el('div', { class: w2 ? 'w2' : '' }, el('label', { class: 'flab' }, t), x);
+  const save = el('button', { class: 'btn pri', onclick: () => { save.disabled = true;
+    api('apiEnsembleSave', { id: e.id, title: title.value, intro: intro.value, when: when.value, place: place.value, fee: fee.value, due: due.value, status: status.value, teacher: teacher.value, survey: qs })
+      .then(ne => { const i = S.ens.list.findIndex(x => x.id === ne.id); if (i >= 0) S.ens.list[i] = ne; else S.ens.list.unshift(ne); closeModal(); toast('저장했어요.'); render(); })
+      .catch(er => { save.disabled = false; fail(er); }); } }, '저장');
+  openModal(isNew ? '앙상블 열기' : '앙상블 고치기', [el('div', { class: 'fgrid' }, L('이름', title, true), L('상태', status), L('신청 마감일', due), L('일정', when, true), L('장소', place), L('참가비', fee), L('담당 선생님', teacher), L('소개', intro, true)),
+    el('h3', { style: 'margin:16px 0 6px' }, '설문 질문'), el('div', { class: 'muted', style: 'font-size:12.5px;margin-bottom:6px' }, '수강생이 신청할 때 답하는 질문이에요. 이미 받은 답은 그대로 남아요.'), qBox],
+    [el('div', { class: 'sp' }), el('button', { class: 'btn', onclick: closeModal }, '닫기'), save]);
+}
+function ensembleDetail(e) {
+  const apps = S.ens.apps.filter(a => a.ensId === e.id && a.status !== '취소');
+  const f = S.ensF || '신청';
+  const subs = apps.filter(a => a.kind === '신청'), interest = apps.filter(a => a.kind === '관심');
+  const q1 = e.survey.find(q => q.type === 'one');
+  const panel = el('div', { class: 'panel' },
+    el('div', { class: 'toolbar' }, el('button', { class: 'btn ghost', onclick: () => { S.ensSel = null; render(); } }, '← 목록'), el('h2', { style: 'margin:0' }, e.title), el('span', { class: ENS_ST[e.status] || 'st' }, e.status),
+      el('div', { class: 'sp' }), el('button', { class: 'btn', onclick: () => ensembleEdit(e) }, '고치기')),
+    ensInfoLines(e));
+  const stBtns = el('div', { class: 'chips', style: 'margin-top:10px' }, el('span', { class: 'muted', style: 'font-size:12.5px;align-self:center' }, '상태 바꾸기:'),
+    S.ens.states.map(x => el('button', { class: 'chip' + (x === e.status ? ' on' : ''), onclick: () => { if (x === e.status) return;
+      api('apiEnsembleSave', Object.assign({}, e, { status: x })).then(ne => { Object.assign(e, ne); toast('"' + x + '"(으)로 바꿨어요.'); render(); }).catch(fail); } }, x)));
+  panel.appendChild(stBtns);
+  if (q1 && subs.length) {
+    const cnt = {}; subs.forEach(a => { const v = a.answers[q1.id] || '미정'; cnt[v] = (cnt[v] || 0) + 1; });
+    panel.appendChild(el('div', { class: 'muted', style: 'margin-top:8px' }, q1.label + ': ' + Object.keys(cnt).map(k => k + ' ' + cnt[k] + '명').join(' · ')));
+  }
+  panel.appendChild(el('div', { class: 'chips', style: 'margin-top:10px' }, [['신청', '설문 신청 ' + subs.length], ['관심', '관심 ' + interest.length]].map(([k, l]) =>
+    el('button', { class: 'chip' + (f === k ? ' on' : ''), onclick: () => { S.ensF = k; render(); } }, l))));
+  const list = f === '관심' ? interest : subs.slice().sort((a, b) => ['신청함', '배정', '대기'].indexOf(a.status) - ['신청함', '배정', '대기'].indexOf(b.status));
+  if (!list.length) panel.appendChild(el('div', { class: 'empty' }, f === '관심' ? '관심 표시한 수강생이 없어요.' : '아직 설문 신청이 없어요.' + (e.status !== '모집중' ? ' 상태를 "모집중"으로 바꾸면 수강생이 설문을 쓸 수 있어요.' : '')));
+  list.forEach(a => {
+    if (f === '관심') { panel.appendChild(el('div', { class: 'srow', style: 'cursor:default' }, el('span', null, a.writer + (a.student && a.student !== a.writer ? ' (' + a.student + ')' : '')), el('small', null, a.at))); return; }
+    const part = el('input', { type: 'text', value: a.part || '', placeholder: '배정 파트', style: 'width:110px' });
+    const team = el('input', { type: 'text', value: a.team || '', placeholder: '팀 (예: A팀)', style: 'width:110px' });
+    const memo = el('input', { type: 'text', value: a.memo || '', placeholder: '수강생에게 보일 안내 (선택)', style: 'flex:1;min-width:160px' });
+    const save = st => api('apiEnsembleAssign', a.id, { status: st || a.status, part: part.value, team: team.value, memo: memo.value }).then(na => { Object.assign(a, na); toast('저장했어요.'); render(); }).catch(fail);
+    panel.appendChild(el('div', { class: 'item ' + (a.status === '배정' ? 'low' : 'mid') },
+      el('div', { class: 'body' },
+        el('div', null, el('span', { class: 'who' }, a.writer), a.student && a.student !== a.writer ? el('span', { class: 'tch' }, a.student) : null, ' ', el('span', { class: ENSA_ST[a.status] || 'st' }, a.status), ' ', el('span', { class: 'muted', style: 'font-size:12px' }, a.at)),
+        el('div', { style: 'font-size:13px;margin-top:4px' }, e.survey.map(q => { const v = a.answers[q.id]; const t = Array.isArray(v) ? v.join(', ') : v; return t ? el('div', null, el('span', { class: 'muted' }, q.label + ': '), t) : null; })),
+        el('div', { style: 'display:flex;gap:6px;flex-wrap:wrap;margin-top:8px' }, part, team, memo)),
+      el('div', { class: 'acts', style: 'flex-direction:column;align-items:stretch' },
+        el('button', { class: 'btn ok', onclick: () => save('배정') }, a.status === '배정' ? '배정 저장' : '배정'),
+        a.status !== '대기' ? el('button', { class: 'btn', onclick: () => save('대기') }, '대기') : null,
+        a.status !== '신청함' ? el('button', { class: 'btn ghost', onclick: () => save('신청함') }, '배정 전으로') : null)));
+  });
+  return panel;
 }
 /* ---------- 쿠폰 ---------- */
 function ymdShow(v) { v = String(v || ''); return /^\d{8}$/.test(v) ? (+v.slice(0, 4)) + '.' + (+v.slice(4, 6)) + '.' + (+v.slice(6)) : v; }
@@ -1325,8 +1479,8 @@ function couponIssueBox() {
       S.cp.coupons = r.concat(S.cp.coupons); S.cpPick = {}; S.cpTab = 'list'; S.cpFilter = '사용가능'; toast(r.length + '명에게 쿠폰을 줬어요.'); render(); })
       .catch(e => { go.disabled = false; fail(e); });
   } }, '쿠폰 주기');
-  box.appendChild(el('div', { class: 'fgrid' }, el('div', null, el('label', { class: 'blk' }, '쿠폰 종류'), typeSel), el('div', null, el('label', { class: 'blk' }, '사용 기한 (비우면 기한 없음)'), exp),
-    el('div', { class: 'w2' }, el('label', { class: 'blk' }, '메모'), memo)));
+  box.appendChild(el('div', { class: 'fgrid' }, el('div', null, el('label', { class: 'flab' }, '쿠폰 종류'), typeSel), el('div', null, el('label', { class: 'flab' }, '사용 기한 (비우면 기한 없음)'), exp),
+    el('div', { class: 'w2' }, el('label', { class: 'flab' }, '메모'), memo)));
   box.appendChild(el('h3', { style: 'margin:14px 0 4px' }, '받을 학생'));
   box.appendChild(picked); box.appendChild(el('div', { style: 'margin-top:8px' }, q)); box.appendChild(listBox);
   box.appendChild(el('div', { class: 'toolbar', style: 'margin-top:10px' }, el('div', { class: 'sp' }), go));
@@ -2347,6 +2501,15 @@ const Mock = {
   apiStudentReport(o) { return { id: 'r' + Date.now(), at: '12/18 14:00', kind: o.kind, place: o.place, text: o.text, status: '접수', reply: '' }; },
   apiReportList() { return { kinds: [], list: [{ id: 'r2', '일시': '12/18 13:10', '작성자': '학생B 어머님', '학생': '학생B', '종류': '시설·악기 고장', '장소': '8번방', '내용': '8번방 드럼 하이햇 스탠드가 고정이 안 돼요.', '상태': '접수', '답변': '' },
     { id: 'r1', '일시': '12/17 18:02', '작성자': '학생F', '학생': '학생F', '종류': '연습실', '장소': '3번방', '내용': '에어컨 리모컨이 없어요', '상태': '처리완료', '답변': '리모컨 가져다 두었어요.', '답변자': '원장', '답변일시': '12/17 18:30' }] }; },
+  apiEnsembleData() { const sv = [{ id: 'q1', label: '희망 파트 (1지망)', type: 'one', options: ['보컬', '기타', '베이스', '드럼', '키보드'], required: true }, { id: 'q3', label: '배운 기간', type: 'one', options: ['6개월 미만', '1년 미만', '1~3년', '3년 이상'], required: true }, { id: 'q4', label: '가능한 요일·시간', type: 'multi', options: ['평일 저녁', '토요일 오후'], required: true }, { id: 'q5', label: '하고 싶은 곡', type: 'text', options: [], required: false }];
+    return { states: ['오픈 예정', '모집중', '마감', '진행중', '종료'], defaultSurvey: sv, list: [{ id: 'e1', title: '겨울방학 밴드 합주반', intro: '방학 동안 밴드 합주를 배워요. 마지막 주에 작은 공연을 해요.', when: '1/10~2/28 매주 토요일 오후 3시', place: '합주실', fee: '10만원', due: '20261231', status: '모집중', teacher: '원장', survey: sv }],
+      apps: [{ id: 'a1', ensId: 'e1', writer: '학생B 어머님', student: '학생B', kind: '신청', answers: { q1: '베이스', q3: '1~3년', q4: ['토요일 오후'], q5: '잔나비 - 주저하는 연인들을 위해' }, status: '신청함', at: '12/18 10:02' },
+        { id: 'a2', ensId: 'e1', writer: '학생F', student: '학생F', kind: '신청', answers: { q1: '드럼', q3: '1년 미만', q4: ['평일 저녁', '토요일 오후'] }, status: '배정', part: '드럼', team: 'A팀', at: '12/18 11:20' },
+        { id: 'a3', ensId: 'e1', writer: '학생A', student: '학생A', kind: '관심', answers: {}, status: '신청함', at: '12/17 09:00' }] }; },
+  apiEnsembleSave(o) { return Object.assign({}, o, { id: o.id || 'e' + Date.now(), due: String(o.due || '').replace(/-/g, '') }); },
+  apiEnsembleAssign(id, o) { return Object.assign({}, o); },
+  apiEnsembleApply(id, kind, ans) { return { id: 'x', ensId: id, kind, answers: ans || {}, status: '신청함' }; },
+  apiEnsembleCancel() { return true; },
   apiCouponData() { return { today: '20261218', types: [{ id: 't1', '이름': '레슨 1회 추가권', '내용': '다음 회차 등록 시 레슨 1회를 추가로 드려요.', '유효일수': '60', '사용': 'TRUE' }, { id: 't2', '이름': '연습실 무료 이용권', '내용': '연습실 2시간 무료', '유효일수': '30', '사용': 'TRUE' }],
     coupons: [{ id: 'c2', code: 'K7P2QX', typeId: 't2', name: '연습실 무료 이용권', text: '연습실 2시간 무료', student: '학생B', teacher: '선생님A', issued: '20261210', expire: '20261222', status: '사용가능', by: '원장' },
       { id: 'c1', code: 'M3T8AB', typeId: 't1', name: '레슨 1회 추가권', text: '다음 회차 등록 시 레슨 1회 추가', student: '학생F', teacher: '선생님A', issued: '20261201', expire: '20270130', status: '사용함', by: '원장', usedBy: '직원A', usedAt: '12/15 17:20' }] }; },
@@ -2357,7 +2520,7 @@ const Mock = {
   apiConsultSave(o) { return Object.assign({ row: o.row || 99 }, o.f, { '기타내용': [o.f['기타내용'], o.add ? '12/18 원장: ' + o.add : ''].filter(Boolean).join(' / ') }); },
   apiStudentPreview(name, teacher) { return { kind: 'student', preview: true, today: '2026-12-18', me: { name }, lessons: [{ name, teacher, subject: '드럼', status: '수강중', round: '3회', start: '12/1', deadline: '1/10', progress: '2/4', last: '12/15' }],
     myLessons: [{ key: name + '/' + teacher, name, teacher, subject: '드럼', blocks: [{ round: '3회', regDate: '12/1', deadline: '1/10', tab: 's', feedback: '박자 연습 잘 하고 있어요.', lessons: [{ label: '1회', date: '12/8', content: '8비트 복습', confirmed: true }, { label: '2회', date: '12/15', content: '필인 연습', canConfirm: true, row: 23 }, { label: '3회', date: '' }, { label: '4회', date: '' }] }] }],
-    reportGuide: '급한 일(수업 직전 취소·지각, 다침, 위험한 고장 등)은 여기 말고 카카오톡이나 전화로 바로 연락 주세요. 여기 남긴 글은 학원에서 확인하는 대로 답해 드려요.', coupons: [{ id: 'c2', code: 'K7P2QX', name: '연습실 무료 이용권', text: '연습실 2시간 무료로 쓰세요.', issued: '20261210', expire: '20261222', status: '사용가능' }, { id: 'c1', code: 'M3T8AB', name: '레슨 1회 추가권', text: '다음 회차 등록 시 레슨 1회 추가', issued: '20261201', expire: '20270130', status: '사용함', usedAt: '12/15 17:20' }], reports: [{ id: 'r1', at: '12/17 18:02', kind: '연습실', place: '3번방', text: '에어컨 리모컨이 없어요', status: '처리완료', reply: '리모컨 가져다 두었어요.', replyAt: '12/17 18:30' }], events: [], holidays: [{ date: '2026-12-25', name: '크리스마스', off: true }], info: { heading: '안내문 (필독 공지)', items: [{ title: '수업 진행', text: '수업은 4회 단위로 진행됩니다.' }], account: [], phone: '010-3143-4878' }, kakao: '', social: [{ key: 'home', label: '홈페이지', url: '', on: true }] }; },
+    reportGuide: '급한 일(수업 직전 취소·지각, 다침, 위험한 고장 등)은 여기 말고 카카오톡이나 전화로 바로 연락 주세요. 여기 남긴 글은 학원에서 확인하는 대로 답해 드려요.', ensembles: [{ id: 'e1', title: '겨울방학 밴드 합주반', intro: '방학 동안 밴드 합주를 배워요. 마지막 주에 작은 공연을 해요.', when: '1/10~2/28 매주 토요일 오후 3시', place: '합주실', fee: '10만원', due: '20261231', status: '모집중', survey: [{ id: 'q1', label: '희망 파트 (1지망)', type: 'one', options: ['보컬', '기타', '베이스', '드럼', '키보드'], required: true }, { id: 'q4', label: '가능한 요일·시간 (여러 개)', type: 'multi', options: ['평일 저녁', '토요일 오후'], required: true }, { id: 'q5', label: '하고 싶은 장르나 곡', type: 'text', options: [], required: false }], mine: null }, { id: 'e2', title: '봄학기 어쿠스틱 앙상블', intro: '통기타·보컬 중심 앙상블이에요.', when: '3월 개강 예정', fee: '10만원', status: '오픈 예정', survey: [], mine: null }], coupons: [{ id: 'c2', code: 'K7P2QX', name: '연습실 무료 이용권', text: '연습실 2시간 무료로 쓰세요.', issued: '20261210', expire: '20261222', status: '사용가능' }, { id: 'c1', code: 'M3T8AB', name: '레슨 1회 추가권', text: '다음 회차 등록 시 레슨 1회 추가', issued: '20261201', expire: '20270130', status: '사용함', usedAt: '12/15 17:20' }], reports: [{ id: 'r1', at: '12/17 18:02', kind: '연습실', place: '3번방', text: '에어컨 리모컨이 없어요', status: '처리완료', reply: '리모컨 가져다 두었어요.', replyAt: '12/17 18:30' }], events: [], holidays: [{ date: '2026-12-25', name: '크리스마스', off: true }], info: { heading: '안내문 (필독 공지)', items: [{ title: '수업 진행', text: '수업은 4회 단위로 진행됩니다.' }], account: [], phone: '010-3143-4878' }, kakao: '', social: [{ key: 'home', label: '홈페이지', url: '', on: true }] }; },
   apiTeacherDocs(name, month) { const row = (t, c) => ({ time: t, cells: c }); const days = ['월요일', '화요일', '수요일', '목요일', '금요일', '토요일'];
     return { name, canPay: true, sections: [{ label: name + ' 선생님 (드럼)', schedule: { url: 'https://docs.google.com/x', adjust: { days, dates: ['12/14', '12/15', '12/16', '12/17', '12/18', '12/19'], guide: '조정 시간표는 선생님이 직접 업데이트해 주세요.', rows: [row('4:00~5:00', ['학생B', '', '학생F', '', '', '']), row('5:00~6:00', ['', '학생A 입시', '', '', '', ''])] },
       fixed: { days, dates: [], rows: [row('4:00~5:00', ['학생B', '', '학생F', '', '', '']), row('5:00~6:00', ['', '학생A 입시', '', '', '', ''])] }, notes: [['학생C', '12/3', '2월말쯤 복귀']] },
