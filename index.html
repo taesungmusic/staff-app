@@ -1255,11 +1255,10 @@ function roomBox(name) {
     el('span', null, el('span', { class: 'rk free' }), ' 비어 있음 (눌러서 사용 요청)'), el('span', null, el('span', { class: 'rk minex' }), ' 내 레슨 취소'), el('span', null, el('span', { class: 'rk book' }), ' 내가 앱으로 넣은 칸')));
   const idx = d.rooms.map((r, i) => i).filter(i => d.rooms[i].group === g);
   const isToday = !!d0.today && d.date === d0.today;
-  const canBook = d0.canBook && isToday;
+  const canBook = !!d0.canBook;
   const ask = (ti, ri) => canBook ? roomBookForm(name, d, ti, ri) : roomRequestForm(name, d, d.times[ti], d.rooms[ri]);
-  if (d0.canBook) box.appendChild(el('div', { class: 'muted', style: 'font-size:12.5px;margin:0 0 6px;padding:7px 10px;border-radius:8px;background:' + (isToday ? '#eef3fb' : '#f6f5f1') },
-    (staff ? name + ' 선생님 이름으로 넣어져요 (원장 전용). ' : '') + (isToday ? '오늘은 빈 칸을 눌러 예약표에 바로 이름을 넣을 수 있어요. 예약표에 진한 파란색으로 들어가고, 넣은 칸은 오늘 안에 이름을 바꾸거나 지울 수 있어요.'
-            : '예약표에 직접 넣는 건 오늘만 할 수 있어요. 다른 날은 빈 칸을 눌러 학원에 사용 요청을 보내 주세요.')));
+  if (d0.canBook) box.appendChild(el('div', { class: 'muted', style: 'font-size:12.5px;margin:0 0 6px;padding:7px 10px;border-radius:8px;background:#eef3fb' },
+    (staff ? name + ' 선생님 이름으로 넣어져요 (원장 전용). ' : '') + '빈 칸을 눌러 예약표에 바로 이름을 넣을 수 있어요. 예약표에 진한 파란색으로 들어가고, 내가 넣은 칸은 이름을 바꾸거나 지울 수 있어요.'));
   box.appendChild(el('div', { style: 'overflow-x:auto' }, el('table', { class: 'roomt' },
     el('thead', null, el('tr', null, el('th', null, '시간'), idx.map(i => el('th', null, d.rooms[i].name, d.rooms[i].sub ? el('div', { style: 'font-weight:400;font-size:10.5px' }, d.rooms[i].sub) : null)))),
     el('tbody', null, d.times.map((t, ti) => el('tr', null, el('td', { class: 'tm' }, t.replace(/~.*/, '')),
@@ -1297,7 +1296,7 @@ function roomBookForm(name, d, ti, ri, c) {
   const del = edit ? el('button', { class: 'btn ghost', onclick: () => { if (confirm('이 칸의 이름을 지울까요? 칸 색도 원래대로 돌아가요.')) send({ del: true }, del, '지웠어요.'); } }, '지우기') : null;
   const other = edit ? null : el('button', { class: 'btn', onclick: () => { closeModal(); roomRequestForm(name, d, time, room); } }, '학원에 요청만 하기');
   openModal(edit ? '내가 넣은 칸' : '예약표에 이름 넣기', [
-    el('div', null, el('b', null, d.day + ' ' + d.date + ' (오늘) · ' + time + ' · ' + room.name + (room.sub ? ' (' + room.sub + ')' : ''))),
+    el('div', null, el('b', null, d.day + ' ' + d.date + (d.date === S.room[name].today ? ' (오늘)' : '') + ' · ' + time + ' · ' + room.name + (room.sub ? ' (' + room.sub + ')' : ''))),
     el('label', { class: 'flab' }, '이름'), inp,
     el('div', { class: 'muted', style: 'font-size:12px;margin-top:8px' }, '예약표 칸에 이름만 들어가고 진한 파란색으로 칠해져요. 메모는 바뀌지 않아요. 직원 채팅에도 바로 알려져요.')],
     [del, el('div', { class: 'sp' }), other, el('button', { class: 'btn', onclick: closeModal }, '닫기'), save]);
