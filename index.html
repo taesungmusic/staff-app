@@ -412,7 +412,7 @@ function render() {
   const v = { ownerhome: viewOwnerHome, studentedit: viewStudentEdit, teacheredit: viewTeacherEdit,
     spreview: viewStudentPreview,
     tpreview: () => viewPlaceholder('강사 화면', '강사 목록에 선생님을 넣으면 여기에 선생님별 화면이 나와요.', ['원장 → 강사 목록에서 선생님 추가']),
-    formedit: viewFormEdit, consult: viewConsult, reports: viewReports, coupons: viewCoupons, ensemble: viewEnsemble, today: viewToday, chat: () => chatPanel(true), exam: viewExam, calendar: viewCalendar, links: viewLinks, templates: viewTemplates, tasks: viewTasks, checks: viewChecks, students: viewStudents, settings: viewSettings }[S.view] || viewToday;
+    formedit: viewFormEdit, consult: viewConsult, reports: viewReports, coupons: viewCoupons, ensemble: viewEnsemble, tlogs: viewTlogs, today: viewToday, chat: () => chatPanel(true), exam: viewExam, calendar: viewCalendar, links: viewLinks, templates: viewTemplates, tasks: viewTasks, checks: viewChecks, students: viewStudents, settings: viewSettings }[S.view] || viewToday;
   if (String(S.view).indexOf('t:') === 0) { m.appendChild(viewTeacher(S.view.slice(2))); return; }
   if (S.view === 'teachers') { m.appendChild(viewTeachers()); return; }
   m.appendChild(v());
@@ -430,7 +430,7 @@ function viewTeachers() {
   if (!list.length) return viewPlaceholder('강사', '아직 등록된 선생님이 없어요.', ['원장님이 강사 목록에 선생님을 넣으면 여기에 보여요.']);
   if (!S.teacherSel || list.indexOf(S.teacherSel) < 0) S.teacherSel = list[0];
   const wrap = el('div');
-  wrap.appendChild(el('div', { class: 'chips' }, list.map(n => el('button', { class: 'chip' + (n === S.teacherSel ? ' on' : ''), onclick: () => { S.teacherSel = n; S.studentSel = null; render(); } }, n + ' 선생님'))));
+  wrap.appendChild(el('div', { class: 'chips' }, (S.data.me.role !== '선생님' ? [el('button', { class: 'chip', style: 'border-style:dashed', onclick: () => { S.view = 'tlogs'; render(); } }, '전체 근태 기록')] : []).concat(list.map(n => el('button', { class: 'chip' + (n === S.teacherSel ? ' on' : ''), onclick: () => { S.teacherSel = n; S.studentSel = null; render(); } }, n + ' 선생님')))));
   wrap.appendChild(viewTeacher(S.teacherSel));
   return wrap;
 }
@@ -460,9 +460,10 @@ function viewTeacher(name) {
     const d = el('div', null, el('div', { class: 'muted' }, '불러오는 중…')); right.appendChild(d); loadStudent(d);
   } else {
     const canPay = me.role === '원장' || me.role === '선생님';
-    const tabs = [['home', '한눈에'], ['sched', '시간표']].concat(canPay ? [['pay', '급여내역서']] : []);
+    const tabs = [['home', '한눈에'], ['sched', '시간표']].concat(canPay ? [['pay', '급여내역서']] : []).concat(isStaff() && me.role !== '선생님' ? [['tlog', '근태 기록']] : []);
     if (!tabs.some(t => t[0] === S.tTab)) S.tTab = 'home';
     right.appendChild(el('div', { class: 'chips' }, tabs.map(([k, l]) => el('button', { class: 'chip' + (S.tTab === k ? ' on' : ''), onclick: () => { S.tTab = k; render(); } }, l))));
+    if (S.tTab === 'tlog') { right.appendChild(tlogBox(name)); return el('div', { class: 'split' }, left, right); }
     if (S.tTab !== 'home') { right.appendChild(teacherDocsPanel(name, S.tTab)); return el('div', { class: 'split' }, left, right); }
     right.appendChild(el('h2', null, '지금 챙길 것', el('span', { class: 'n' }, alerts.length + '개')));
     if (!alerts.length) right.appendChild(el('div', { class: 'muted', style: 'padding:6px 0 10px' }, '지금 챙길 게 없어요.'));
@@ -555,7 +556,7 @@ function renderNav() {
   }
   // 원장만: 위쪽 큰 묶음(원장·직원·강사·수강생). 직원·강사는 자기 메뉴만 보임
   const GROUPS = { owner: ['원장', [['ownerhome', '원장 공간'], ['formedit', '가입 신청서'], ['studentedit', '수강생 화면'], ['teacheredit', '강사 목록'], ['templates', '안내문구'], ['links', '바로가기'], ['settings', '설정']]], staff: ['직원', staffTabs],
-    teacher: ['강사', teacherList().length ? teacherList().map(n => ['t:' + n, n + ' 선생님']) : [['tpreview', '강사 화면']]], student: ['수강생', [['spreview', '수강생 화면 미리보기']]] };
+    teacher: ['강사', [['tlogs', '근태 기록']].concat(teacherList().length ? teacherList().map(n => ['t:' + n, n + ' 선생님']) : [['tpreview', '강사 화면']])], student: ['수강생', [['spreview', '수강생 화면 미리보기']]] };
   const rb = $('rolebar'); rb.textContent = '';
   const nav = $('nav'); nav.textContent = '';
   const tabBtn = ([k, label, cnt]) => el('button', { class: S.view === k ? 'on' : '', onclick: () => { S.view = k; render(); } }, label, cnt ? el('span', { class: 'cnt' }, cnt) : null);
@@ -1218,6 +1219,74 @@ function studentReport() {
     el('div', { style: 'white-space:pre-wrap;margin-top:4px' }, r.text),
     r.reply ? el('div', { style: 'margin-top:8px;background:#f2f7ef;border-radius:8px;padding:8px 10px' }, el('div', { class: 'muted', style: 'font-size:12px' }, '학원 답변' + (r.replyAt ? ' · ' + r.replyAt : '')), el('div', { style: 'white-space:pre-wrap' }, r.reply)) : null)));
   p.appendChild(list);
+  return p;
+}
+/* ---------- 선생님 근태 기록 (원장·직원만) ---------- */
+const TLOG_KINDS = ['당일 수업 취소', '첫 타임 30분 이상 지각', '첫 타임 레슨 못함', '기타'];
+const TLOG_CLS = { '당일 수업 취소': 'st no', '첫 타임 30분 이상 지각': 'st go', '첫 타임 레슨 못함': 'st no', '기타': 'st' };
+function tlogLoad(cb) { if (S.tlog) return true; api('apiTeacherLogList').then(r => { S.tlog = r.list; render(); }).catch(fail); return false; }
+function tlogForm(r, teacher) {
+  const isNew = !r || !r.id; r = r || {};
+  const d0 = /^\d{8}$/.test(r.date || '') ? r.date.slice(0, 4) + '-' + r.date.slice(4, 6) + '-' + r.date.slice(6) : (() => { const t = todayD(); return t.getFullYear() + '-' + ('0' + (t.getMonth() + 1)).slice(-2) + '-' + ('0' + t.getDate()).slice(-2); })();
+  const date = el('input', { type: 'date', value: d0 });
+  const names = teacherList(); const cur = r.teacher || teacher || '';
+  const tsel = el('select', null, el('option', { value: '' }, '선생님 고르기'), (cur && names.indexOf(cur) < 0 ? [cur] : []).concat(names).map(n => el('option', { value: n, selected: n === cur ? 'selected' : null }, n + ' 선생님')));
+  let kind = r.kind || TLOG_KINDS[0];
+  const kbox = el('div', { class: 'chips' });
+  const drawK = () => { kbox.textContent = ''; TLOG_KINDS.forEach(k => kbox.appendChild(el('button', { class: 'chip' + (k === kind ? ' on' : ''), onclick: () => { kind = k; drawK(); } }, k))); };
+  drawK();
+  const time = el('input', { type: 'text', value: r.time || '', placeholder: '예: 오후 3시 첫 타임 / 40분 늦음', style: 'width:100%' });
+  const studs = el('input', { type: 'text', value: r.students || '', placeholder: '영향받은 학생 (예: 이민지, 유연서)', style: 'width:100%' });
+  const text = el('textarea', { rows: 3, style: 'width:100%', placeholder: '내용·처리 (예: 학생에게 연락함, 12/28 보강 예정)' }, r.text || '');
+  const L = (t, x, w2) => el('div', { class: w2 ? 'w2' : '' }, el('label', { class: 'flab' }, t), x);
+  const save = el('button', { class: 'btn pri', onclick: () => { save.disabled = true;
+    api('apiTeacherLogSave', { id: r.id, date: date.value, teacher: tsel.value, kind, time: time.value, students: studs.value, text: text.value })
+      .then(nr => { S.tlog = S.tlog || []; const i = S.tlog.findIndex(x => x.id === nr.id); if (i >= 0) S.tlog[i] = nr; else S.tlog.unshift(nr); S.tlog.sort((a, b) => String(b.date).localeCompare(String(a.date))); closeModal(); toast('기록했어요.'); render(); })
+      .catch(e => { save.disabled = false; fail(e); }); } }, '저장');
+  openModal(isNew ? '근태 기록하기' : '근태 기록 고치기',
+    [el('div', { class: 'fgrid' }, L('날짜', date), L('선생님', tsel), L('종류', kbox, true), L('시간·상황', time, true), L('영향받은 학생', studs, true), L('내용·처리', text, true)),
+     el('div', { class: 'muted', style: 'font-size:12px;margin-top:8px' }, '원장·직원만 보는 기록이에요. 선생님 화면에는 나오지 않아요.')],
+    [isNew ? null : el('button', { class: 'btn ghost danger', onclick: () => { if (!confirm('이 기록을 지울까요?')) return; api('apiTeacherLogDelete', r.id).then(() => { S.tlog = S.tlog.filter(x => x.id !== r.id); closeModal(); toast('지웠어요.'); render(); }).catch(fail); } }, '지우기'),
+     el('div', { class: 'sp' }), el('button', { class: 'btn', onclick: closeModal }, '닫기'), save]);
+}
+function tlogRow(r, showTeacher) {
+  return el('div', { class: 'srow', style: 'cursor:pointer;align-items:flex-start', onclick: () => tlogForm(r) },
+    el('span', null, el('b', null, ymdShow(r.date)), ' ', showTeacher ? el('span', null, r.teacher + ' 선생님 ') : null, el('span', { class: TLOG_CLS[r.kind] || 'st' }, r.kind),
+      (r.time || r.students || r.text) ? el('div', { class: 'muted', style: 'font-size:12.5px;margin-top:2px;white-space:pre-wrap' }, [r.time, r.students && '학생: ' + r.students, r.text].filter(Boolean).join(' · ')) : null),
+    el('small', null, r.by + (r.editBy ? ' (고침 ' + r.editBy + ')' : '')));
+}
+function tlogBox(name) {
+  const box = el('div');
+  if (!tlogLoad()) { box.appendChild(el('div', { class: 'muted' }, '불러오는 중…')); return box; }
+  const list = S.tlog.filter(r => sameT(r.teacher, name));
+  const ym = ymdOf(todayD()).slice(0, 6);
+  box.appendChild(el('div', { class: 'toolbar' }, el('h2', { style: 'margin:0;font-size:15px' }, '근태 기록'), el('div', { class: 'sp' }), el('button', { class: 'btn pri', onclick: () => tlogForm(null, name) }, '+ 기록하기')));
+  box.appendChild(el('div', { class: 'muted', style: 'font-size:12.5px;margin:4px 0 8px' }, '이번 달 ' + list.filter(r => String(r.date).slice(0, 6) === ym).length + '건 · 전체 ' + list.length + '건 · 원장·직원만 보여요'));
+  if (!list.length) box.appendChild(el('div', { class: 'empty' }, '기록이 없어요.'));
+  list.forEach(r => box.appendChild(tlogRow(r, false)));
+  return box;
+}
+function viewTlogs() {
+  const p = el('div');
+  if (!tlogLoad()) { p.appendChild(el('div', { class: 'panel' }, el('div', { class: 'empty' }, '불러오는 중…'))); return p; }
+  const months = Array.from(new Set(S.tlog.map(r => String(r.date).slice(0, 6)).concat([ymdOf(todayD()).slice(0, 6)]))).sort().reverse();
+  const m = S.tlogM || months[0], t = S.tlogT || '';
+  const msel = el('select', { onchange: e => { S.tlogM = e.target.value; render(); } }, [el('option', { value: 'all', selected: m === 'all' ? 'selected' : null }, '전체 기간')].concat(months.map(x => el('option', { value: x, selected: x === m ? 'selected' : null }, x.slice(0, 4) + '년 ' + (+x.slice(4)) + '월'))));
+  const tsel = el('select', { onchange: e => { S.tlogT = e.target.value; render(); } }, [el('option', { value: '' }, '모든 선생님')].concat(Array.from(new Set(teacherList().concat(S.tlog.map(r => r.teacher)))).map(n => el('option', { value: n, selected: n === t ? 'selected' : null }, n + ' 선생님'))));
+  const list = S.tlog.filter(r => (m === 'all' || String(r.date).slice(0, 6) === m) && (!t || sameT(r.teacher, t)));
+  const panel = el('div', { class: 'panel' },
+    el('div', { class: 'toolbar' }, el('h2', { style: 'margin:0' }, '선생님 근태 기록'), el('div', { class: 'sp' }), msel, tsel,
+      el('a', { style: 'cursor:pointer;color:var(--sub);font-size:12.5px', onclick: () => { S.tlog = null; render(); } }, '새로고침'),
+      el('button', { class: 'btn pri', onclick: () => tlogForm(null, t) }, '+ 기록하기')),
+    el('p', { class: 'muted', style: 'margin-top:-4px' }, '당일 수업 취소, 첫 타임 30분 이상 지각, 첫 타임 레슨 못함 등을 남겨요. 원장·직원만 보고, 선생님 화면에는 나오지 않아요.'));
+  const by = {}; list.forEach(r => { by[r.teacher] = by[r.teacher] || {}; by[r.teacher][r.kind] = (by[r.teacher][r.kind] || 0) + 1; });
+  const names = Object.keys(by).sort((a, b) => Object.values(by[b]).reduce((x, y) => x + y, 0) - Object.values(by[a]).reduce((x, y) => x + y, 0));
+  if (names.length) panel.appendChild(el('div', { style: 'overflow-x:auto;margin:6px 0 14px' }, el('table', null,
+    el('thead', null, el('tr', null, el('th', null, '선생님'), TLOG_KINDS.map(k => el('th', null, k)), el('th', null, '합계'))),
+    el('tbody', null, names.map(n => el('tr', null, el('td', null, n), TLOG_KINDS.map(k => el('td', null, by[n][k] || '')), el('td', null, el('b', null, Object.values(by[n]).reduce((x, y) => x + y, 0)))))))));
+  if (!list.length) panel.appendChild(el('div', { class: 'empty' }, '이 기간에 기록이 없어요.'));
+  list.forEach(r => panel.appendChild(tlogRow(r, true)));
+  p.appendChild(panel);
   return p;
 }
 /* ---------- 앙상블(합주) ---------- */
@@ -2511,6 +2580,9 @@ const Mock = {
   apiSaveFormConfig(c) { return c; },
   apiSaveTeacherList(l) { return l.join(', '); },
   apiRevokeSessions() { return true; },
+  apiTeacherLogList() { return { kinds: [], list: [{ id: 'l2', date: '20261217', teacher: '선생님A', kind: '첫 타임 30분 이상 지각', time: '오후 3시 첫 타임 · 40분 늦음', students: '학생B', text: '학생에게 연락함, 다음 주 10분 추가', by: '원장', at: '12/17 15:50' }, { id: 'l1', date: '20261203', teacher: '원장', kind: '당일 수업 취소', time: '오후 5시~8시', students: '학생A', text: '보강 12/6', by: '직원A', at: '12/3 13:00' }] }; },
+  apiTeacherLogSave(o) { return { id: o.id || 'n' + Date.now(), date: o.date.replace(/-/g, ''), teacher: o.teacher, kind: o.kind, time: o.time, students: o.students, text: o.text, by: '원장' }; },
+  apiTeacherLogDelete() { return true; },
   apiConsultList() { return { url: 'https://docs.google.com/spreadsheets/d/x', opts: { '상담온경로': ['카톡', '네이버 톡톡', '전화', '직접 방문', '인스타 DM', '문자', '기타'], '알게된경로': ['오픈채팅', '네이버', '인스타', '블로그', '지인 소개', '간판/방문', '기존 수강생', '기타'], '수강과목': ['보컬', '피아노', '기타', '베이스', '드럼'], '클래스': ['취미', '전문', '입시', '그룹'], '담당선생님': ['선생님A', '선생님B'], '상태': ['상담예약', '상담중', '체험예정', '등록확정', '보류', '미등록'], '성별': ['남', '여'] },
     rows: [{ row: 10, '문의날짜': '12/23', '이름': '', '연락처': '010-0000-1111', '상담온경로': '전화', '수강과목': '기타', '클래스': '취미', '상태': '', '기타내용': '초5 기타 취미 아이와 상의후 방문 예정 상담자 원장' },
       { row: 9, '문의날짜': '12/18 (금)', '이름': '학생K', '연락처': '010-0000-2222', '상담온경로': '전화', '수강과목': '베이스', '클래스': '취미', '담당선생님': '선생님A', '상태': '등록확정', '첫수업일': '12/23', '수강료': '18만원' },
