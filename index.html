@@ -189,6 +189,7 @@
 .st.ok{background:#e3f4e8;color:#1e8449}.st.no{background:#fbe5e1;color:#b03a2e}.st.go{background:#efe6f6;color:#6c3483}
 .exsec{margin-top:18px}.exsec h3{display:flex;align-items:center;gap:8px;font-size:15px;margin:0 0 6px}
 .exsec table td,.exsec table th{padding:8px 6px;font-size:13.5px}
+label.blk{display:block;font-size:12.5px;color:var(--sub);margin:10px 0 4px}
 .fgrid{display:grid;grid-template-columns:1fr 1fr;gap:4px 12px}.fgrid .w2{grid-column:1/-1}
 @media (max-width:760px){.fgrid{grid-template-columns:1fr}}
 .chat .clist{height:380px;overflow-y:auto;background:#f7f6f2;border-radius:10px;padding:10px;display:flex;flex-direction:column;gap:8px}
@@ -396,7 +397,7 @@ function render() {
   const v = { ownerhome: viewOwnerHome, studentedit: viewStudentEdit, teacheredit: viewTeacherEdit,
     spreview: viewStudentPreview,
     tpreview: () => viewPlaceholder('강사 화면', '강사 목록에 선생님을 넣으면 여기에 선생님별 화면이 나와요.', ['원장 → 강사 목록에서 선생님 추가']),
-    formedit: viewFormEdit, consult: viewConsult, reports: viewReports, today: viewToday, chat: () => chatPanel(true), exam: viewExam, calendar: viewCalendar, links: viewLinks, templates: viewTemplates, tasks: viewTasks, checks: viewChecks, students: viewStudents, settings: viewSettings }[S.view] || viewToday;
+    formedit: viewFormEdit, consult: viewConsult, reports: viewReports, coupons: viewCoupons, today: viewToday, chat: () => chatPanel(true), exam: viewExam, calendar: viewCalendar, links: viewLinks, templates: viewTemplates, tasks: viewTasks, checks: viewChecks, students: viewStudents, settings: viewSettings }[S.view] || viewToday;
   if (String(S.view).indexOf('t:') === 0) { m.appendChild(viewTeacher(S.view.slice(2))); return; }
   if (S.view === 'teachers') { m.appendChild(viewTeachers()); return; }
   m.appendChild(v());
@@ -529,7 +530,7 @@ function payView(p, name, reload) {
 function renderNav() {
   const open = allAlerts().filter(a => !a.done && a.level === 'high').length + ((isStaff() && S.data.applies) ? S.data.applies.length : 0);
   const staffTabs = [['today', '오늘 챙길 것', open]];
-  if (isStaff()) staffTabs.push(['chat', '채팅', chatUnread()], ['consult', '상담'], ['reports', '수강생 알림', S.data.reportsOpen || 0]);
+  if (isStaff()) staffTabs.push(['chat', '채팅', chatUnread()], ['consult', '상담'], ['reports', '수강생 알림', S.data.reportsOpen || 0], ['coupons', '쿠폰']);
   staffTabs.push(['calendar', '달력'], ['tasks', '업무'], ['checks', '정기 점검'], ['students', '수강생']);
   if (isStaff()) staffTabs.push(['exam', '입시'], ['templates', '안내문구'], ['links', '바로가기']);
   if (S.data.me.role === '직원') staffTabs.push(['teachers', '강사']);
@@ -937,13 +938,13 @@ function viewStudentPreview() {
     api('apiStudentPreview', sel.name, sel.teacher).then(d => { if (S.spv.sel !== sel) return; S.spv.data = d; render(); }).catch(fail);
   } else {
     const d = S.spv.data;
-    const tabs = [['mylesson', '내 레슨'], ['schedule', '학원 일정'], ['notice', '안내문'], ['report', '학원에 알리기']];
+    const tabs = [['mylesson', '내 레슨'], ['schedule', '일정'], ['notice', '안내문'], ['coupon', '쿠폰함'], ['report', '학원에 알리기']];
     bar.appendChild(el('div', { style: 'display:flex;gap:6px;flex-wrap:wrap' }, tabs.map(([k, l]) => el('button', {
       style: 'border:0;border-radius:8px;padding:6px 10px;cursor:pointer;font-weight:600;' + (S.spv.tab === k ? 'background:#3a3935;color:#fff' : 'background:transparent;color:#ccc'),
       onclick: () => { S.spv.tab = k; render(); } }, l))));
     const keep = { data: S.data, my: S.myLessons, pv: S.previewStu };
     S.data = d; S.myLessons = d.myLessons || []; S.previewStu = true;
-    try { body.appendChild(S.spv.tab === 'schedule' ? studentSchedule() : S.spv.tab === 'notice' ? studentNotice() : S.spv.tab === 'report' ? studentReport() : studentLessons()); if (S.spv.tab !== 'report') body.appendChild(studentContact()); }
+    try { body.appendChild(S.spv.tab === 'schedule' ? studentSchedule() : S.spv.tab === 'notice' ? studentNotice() : S.spv.tab === 'report' ? studentReport() : S.spv.tab === 'coupon' ? studentCoupons() : studentLessons()); if (S.spv.tab !== 'report') body.appendChild(studentContact()); }
     finally { S.data = keep.data; S.myLessons = keep.my; S.previewStu = keep.pv; }
   }
   return el('div', { class: 'split' }, left, right);
@@ -1077,15 +1078,15 @@ function formEditor(cfg, info) {
 function renderStudent() {
   $('rolebar').style.display = 'none';
   const bs = document.querySelector('header .brand span'); if (bs) bs.textContent = '태성실용음악학원';
-  const tabs = [['mylesson', '내 레슨'], ['schedule', '학원 일정'], ['notice', '안내문'], ['report', '학원에 알리기']];
-  if (['mylesson', 'schedule', 'notice', 'report'].indexOf(S.view) < 0) S.view = 'mylesson';
+  const tabs = [['mylesson', '내 레슨'], ['schedule', '일정'], ['notice', '안내문'], ['coupon', '쿠폰함'], ['report', '학원에 알리기']];
+  if (['mylesson', 'schedule', 'notice', 'coupon', 'report'].indexOf(S.view) < 0) S.view = 'mylesson';
   const nav = $('nav'); nav.textContent = '';
   tabs.forEach(([k, label]) => nav.appendChild(el('button', { class: S.view === k ? 'on' : '', onclick: () => { S.view = k; render(); } }, label)));
   const meta = $('meta'); meta.textContent = '';
   meta.appendChild(el('div', null, el('b', null, S.data.me.name),
     PREVIEW ? null : el('button', { class: 'out', onclick: () => { if (confirm('로그아웃할까요?')) { signOut(); S.data = null; showLogin(); } } }, '로그아웃')));
   const m = $('main'); m.textContent = '';
-  m.appendChild(S.view === 'schedule' ? studentSchedule() : S.view === 'notice' ? studentNotice() : S.view === 'report' ? studentReport() : studentLessons());
+  m.appendChild(S.view === 'schedule' ? studentSchedule() : S.view === 'notice' ? studentNotice() : S.view === 'report' ? studentReport() : S.view === 'coupon' ? studentCoupons() : studentLessons());
   if (S.view !== 'report') m.appendChild(studentContact());
 }
 function studentLessons() {
@@ -1203,6 +1204,133 @@ function studentReport() {
     r.reply ? el('div', { style: 'margin-top:8px;background:#f2f7ef;border-radius:8px;padding:8px 10px' }, el('div', { class: 'muted', style: 'font-size:12px' }, '학원 답변' + (r.replyAt ? ' · ' + r.replyAt : '')), el('div', { style: 'white-space:pre-wrap' }, r.reply)) : null)));
   p.appendChild(list);
   return p;
+}
+/* ---------- 쿠폰 ---------- */
+function ymdShow(v) { v = String(v || ''); return /^\d{8}$/.test(v) ? (+v.slice(0, 4)) + '.' + (+v.slice(4, 6)) + '.' + (+v.slice(6)) : v; }
+function ymdOf(d) { return d.getFullYear() + ('0' + (d.getMonth() + 1)).slice(-2) + ('0' + d.getDate()).slice(-2); }
+function ymdLeft(v) { if (!/^\d{8}$/.test(String(v || ''))) return null; const d = new Date(+v.slice(0, 4), +v.slice(4, 6) - 1, +v.slice(6)); return Math.round((d - todayD()) / 86400000); }
+const CP_ST = { '사용가능': 'st go', '사용함': 'st ok', '만료': 'st no', '취소': 'st no' };
+function couponCard(c, staff) {
+  const left = ymdLeft(c.expire);
+  const soon = c.status === '사용가능' && left != null && left <= 7;
+  const useBtn = act => el('button', { class: 'btn' + (act === 'use' ? ' ok' : act === 'cancel' ? ' ghost danger' : ' ghost'), onclick: () => {
+    if (act === 'cancel' && !confirm(c.student + ' 학생의 "' + c.name + '" 쿠폰 발급을 취소할까요?')) return;
+    api('apiCouponUse', c.id, act).then(nc => { Object.assign(c, nc); toast(act === 'use' ? '사용 처리했어요.' : act === 'undo' ? '사용 전으로 되돌렸어요.' : '발급을 취소했어요.'); render(); }).catch(fail);
+  } }, act === 'use' ? '사용함' : act === 'undo' ? '되돌리기' : '발급 취소');
+  return el('div', { style: 'border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin-bottom:10px;background:' + (c.status === '사용가능' ? '#fffdf6' : 'var(--card,#fff)') + ';' + (c.status === '사용가능' ? '' : 'opacity:.75') },
+    el('div', { style: 'display:flex;gap:8px;align-items:center;flex-wrap:wrap' }, el('b', { style: 'font-size:15.5px' }, c.name), el('div', { style: 'flex:1' }), el('span', { class: CP_ST[c.status] || 'st' }, c.status)),
+    c.text ? el('div', { style: 'margin-top:4px;white-space:pre-wrap' }, c.text) : null,
+    el('div', { class: 'muted', style: 'font-size:12.5px;margin-top:6px' },
+      [staff ? c.student + (c.teacher ? ' (' + c.teacher + ')' : '') : null, '받은 날 ' + ymdShow(c.issued),
+        c.expire ? '사용 기한 ' + ymdShow(c.expire) + (c.status === '사용가능' && left != null ? (left >= 0 ? ' (D-' + left + ')' : '') : '') : '기한 없음',
+        '쿠폰 번호 ' + c.code, staff && c.by ? '발급 ' + c.by : null, c.usedAt ? (c.status === '취소' ? '취소 ' : '사용 ') + c.usedAt + (c.usedBy ? ' ' + c.usedBy : '') : null, staff && c.memo ? c.memo : null].filter(Boolean).join(' · ')),
+    soon ? el('div', { style: 'color:#b45309;font-size:12.5px;margin-top:4px;font-weight:600' }, '곧 기한이 끝나요') : null,
+    staff ? el('div', { class: 'acts', style: 'justify-content:flex-start;margin-top:8px' },
+      c.status === '사용가능' ? useBtn('use') : null, c.status === '사용함' ? useBtn('undo') : null, c.status === '사용가능' ? useBtn('cancel') : null) : null);
+}
+function studentCoupons() {
+  const list = S.data.coupons || [];
+  const live = list.filter(c => c.status === '사용가능'), past = list.filter(c => c.status !== '사용가능');
+  const p = el('div', { class: 'stack' });
+  p.appendChild(el('div', { class: 'panel' }, el('h2', null, '쿠폰함', el('span', { class: 'n' }, '쓸 수 있는 쿠폰 ' + live.length + '장')),
+    el('div', { class: 'muted', style: 'font-size:13px;margin-bottom:10px' }, '쿠폰을 쓰려면 학원 데스크에서 이 화면을 보여 주세요. 학원에서 사용 처리해 드려요.'),
+    live.length ? live.map(c => couponCard(c, false)) : el('div', { class: 'empty' }, '지금 쓸 수 있는 쿠폰이 없어요.')));
+  if (past.length) p.appendChild(el('div', { class: 'panel' }, el('h2', null, '지난 쿠폰'), past.map(c => couponCard(c, false))));
+  return p;
+}
+function viewCoupons() {
+  const p = el('div');
+  if (!S.cp) { p.appendChild(el('div', { class: 'panel' }, el('div', { class: 'empty' }, '불러오는 중…'))); api('apiCouponData').then(r => { S.cp = r; render(); }).catch(fail); return p; }
+  const tab = S.cpTab || 'list';
+  const head = el('div', { class: 'toolbar' }, el('h2', { style: 'margin:0' }, '쿠폰'), el('div', { class: 'sp' }),
+    el('a', { style: 'cursor:pointer;color:var(--sub);font-size:12.5px', onclick: () => { S.cp = null; render(); } }, '새로고침'));
+  const tabs = el('div', { class: 'chips' }, [['list', '발급된 쿠폰'], ['issue', '쿠폰 주기'], ['types', '쿠폰 종류 (' + S.cp.types.length + ')']].map(([k, l]) =>
+    el('button', { class: 'chip' + (tab === k ? ' on' : ''), onclick: () => { S.cpTab = k; render(); } }, l)));
+  const panel = el('div', { class: 'panel' }, head, tabs);
+  if (tab === 'types') panel.appendChild(couponTypesBox());
+  else if (tab === 'issue') panel.appendChild(couponIssueBox());
+  else panel.appendChild(couponListBox());
+  p.appendChild(panel);
+  return p;
+}
+function couponListBox() {
+  const f = S.cpFilter || '사용가능', q = (S.cpQ || '').trim();
+  const all = S.cp.coupons;
+  const G = { '사용가능': c => c.status === '사용가능', '사용함': c => c.status === '사용함', '만료·취소': c => c.status === '만료' || c.status === '취소', '전체': () => true };
+  const list = all.filter(G[f]).filter(c => !q || (c.student + c.name + c.code + c.teacher).toUpperCase().indexOf(q.toUpperCase()) >= 0);
+  const box = el('div');
+  box.appendChild(el('div', { class: 'toolbar', style: 'margin-top:6px' },
+    el('div', { class: 'chips', style: 'margin:0' }, Object.keys(G).map(k => el('button', { class: 'chip' + (f === k ? ' on' : ''), onclick: () => { S.cpFilter = k; render(); } }, k, ' ', el('b', null, all.filter(G[k]).length)))),
+    el('div', { class: 'sp' }),
+    el('input', { type: 'text', id: 'cpSearch', placeholder: '학생 이름·쿠폰 번호', value: S.cpQ || '', oninput: e => { S.cpQ = e.target.value; clearTimeout(couponListBox._t); couponListBox._t = setTimeout(() => { render(); const i = document.querySelector('#cpSearch'); if (i) { i.focus(); i.setSelectionRange(i.value.length, i.value.length); } }, 250); } })));
+  box.appendChild(el('div', { class: 'muted', style: 'font-size:12.5px;margin:6px 0 10px' }, '수강생이 데스크에서 쿠폰을 보여 주면, 이름이나 쿠폰 번호로 찾아서 "사용함"을 눌러 주세요.'));
+  if (!list.length) box.appendChild(el('div', { class: 'empty' }, all.length ? '없어요.' : '아직 발급한 쿠폰이 없어요. "쿠폰 종류"를 만들고 "쿠폰 주기"로 발급해 보세요.'));
+  list.slice(0, 200).forEach(c => box.appendChild(couponCard(c, true)));
+  return box;
+}
+function couponTypesBox() {
+  const box = el('div', { style: 'margin-top:8px' });
+  const form = (t) => {
+    t = t || {};
+    const name = el('input', { type: 'text', value: t['이름'] || '', placeholder: '예: 레슨 1회 추가권', style: 'width:100%' });
+    const text = el('textarea', { rows: 2, style: 'width:100%', placeholder: '예: 다음 회차 등록 시 레슨 1회를 추가로 드려요.' }, t['내용'] || '');
+    const days = el('input', { type: 'number', min: 0, value: t['유효일수'] || '60', style: 'width:120px' });
+    openModal(t.id ? '쿠폰 종류 고치기' : '새 쿠폰 종류', [el('label', null, '쿠폰 이름'), name, el('label', null, '내용 (수강생에게 보여요)'), text,
+      el('label', null, '사용 기한 (받은 날부터 며칠, 0이면 기한 없음)'), days],
+      [el('div', { class: 'sp' }), el('button', { class: 'btn', onclick: closeModal }, '닫기'), el('button', { class: 'btn pri', onclick: () => {
+        api('apiCouponTypeSave', { id: t.id, name: name.value, text: text.value, days: days.value }).then(nt => {
+          const i = S.cp.types.findIndex(x => x.id === nt.id); if (i >= 0) S.cp.types[i] = nt; else S.cp.types.push(nt); closeModal(); toast('저장했어요.'); render(); }).catch(fail);
+      } }, '저장')]);
+  };
+  box.appendChild(el('div', { class: 'toolbar' }, el('div', { class: 'muted', style: 'font-size:12.5px' }, '원장·직원 모두 만들고 고칠 수 있어요. 이미 발급한 쿠폰은 발급할 때 내용 그대로 남아요.'), el('div', { class: 'sp' }),
+    el('button', { class: 'btn pri', onclick: () => form() }, '+ 쿠폰 종류 만들기')));
+  if (!S.cp.types.length) box.appendChild(el('div', { class: 'empty' }, '아직 쿠폰 종류가 없어요. 예: 레슨 1회 추가권, 연습실 무료 이용권, 드럼스틱 증정권'));
+  S.cp.types.forEach(t => box.appendChild(el('div', { class: 'srow', style: 'cursor:default;align-items:center' },
+    el('span', null, el('b', null, t['이름']), el('div', { class: 'muted', style: 'font-size:12.5px' }, (t['내용'] || '') + ' · ' + (+t['유효일수'] ? '기한 ' + t['유효일수'] + '일' : '기한 없음') + ' · 발급 ' + S.cp.coupons.filter(c => c.typeId === t.id).length + '장')),
+    el('span', null, el('button', { class: 'btn ghost', onclick: () => { S.cpTab = 'issue'; S.cpType = t.id; render(); } }, '이 쿠폰 주기'),
+      el('button', { class: 'btn ghost', onclick: () => form(t) }, '고치기'),
+      el('button', { class: 'btn ghost danger', onclick: () => { if (!confirm('"' + t['이름'] + '" 종류를 목록에서 뺄까요? (이미 준 쿠폰은 그대로예요)')) return;
+        api('apiCouponTypeSave', { id: t.id, remove: true }).then(() => { S.cp.types = S.cp.types.filter(x => x.id !== t.id); render(); }).catch(fail); } }, '빼기')))));
+  return box;
+}
+function couponIssueBox() {
+  const box = el('div', { style: 'margin-top:8px' });
+  if (!S.cp.types.length) { box.appendChild(el('div', { class: 'empty' }, '먼저 "쿠폰 종류"에서 쿠폰을 하나 만들어 주세요.')); return box; }
+  S.cpPick = S.cpPick || {};
+  const typeSel = el('select', { onchange: e => { S.cpType = e.target.value; drawExp(); } }, S.cp.types.map(t => el('option', { value: t.id, selected: t.id === S.cpType ? 'selected' : null }, t['이름'])));
+  if (!S.cpType || !S.cp.types.some(t => t.id === S.cpType)) S.cpType = S.cp.types[0].id;
+  const exp = el('input', { type: 'date' });
+  const drawExp = () => { const t = S.cp.types.find(x => x.id === S.cpType) || {}; const d = +t['유효일수'] || 0; if (d) { const x = new Date(todayD().getTime() + d * 86400000); exp.value = x.getFullYear() + '-' + ('0' + (x.getMonth() + 1)).slice(-2) + '-' + ('0' + x.getDate()).slice(-2); } else exp.value = ''; };
+  drawExp();
+  const memo = el('input', { type: 'text', placeholder: '메모 (선택, 예: 12월 정기공연 참가)', style: 'width:100%' });
+  const q = el('input', { type: 'text', placeholder: '학생 이름 찾기', value: S.cpPickQ || '', oninput: e => { S.cpPickQ = e.target.value; drawList(); } });
+  const listBox = el('div', { class: 'list', style: 'max-height:46vh;overflow:auto;margin-top:6px' });
+  const picked = el('div', { class: 'chips', style: 'margin-top:8px' });
+  const key = x => x.name + '/' + x.teacher;
+  function drawPicked() { picked.textContent = ''; const ks = Object.keys(S.cpPick);
+    if (!ks.length) picked.appendChild(el('span', { class: 'muted', style: 'font-size:12.5px' }, '아래에서 학생을 눌러 고르세요. 여러 명 고를 수 있어요.'));
+    ks.forEach(k => picked.appendChild(el('button', { class: 'chip on', onclick: () => { delete S.cpPick[k]; drawPicked(); drawList(); } }, S.cpPick[k].name + ' ✕'))); }
+  function drawList() { listBox.textContent = ''; const qq = (S.cpPickQ || '').trim();
+    S.data.students.filter(x => !qq || x.name.indexOf(qq) >= 0).sort((a, b) => a.name.localeCompare(b.name, 'ko')).slice(0, 150).forEach(x => {
+      const on = !!S.cpPick[key(x)];
+      listBox.appendChild(el('div', { class: 'srow' + (on ? ' on' : ''), onclick: () => { if (on) delete S.cpPick[key(x)]; else S.cpPick[key(x)] = { name: x.name, teacher: x.teacher }; drawPicked(); drawList(); } },
+        el('span', null, (on ? '✓ ' : '') + x.name), el('small', null, x.teacher + ' · ' + x.subject))); }); }
+  drawPicked(); drawList();
+  const go = el('button', { class: 'btn pri', onclick: () => {
+    const studs = Object.values(S.cpPick); if (!studs.length) return toast('학생을 골라 주세요.', true);
+    const t = S.cp.types.find(x => x.id === S.cpType);
+    if (!confirm(studs.length + '명에게 "' + t['이름'] + '" 쿠폰을 줄까요?')) return;
+    go.disabled = true;
+    api('apiCouponIssue', { typeId: S.cpType, students: studs, expire: exp.value, memo: memo.value }).then(r => {
+      S.cp.coupons = r.concat(S.cp.coupons); S.cpPick = {}; S.cpTab = 'list'; S.cpFilter = '사용가능'; toast(r.length + '명에게 쿠폰을 줬어요.'); render(); })
+      .catch(e => { go.disabled = false; fail(e); });
+  } }, '쿠폰 주기');
+  box.appendChild(el('div', { class: 'fgrid' }, el('div', null, el('label', { class: 'blk' }, '쿠폰 종류'), typeSel), el('div', null, el('label', { class: 'blk' }, '사용 기한 (비우면 기한 없음)'), exp),
+    el('div', { class: 'w2' }, el('label', { class: 'blk' }, '메모'), memo)));
+  box.appendChild(el('h3', { style: 'margin:14px 0 4px' }, '받을 학생'));
+  box.appendChild(picked); box.appendChild(el('div', { style: 'margin-top:8px' }, q)); box.appendChild(listBox);
+  box.appendChild(el('div', { class: 'toolbar', style: 'margin-top:10px' }, el('div', { class: 'sp' }), go));
+  return box;
 }
 /* ---------- 직원: 수강생 알림함 ---------- */
 function viewReports() {
@@ -2219,11 +2347,17 @@ const Mock = {
   apiStudentReport(o) { return { id: 'r' + Date.now(), at: '12/18 14:00', kind: o.kind, place: o.place, text: o.text, status: '접수', reply: '' }; },
   apiReportList() { return { kinds: [], list: [{ id: 'r2', '일시': '12/18 13:10', '작성자': '학생B 어머님', '학생': '학생B', '종류': '시설·악기 고장', '장소': '8번방', '내용': '8번방 드럼 하이햇 스탠드가 고정이 안 돼요.', '상태': '접수', '답변': '' },
     { id: 'r1', '일시': '12/17 18:02', '작성자': '학생F', '학생': '학생F', '종류': '연습실', '장소': '3번방', '내용': '에어컨 리모컨이 없어요', '상태': '처리완료', '답변': '리모컨 가져다 두었어요.', '답변자': '원장', '답변일시': '12/17 18:30' }] }; },
+  apiCouponData() { return { today: '20261218', types: [{ id: 't1', '이름': '레슨 1회 추가권', '내용': '다음 회차 등록 시 레슨 1회를 추가로 드려요.', '유효일수': '60', '사용': 'TRUE' }, { id: 't2', '이름': '연습실 무료 이용권', '내용': '연습실 2시간 무료', '유효일수': '30', '사용': 'TRUE' }],
+    coupons: [{ id: 'c2', code: 'K7P2QX', typeId: 't2', name: '연습실 무료 이용권', text: '연습실 2시간 무료', student: '학생B', teacher: '선생님A', issued: '20261210', expire: '20261222', status: '사용가능', by: '원장' },
+      { id: 'c1', code: 'M3T8AB', typeId: 't1', name: '레슨 1회 추가권', text: '다음 회차 등록 시 레슨 1회 추가', student: '학생F', teacher: '선생님A', issued: '20261201', expire: '20270130', status: '사용함', by: '원장', usedBy: '직원A', usedAt: '12/15 17:20' }] }; },
+  apiCouponTypeSave(t) { return t.remove ? {} : { id: t.id || 't' + Date.now(), '이름': t.name, '내용': t.text, '유효일수': String(t.days), '사용': 'TRUE' }; },
+  apiCouponIssue(o) { return o.students.map((x, i) => ({ id: 'n' + i + Date.now(), code: 'NEW00' + i, typeId: o.typeId, name: '레슨 1회 추가권', text: '', student: x.name, teacher: x.teacher, issued: '20261218', expire: (o.expire || '').replace(/-/g, ''), status: '사용가능', by: '원장', memo: o.memo })); },
+  apiCouponUse(id, act) { return act === 'use' ? { status: '사용함', usedBy: '원장', usedAt: '12/18 14:10' } : act === 'undo' ? { status: '사용가능', usedBy: '', usedAt: '' } : { status: '취소', usedAt: '12/18 14:10' }; },
   apiReportReply(id, reply, st) { return { '상태': st, '답변': reply, '답변자': '원장', '답변일시': '12/18 14:05' }; },
   apiConsultSave(o) { return Object.assign({ row: o.row || 99 }, o.f, { '기타내용': [o.f['기타내용'], o.add ? '12/18 원장: ' + o.add : ''].filter(Boolean).join(' / ') }); },
   apiStudentPreview(name, teacher) { return { kind: 'student', preview: true, today: '2026-12-18', me: { name }, lessons: [{ name, teacher, subject: '드럼', status: '수강중', round: '3회', start: '12/1', deadline: '1/10', progress: '2/4', last: '12/15' }],
     myLessons: [{ key: name + '/' + teacher, name, teacher, subject: '드럼', blocks: [{ round: '3회', regDate: '12/1', deadline: '1/10', tab: 's', feedback: '박자 연습 잘 하고 있어요.', lessons: [{ label: '1회', date: '12/8', content: '8비트 복습', confirmed: true }, { label: '2회', date: '12/15', content: '필인 연습', canConfirm: true, row: 23 }, { label: '3회', date: '' }, { label: '4회', date: '' }] }] }],
-    reportGuide: '급한 일(수업 직전 취소·지각, 다침, 위험한 고장 등)은 여기 말고 카카오톡이나 전화로 바로 연락 주세요. 여기 남긴 글은 학원에서 확인하는 대로 답해 드려요.', reports: [{ id: 'r1', at: '12/17 18:02', kind: '연습실', place: '3번방', text: '에어컨 리모컨이 없어요', status: '처리완료', reply: '리모컨 가져다 두었어요.', replyAt: '12/17 18:30' }], events: [], holidays: [{ date: '2026-12-25', name: '크리스마스', off: true }], info: { heading: '안내문 (필독 공지)', items: [{ title: '수업 진행', text: '수업은 4회 단위로 진행됩니다.' }], account: [], phone: '010-3143-4878' }, kakao: '', social: [{ key: 'home', label: '홈페이지', url: '', on: true }] }; },
+    reportGuide: '급한 일(수업 직전 취소·지각, 다침, 위험한 고장 등)은 여기 말고 카카오톡이나 전화로 바로 연락 주세요. 여기 남긴 글은 학원에서 확인하는 대로 답해 드려요.', coupons: [{ id: 'c2', code: 'K7P2QX', name: '연습실 무료 이용권', text: '연습실 2시간 무료로 쓰세요.', issued: '20261210', expire: '20261222', status: '사용가능' }, { id: 'c1', code: 'M3T8AB', name: '레슨 1회 추가권', text: '다음 회차 등록 시 레슨 1회 추가', issued: '20261201', expire: '20270130', status: '사용함', usedAt: '12/15 17:20' }], reports: [{ id: 'r1', at: '12/17 18:02', kind: '연습실', place: '3번방', text: '에어컨 리모컨이 없어요', status: '처리완료', reply: '리모컨 가져다 두었어요.', replyAt: '12/17 18:30' }], events: [], holidays: [{ date: '2026-12-25', name: '크리스마스', off: true }], info: { heading: '안내문 (필독 공지)', items: [{ title: '수업 진행', text: '수업은 4회 단위로 진행됩니다.' }], account: [], phone: '010-3143-4878' }, kakao: '', social: [{ key: 'home', label: '홈페이지', url: '', on: true }] }; },
   apiTeacherDocs(name, month) { const row = (t, c) => ({ time: t, cells: c }); const days = ['월요일', '화요일', '수요일', '목요일', '금요일', '토요일'];
     return { name, canPay: true, sections: [{ label: name + ' 선생님 (드럼)', schedule: { url: 'https://docs.google.com/x', adjust: { days, dates: ['12/14', '12/15', '12/16', '12/17', '12/18', '12/19'], guide: '조정 시간표는 선생님이 직접 업데이트해 주세요.', rows: [row('4:00~5:00', ['학생B', '', '학생F', '', '', '']), row('5:00~6:00', ['', '학생A 입시', '', '', '', ''])] },
       fixed: { days, dates: [], rows: [row('4:00~5:00', ['학생B', '', '학생F', '', '', '']), row('5:00~6:00', ['', '학생A 입시', '', '', '', ''])] }, notes: [['학생C', '12/3', '2월말쯤 복귀']] },
