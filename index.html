@@ -415,7 +415,7 @@ function render() {
   const v = { ownerhome: viewOwnerHome, memos: viewMemos, studentedit: viewStudentEdit, teacheredit: viewTeacherEdit,
     spreview: viewStudentPreview,
     tpreview: () => viewPlaceholder('강사 화면', '강사 목록에 선생님을 넣으면 여기에 선생님별 화면이 나와요.', ['원장 → 강사 목록에서 선생님 추가']),
-    formedit: viewFormEdit, consult: viewConsult, reports: viewReports, lchg: viewLchg, search: viewSearch, stats: viewStats, coupons: viewCoupons, ensemble: viewEnsemble, tlogs: viewTlogs, today: viewToday, chat: () => chatPanel(true), exam: viewExam, calendar: viewCalendar, links: viewLinks, templates: viewTemplates, tasks: viewTasks, checks: viewChecks, students: viewStudents, settings: viewSettings }[S.view] || viewToday;
+    formedit: viewFormEdit, consult: viewConsult, reports: viewReports, lchg: viewLchg, vac: viewVac, search: viewSearch, stats: viewStats, coupons: viewCoupons, ensemble: viewEnsemble, tlogs: viewTlogs, today: viewToday, chat: () => chatPanel(true), exam: viewExam, calendar: viewCalendar, links: viewLinks, templates: viewTemplates, tasks: viewTasks, checks: viewChecks, students: viewStudents, settings: viewSettings }[S.view] || viewToday;
   if (String(S.view).indexOf('t:') === 0) { m.appendChild(viewTeacher(S.view.slice(2))); return; }
   if (S.view === 'teachers') { m.appendChild(viewTeachers()); return; }
   m.appendChild(v());
@@ -462,7 +462,7 @@ function viewTeacher(name) {
     right.appendChild(el('div', { class: 'toolbar', style: 'margin-bottom:6px' }, el('button', { class: 'btn ghost', onclick: () => { S.studentSel = null; render(); } }, '← 선생님 화면으로')));
     const d = el('div', null, el('div', { class: 'muted' }, '불러오는 중…')); right.appendChild(d); loadStudent(d);
   } else {
-    const canPay = me.role === '원장' || me.role === '선생님';
+    const canPay = me.role === '원장' || me.role === '선생님' || (!!me.teacher && me.teacher.replace(/\s*선생님$/, '') === String(name).replace(/\s*선생님$/, ''));
     const tabs = [['home', '한눈에'], ['rec', '레슨 기록'], ['sched', '시간표']].concat(canPay ? [['pay', '급여내역서']] : []).concat([['room', '연습실'], ['chg', '변경 요청' + (me.role === '선생님' && S.data.lchgOpen ? ' (' + S.data.lchgOpen + ')' : '')]]).concat(isStaff() && me.role !== '선생님' ? [['tlog', '근태 기록']] : []);
     if (!tabs.some(t => t[0] === S.tTab)) S.tTab = 'home';
     right.appendChild(el('div', { class: 'chips' }, tabs.map(([k, l]) => el('button', { class: 'chip' + (S.tTab === k ? ' on' : ''), onclick: () => { S.tTab = k; render(); } }, l))));
@@ -556,6 +556,8 @@ function renderNav() {
   staffTabs.push(['calendar', '달력'], ['tasks', '업무'], ['checks', '정기 점검'], ['students', '수강생']);
   if (isStaff()) staffTabs.push(['search', '학생 검색'], ['stats', '통계'], ['exam', '입시'], ['templates', '안내문구'], ['links', '바로가기']);
   if (S.data.me.role === '직원') staffTabs.push(['teachers', '강사']);
+  if (S.data.vac) staffTabs.push(['vac', '휴가']);
+  if (S.data.me.role === '직원' && S.data.me.teacher) staffTabs.splice(1, 0, ['t:' + S.data.me.teacher, '내 선생님 화면']);
   if (S.data.me.role === '선생님' && S.data.me.teacher) {
     staffTabs.unshift(['t:' + S.data.me.teacher, '내 화면']);
     if (!S.tFirst) { S.tFirst = true; if (S.view === 'today') S.view = 't:' + S.data.me.teacher; }
@@ -1339,6 +1341,61 @@ function lessonRecBox(teacher) {
     el('small', null, [r.progress ? '진행 ' + r.progress : '', r.last ? '최근 ' + r.last : '', r.status].filter(Boolean).join(' · ')))));
   return box;
 }
+/* ---------- 직원 휴가 (원장 + 정해 둔 직원) ---------- */
+function viewVac() {
+  const box = el('div');
+  if (!S.vac) {
+    box.appendChild(el('div', { class: 'panel' }, el('div', { class: 'empty' }, '불러오는 중…')));
+    api('apiVacation').then(r => { S.vac = r; render(); }).catch(e => { box.textContent = ''; box.appendChild(el('div', { class: 'panel' }, el('div', { class: 'empty' }, (e && e.message) || String(e)))); });
+    return box;
+  }
+  const v = S.vac, ymdTxt = d => d ? d.slice(0, 4) + '.' + (+d.slice(4, 6)) + '.' + (+d.slice(6)) : '';
+  box.appendChild(el('div', { class: 'toolbar' }, el('h2', { style: 'margin:0' }, '휴가'), el('span', { class: 'muted', style: 'font-size:13px' }, '이번 기간 ' + ymdTxt(v.period[0]) + ' ~ ' + ymdTxt(v.period[1])), el('div', { class: 'sp' }),
+    v.isOwner ? el('button', { class: 'btn ghost', onclick: vacConfigForm }, '대상·연간 일수') : null));
+  box.appendChild(el('div', { class: 'muted', style: 'font-size:12.5px;margin:4px 0 10px' }, (v.isOwner ? '원장님과 각 대상 직원만 볼 수 있어요.' : '원장님과 본인만 볼 수 있어요.') + ' 매년 3월 1일에 새 기간으로 바뀌어요.'));
+  if (!v.people.length) box.appendChild(el('div', { class: 'panel' }, el('div', { class: 'empty' }, '휴가 대상이 없어요. "대상·연간 일수"에서 추가해 주세요.')));
+  v.people.forEach(p => {
+    const panel = el('div', { class: 'panel' });
+    panel.appendChild(el('div', { style: 'display:flex;gap:16px;align-items:center;flex-wrap:wrap' },
+      el('div', null, el('h2', { style: 'margin:0' }, p.name), p.yearly ? el('div', { class: 'muted', style: 'font-size:12px' }, '1년 ' + p.yearly + '일 (3월 1일 자동)') : null),
+      el('div', { style: 'flex:1' }),
+      el('div', { style: 'text-align:center' }, el('div', { class: 'muted', style: 'font-size:12px' }, '남은 휴가'), el('div', { style: 'font-size:30px;font-weight:800;color:' + (p.left <= 0 ? '#b42318' : p.left <= 1 ? '#b45309' : '#2e7d32') }, p.left + '일')),
+      el('div', { class: 'muted', style: 'font-size:13px;line-height:1.6' }, '받은 휴가 ' + p.given + '일', el('br'), '쓴 휴가 ' + p.used + '일')));
+    const acts = el('div', { class: 'acts', style: 'justify-content:flex-start;margin-top:10px' },
+      el('button', { class: 'btn pri', onclick: () => vacForm(p.name, '사용') }, '휴가 쓴 날 적기'),
+      v.isOwner ? el('button', { class: 'btn', onclick: () => vacForm(p.name, '부여') }, '휴가 일수 추가') : null);
+    panel.appendChild(acts);
+    if (!p.list.length) panel.appendChild(el('div', { class: 'muted', style: 'font-size:13px;margin-top:8px' }, '이번 기간 기록이 없어요.'));
+    p.list.forEach(r => panel.appendChild(el('div', { class: 'srow', style: 'cursor:default;align-items:center' },
+      el('span', null, el('b', null, (+r.date.slice(4, 6)) + '/' + (+r.date.slice(6))), ' ', el('span', { class: r.kind === '부여' ? 'st ok' : 'st go' }, r.kind === '부여' ? '+' + r.days + '일' : '-' + r.days + '일'), r.memo ? ' ' + r.memo : '',
+        el('div', { class: 'muted', style: 'font-size:12px' }, r.by + ' · ' + r.at)),
+      (v.isOwner || (r.kind === '사용' && r.by === S.data.me.name)) ? el('button', { class: 'btn ghost danger', onclick: () => { if (!confirm('이 기록을 지울까요?')) return; api('apiVacationDelete', r.id).then(x => { S.vac = x; toast('지웠어요.'); render(); }).catch(fail); } }, '지우기') : null)));
+    box.appendChild(panel);
+  });
+  return box;
+}
+function vacForm(name, kind) {
+  const t = todayD(), pad = n => ('0' + n).slice(-2);
+  const date = el('input', { type: 'date', value: t.getFullYear() + '-' + pad(t.getMonth() + 1) + '-' + pad(t.getDate()) });
+  const days = el('select', null, ['1', '0.5', '2', '3', '4', '5'].map(x => el('option', { value: x }, x === '0.5' ? '반차 (0.5일)' : x + '일')));
+  const memo = el('input', { type: 'text', placeholder: kind === '부여' ? '예: 2026년 휴가' : '예: 개인 사정, 오후 반차', style: 'width:100%' });
+  const go = el('button', { class: 'btn pri', onclick: () => { go.disabled = true; api('apiVacationSave', { name, kind, date: date.value, days: days.value, memo: memo.value }).then(r => { S.vac = r; closeModal(); toast('적었어요.'); render(); }).catch(e => { go.disabled = false; fail(e); }); } }, '저장');
+  openModal(name + ' · ' + (kind === '부여' ? '휴가 일수 추가' : '휴가 쓴 날'), [el('div', { class: 'fgrid' }, el('div', null, el('label', { class: 'flab' }, '날짜'), date), el('div', null, el('label', { class: 'flab' }, '일수'), days)),
+    el('label', { class: 'flab' }, '메모'), memo, el('div', { class: 'muted', style: 'font-size:12px;margin-top:8px' }, '저장하면 ' + (S.vac.isOwner ? name + ' 님' : '원장님') + '에게도 알림이 가요.')],
+    [el('div', { class: 'sp' }), el('button', { class: 'btn', onclick: closeModal }, '닫기'), go]);
+}
+function vacConfigForm() {
+  const rows = (S.vac.people || []).map(p => ({ name: p.name, yearly: p.yearly }));
+  const list = el('div');
+  const draw = () => { list.textContent = ''; rows.forEach((r, i) => list.appendChild(el('div', { style: 'display:flex;gap:8px;align-items:center;margin:6px 0' },
+    el('input', { type: 'text', value: r.name, placeholder: '이름 (앱에 등록된 이름 또는 선생님 이름)', style: 'flex:1', oninput: e => { r.name = e.target.value; } }),
+    el('input', { type: 'number', min: 0, step: 0.5, value: r.yearly || '', placeholder: '1년 일수', style: 'width:90px', oninput: e => { r.yearly = e.target.value; } }),
+    el('button', { class: 'btn ghost danger', onclick: () => { rows.splice(i, 1); draw(); } }, '빼기')))); };
+  draw();
+  openModal('휴가 대상·연간 일수', [el('div', { class: 'muted', style: 'font-size:12.5px' }, '여기 있는 사람만 휴가 메뉴가 보여요 (본인 것만). "1년 일수"를 적으면 매년 3월 1일에 자동으로 그만큼 들어가요. 비워 두면 원장님이 직접 추가해요.'), list,
+    el('button', { class: 'btn ghost', onclick: () => { rows.push({ name: '', yearly: '' }); draw(); } }, '+ 사람 추가')],
+    [el('div', { class: 'sp' }), el('button', { class: 'btn', onclick: closeModal }, '닫기'), el('button', { class: 'btn pri', onclick: () => api('apiVacationConfig', rows).then(r => { S.vac = r; closeModal(); toast('저장했어요.'); render(); }).catch(fail) }, '저장')]);
+}
 /* ---------- 통합 학생 검색 ---------- */
 function viewSearch() {
   const box = el('div');
@@ -1687,7 +1744,7 @@ function roomBox(name) {
       el('button', { class: 'btn ghost', onclick: () => api('apiRoomReqDone', r.id, '어려움').then(nr => { Object.assign(r, nr); render(); }).catch(fail) }, '어려움')) : null)));
   return box;
 }
-let MOCK_ROOM = null, MOCK_MEMO = null, MOCK_LCHG = null, MOCK_LB = null, MOCK_SR = null;
+let MOCK_ROOM = null, MOCK_MEMO = null, MOCK_LCHG = null, MOCK_LB = null, MOCK_SR = null, MOCK_VAC = null;
 function roomBookForm(name, d, ti, ri, c) {
   const room = d.rooms[ri], time = d.times[ti], edit = !!(c && c.id);
   const inp = el('input', { type: 'text', value: edit ? c.name : '', maxlength: 12, placeholder: '예약표에 들어갈 이름 (예: 학생 이름)', style: 'width:100%' });
@@ -3059,7 +3116,7 @@ const Mock = {
     return {
       me: { name: '원장', role: '원장', email: 'owner@example.com' }, today: '2026-12-18',
       meta: { '강사목록': '선생님A, 원장', '마지막점검': '12/18 08:21', '학생수': '86', '진단': '["안수영 · 김OO 보컬: 레슨 기록 칸을 찾지 못함 (양식 확인)"]' },
-      reportsOpen: 1, lchgOpen: 1, applies: [{ id: 'ap1', '이메일': 'parent@example.com', '구분': '학부모', '이름': '학부모A', '연락처': '010-0000-0000', '과목': '피아노', '선생님': '선생님A', '자녀이름': '학생B', '메모': '', '상태': '대기', '신청일시': '12/18 09:10' }],
+      reportsOpen: 1, lchgOpen: 1, vac: true, applies: [{ id: 'ap1', '이메일': 'parent@example.com', '구분': '학부모', '이름': '학부모A', '연락처': '010-0000-0000', '과목': '피아노', '선생님': '선생님A', '자녀이름': '학생B', '메모': '', '상태': '대기', '신청일시': '12/18 09:10' }],
       users: [{ name: '원장', role: '원장', email: 'owner@example.com' }, { name: '직원A', role: '직원', email: 'staff@example.com' }, { name: '선생님A', role: '선생님', email: 'teacher@example.com', teacher: '선생님A' }],
       alerts: [
         { key: 'a1', cat: '미납·미등록', level: 'high', student: '학생A', teacher: '원장', text: '미등록 2회 진행 · 자동 정지 대상 (학원 판단 필요)', link: 'https://docs.google.com' },
@@ -3141,6 +3198,8 @@ const Mock = {
     MOCK_SR = { days: [{ day: '목', date: '12/18', rooms, times, cells: cells() }, { day: '금', date: '12/19', rooms, times, cells: cells() }], names: ['학생B'], pro: false, dayMax: 2, totalMax: 6, at: '' }; }
     return JSON.parse(JSON.stringify(MOCK_SR)); },
   apiStudentRoomBook(o) { const d = MOCK_SR.days.find(x => x.day === o.day); d.cells[o.ti][o.ri] = o.del ? { s: 'free' } : { s: 'mine', name: o.name, id: 'b' + Date.now() }; return { ok: true }; },
+  apiVacation() { MOCK_VAC = MOCK_VAC || { period: ['20260301', '20270228'], isOwner: true, self: '', people: [{ name: '선생님A', yearly: 0, given: 1, used: 0, left: 1, past: 0, list: [{ id: 'v1', kind: '부여', date: '20261224', days: 1, memo: '앱 시작할 때 남은 휴가', by: '원장', at: '12/24 17:50' }] }] }; return JSON.parse(JSON.stringify(MOCK_VAC)); },
+  apiVacationSave(o) { const p = MOCK_VAC.people.find(x => x.name === o.name); const d = +o.days; p.list.unshift({ id: 'v' + Date.now(), kind: o.kind, date: o.date.replace(/-/g, ''), days: d, memo: o.memo, by: '원장', at: '12/24 18:00' }); if (o.kind === '부여') p.given += d; else p.used += d; p.left = p.given - p.used; return JSON.parse(JSON.stringify(MOCK_VAC)); },
   apiTeacherLessonStudents(t) { return [{ name: '학생B', subject: '드럼', cls: '취미', status: '수강중', progress: '2/4', last: '12/15' }, { name: '학생F', subject: '드럼', cls: '입시', status: '수강중', progress: '0/4', last: '12/11' }]; },
   apiTeacherLessonBlock(name) { MOCK_LB = MOCK_LB || { name, subject: '드럼', url: 'https://docs.google.com/x', blocks: [{ tab: '레슨확인서 3', round: '3회', regDate: '12/1', deadline: '1/10', lessons: [{ label: '1회', row: 20, date: '12/8', attend: '', content: '8비트 복습' }, { label: '2회', row: 21, date: '12/15', attend: '', content: '필인 연습' }, { label: '3회', row: 22, date: '', attend: '', content: '' }, { label: '4회', row: 23, date: '', attend: '', content: '' }, { label: '추가', row: 24, date: '', content: '' }] }] }; return JSON.parse(JSON.stringify(MOCK_LB)); },
   apiTeacherLessonRecord(x) { const l = MOCK_LB.blocks[0].lessons.find(y => y.row === x.row); Object.assign(l, { date: x.date, attend: x.attend, content: x.content }); return JSON.parse(JSON.stringify(MOCK_LB)); },
@@ -3207,6 +3266,7 @@ let PUSH_V = (() => { try { const v = new URLSearchParams(location.search).get('
 function goView(v) {
   if (!S.data || !v) return;
   if (S.data.kind === 'student') { if (['change', 'report', 'coupon', 'ensemble', 'schedule', 'notice', 'mylesson'].indexOf(v) >= 0) S.view = v; return; }
+  if (v === 'vac') { S.vac = null; }
   if (v.indexOf('t:') === 0) { if (S.data.me.teacher) { S.view = 't:' + S.data.me.teacher; S.tTab = v.slice(2); S.studentSel = null; } return; }
   S.view = v;
 }
