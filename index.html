@@ -239,7 +239,7 @@ function api(fn, ...args) {
   return fetch(CFG.API_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ fn, args, token: AUTH.token }) })
     .then(r => { if (!r.ok) throw new Error('서버 연결에 실패했어요 (' + r.status + ')'); return r.json(); })
     .then(res => {
-      if (res.ok) return res.data;
+      if (res.ok) { if (res.sx && res.sx !== AUTH.exp) saveSession(AUTH.token, res.sx); return res.data; }
       if (res.code === 'auth') { signOut(true); showLogin(res.error); }
       if (res.code === 'denied') { showApply(); }
       throw new Error(res.error || '오류가 났어요.');
@@ -248,24 +248,39 @@ function api(fn, ...args) {
 
 /* ---------- 로그인 (구글) ---------- */
 function decodeJwt(t) { try { const p = t.split('.')[1].replace(/-/g, '+').replace(/_/g, '/'); return JSON.parse(decodeURIComponent(escape(atob(p)))); } catch (e) { return {}; } }
-function saveToken(token) {
-  const p = decodeJwt(token);
-  AUTH.token = token; AUTH.exp = (p.exp || 0) * 1000; AUTH.email = p.email || '';
-  try { localStorage.setItem('ts_token', token); } catch (e) {}
+// 로그인 유지: 구글 로그인 확인 후 엔진이 주는 앱 전용 열쇠(세션)를 기기에 저장.
+// 원장·직원·선생님 30일, 수강생 90일, 쓸 때마다 기간이 다시 시작돼요.
+function saveSession(token, exp) {
+  AUTH.token = token; AUTH.exp = +exp || 0;
+  try { localStorage.setItem('ts_sess', JSON.stringify({ t: token, x: AUTH.exp })); localStorage.removeItem('ts_token'); } catch (e) {}
+}
+function postRaw(fn, token) {
+  return fetch(CFG.API_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ fn, args: [], token }) })
+    .then(r => { if (!r.ok) throw new Error('서버 연결에 실패했어요 (' + r.status + ')'); return r.json(); });
+}
+function getSession(idToken) {
+  return postRaw('apiSession', idToken).then(res => { if (!res.ok) throw new Error(res.error || '로그인하지 못했어요.'); saveSession(res.data.session, res.data.exp); AUTH.email = res.data.email || ''; return true; });
 }
 function loadToken() {
-  try { const t = localStorage.getItem('ts_token'); if (t) { const p = decodeJwt(t); if ((p.exp || 0) * 1000 > Date.now() + 60000) { saveToken(t); return true; } } } catch (e) {}
+  try {
+    const s = JSON.parse(localStorage.getItem('ts_sess') || 'null');
+    if (s && s.t && s.x > Date.now() + 60000) { AUTH.token = s.t; AUTH.exp = s.x; return true; }
+    // 예전 방식으로 로그인해 둔 기기: 남은 시간 동안 쓰면서 바로 새 열쇠로 바꿔 둠
+    const t = localStorage.getItem('ts_token');
+    if (t) { const p = decodeJwt(t); if ((p.exp || 0) * 1000 > Date.now() + 60000) { AUTH.token = t; AUTH.exp = p.exp * 1000; getSession(t).catch(() => {}); return true; } }
+  } catch (e) {}
   return false;
 }
 function signOut(keepAuto) {
+  const t = AUTH.token;
+  if (!keepAuto && t && String(t).indexOf('ts1.') === 0 && !PREVIEW) postRaw('apiSignOut', t).catch(() => {});
   AUTH.token = null; AUTH.exp = 0;
-  try { localStorage.removeItem('ts_token'); } catch (e) {}
+  try { localStorage.removeItem('ts_sess'); localStorage.removeItem('ts_token'); } catch (e) {}
   if (!keepAuto && window.google && google.accounts && google.accounts.id) google.accounts.id.disableAutoSelect();
 }
 function onGoogleCredential(resp) {
-  saveToken(resp.credential);
-  $('main').textContent = ''; $('main').appendChild(el('div', { class: 'loading' }, '불러오는 중…'));
-  reloadAll();
+  $('main').textContent = ''; $('main').appendChild(el('div', { class: 'loading' }, '로그인 중…'));
+  getSession(resp.credential).then(reloadAll).catch(e => showLogin((e && e.message) || '로그인하지 못했어요.'));
 }
 function gisReady() { return window.google && google.accounts && google.accounts.id; }
 let gisInited = false;
@@ -2377,6 +2392,7 @@ function viewSettings() {
   const RO = { '원장': 0, '직원': 1, '선생님': 2, '수강생': 3 };
   S.data.users.slice().sort((a, b) => (RO[a.role] - RO[b.role]) || String(a.name).localeCompare(String(b.name), 'ko')).forEach(u => tb.appendChild(el('tr', null, el('td', null, u.name), el('td', null, u.email), el('td', null, u.role === '선생님' ? '선생님 (강사)' : u.role), el('td', null, u.role === '수강생' ? (u.links || '-').replace(/\//g, ' · ') : (u.teacher || '-')),
     el('td', null, el('div', { class: 'acts' }, el('button', { class: 'btn', onclick: () => editUser(u) }, '수정'),
+      u.email !== S.data.me.email ? el('button', { class: 'btn ghost', title: '잃어버린 핸드폰·그만둔 직원 등', onclick: () => { if (confirm(u.name + ' 님이 로그인해 둔 모든 기기(컴퓨터·핸드폰)를 로그아웃할까요? 다시 쓰려면 구글로 새로 로그인해야 해요.')) api('apiRevokeSessions', u.email).then(() => toast(u.name + ' 님의 모든 기기를 로그아웃했어요.')).catch(fail); } }, '모든 기기 로그아웃') : null,
       u.email !== S.data.me.email ? el('button', { class: 'btn ghost danger', onclick: () => { if (confirm(u.name + ' 님을 사용자에서 뺄까요?')) api('apiDeleteUser', u.email).then(reloadAll).catch(fail); } }, '빼기') : null)))));
   wrap.appendChild(el('div', { class: 'panel' },
     el('div', { class: 'toolbar' }, el('h2', { style: 'margin:0' }, '사용자'), el('div', { class: 'sp' }), el('button', { class: 'btn pri', onclick: () => editUser({}) }, '+ 사용자 추가')),
@@ -2494,6 +2510,7 @@ const Mock = {
       { key: '보호자연락처', label: '보호자 연락처', on: true }, { key: '목표', label: '목표', on: true }, { key: '메모', label: '메모', on: true }], custom: [], social: [{ key: 'insta', label: '인스타그램', url: '', on: true }, { key: 'youtube', label: '유튜브', url: '', on: true }, { key: 'home', label: '홈페이지', url: '', on: true }, { key: 'blog', label: '블로그', url: '', on: true }] }; },
   apiSaveFormConfig(c) { return c; },
   apiSaveTeacherList(l) { return l.join(', '); },
+  apiRevokeSessions() { return true; },
   apiConsultList() { return { url: 'https://docs.google.com/spreadsheets/d/x', opts: { '상담온경로': ['카톡', '네이버 톡톡', '전화', '직접 방문', '인스타 DM', '문자', '기타'], '알게된경로': ['오픈채팅', '네이버', '인스타', '블로그', '지인 소개', '간판/방문', '기존 수강생', '기타'], '수강과목': ['보컬', '피아노', '기타', '베이스', '드럼'], '클래스': ['취미', '전문', '입시', '그룹'], '담당선생님': ['선생님A', '선생님B'], '상태': ['상담예약', '상담중', '체험예정', '등록확정', '보류', '미등록'], '성별': ['남', '여'] },
     rows: [{ row: 10, '문의날짜': '12/23', '이름': '', '연락처': '010-0000-1111', '상담온경로': '전화', '수강과목': '기타', '클래스': '취미', '상태': '', '기타내용': '초5 기타 취미 아이와 상의후 방문 예정 상담자 원장' },
       { row: 9, '문의날짜': '12/18 (금)', '이름': '학생K', '연락처': '010-0000-2222', '상담온경로': '전화', '수강과목': '베이스', '클래스': '취미', '담당선생님': '선생님A', '상태': '등록확정', '첫수업일': '12/23', '수강료': '18만원' },
