@@ -1226,7 +1226,7 @@ function studentReport() {
   return p;
 }
 /* ---------- 선생님용 연습실 보기 (본인 레슨만 이름, 나머지는 '사용 중') ---------- */
-const ROOM_GROUPS = [['main', '메인 1~12번'], ['studio', '입시·전문'], ['desk', '2번방 책상']];
+const ROOM_GROUPS = [['main', '메인 연습실 1~12번'], ['studio', '스튜디오 연습실 (입시·전문)'], ['desk', '스튜디오 2번방']];
 function roomBox(name) {
   S.room = S.room || {};
   const box = el('div');
@@ -1282,7 +1282,7 @@ function roomRequestForm(name, d, time, room) {
   const student = el('input', { type: 'text', placeholder: '학생 이름 (선택)', style: 'width:100%' });
   const memo = el('textarea', { rows: 2, style: 'width:100%', placeholder: '학원에 전할 말 (선택)' });
   const go = el('button', { class: 'btn pri', onclick: () => { go.disabled = true;
-    api('apiRoomRequest', { teacher: name, day: d.day, date: d.date, time, room: room.name + (room.group === 'studio' ? ' (입시·전문)' : ''), purpose, student: student.value, memo: memo.value })
+    api('apiRoomRequest', { teacher: name, day: d.day, date: d.date, time, room: (room.group === 'studio' ? '스튜디오 ' : room.group === 'desk' ? '스튜디오 2번방 ' : '') + room.name, purpose, student: student.value, memo: memo.value })
       .then(r => { S.room[name].requests = [r].concat(S.room[name].requests || []); closeModal(); toast('학원에 요청했어요. 확인되면 예약표에 들어가요.'); render(); })
       .catch(e => { go.disabled = false; fail(e); }); } }, '요청 보내기');
   openModal('연습실 사용 요청', [el('div', null, el('b', null, d.day + (d.date ? ' ' + d.date : '') + ' · ' + time + ' · ' + room.name + (room.sub ? ' (' + room.sub + ')' : ''))),
