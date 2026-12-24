@@ -190,7 +190,7 @@
 .exsec{margin-top:18px}.exsec h3{display:flex;align-items:center;gap:8px;font-size:15px;margin:0 0 6px}
 .exsec table td,.exsec table th{padding:8px 6px;font-size:13.5px}
 table.roomt,table.sched{display:table!important;width:auto}table.roomt thead,table.sched thead{display:table-header-group!important}table.roomt tbody,table.sched tbody{display:table-row-group!important}table.roomt tr,table.sched tr{display:table-row!important;padding:0}table.roomt th,table.roomt td,table.sched th,table.sched td{display:table-cell!important}
-table.roomt{border-collapse:collapse}table.roomt th,table.roomt td{border:1px solid var(--line);padding:5px 6px;font-size:12px;text-align:center;min-width:54px;white-space:nowrap}table.roomt td.tm{color:var(--sub);min-width:44px}table.roomt td.mine{background:#cfe8c4;font-weight:600}table.roomt td.busy{background:#e6e4de;color:#8a877f;font-size:11px}table.roomt td.free{background:#fff;cursor:pointer}table.roomt td.free:hover{background:#f3f7ff}table.roomt td.minex{background:#fff;color:#b45309;text-decoration:line-through;cursor:pointer}
+table.roomt{border-collapse:collapse}table.roomt th,table.roomt td{border:1px solid var(--line);padding:5px 6px;font-size:12px;text-align:center;min-width:54px;white-space:nowrap}table.roomt td.tm{color:var(--sub);min-width:44px}table.roomt td.mine{background:#cfe8c4;font-weight:600}table.roomt td.busy{background:#e6e4de;color:#8a877f;font-size:11px}table.roomt td.free{background:#fff;cursor:pointer}table.roomt td.free:hover{background:#f3f7ff}table.roomt td.book{background:#1c4587;color:#fff;font-weight:600;cursor:pointer}.rk.book{background:#1c4587}table.roomt td.minex{background:#fff;color:#b45309;text-decoration:line-through;cursor:pointer}
 .rk{display:inline-block;width:12px;height:12px;border:1px solid var(--line);vertical-align:-2px;border-radius:3px}.rk.mine{background:#cfe8c4}.rk.busy{background:#e6e4de}.rk.free{background:#fff}.rk.minex{background:#fff;border-color:#b45309}
 label.flab{display:block;font-size:12.5px;color:var(--sub);margin:10px 0 4px}
 .fgrid{display:grid;grid-template-columns:1fr 1fr;gap:4px 12px}.fgrid .w2{grid-column:1/-1}
@@ -1252,9 +1252,14 @@ function roomBox(name) {
   box.appendChild(el('div', { class: 'chips' }, ROOM_GROUPS.filter(([k]) => d.rooms.some(r => r.group === k)).map(([k, l]) => el('button', { class: 'chip' + (k === g ? ' on' : ''), onclick: () => { S.roomGroup = k; render(); } }, l))));
   box.appendChild(el('div', { style: 'display:flex;gap:12px;flex-wrap:wrap;font-size:12px;margin:4px 0 8px' },
     el('span', null, el('span', { class: 'rk mine' }), ' 내 레슨 (' + mineCnt + ')'), el('span', null, el('span', { class: 'rk busy' }), ' 사용 중'),
-    el('span', null, el('span', { class: 'rk free' }), ' 비어 있음 (눌러서 사용 요청)'), el('span', null, el('span', { class: 'rk minex' }), ' 내 레슨 취소')));
+    el('span', null, el('span', { class: 'rk free' }), ' 비어 있음 (눌러서 사용 요청)'), el('span', null, el('span', { class: 'rk minex' }), ' 내 레슨 취소'), el('span', null, el('span', { class: 'rk book' }), ' 내가 앱으로 넣은 칸')));
   const idx = d.rooms.map((r, i) => i).filter(i => d.rooms[i].group === g);
-  const ask = (ti, ri) => roomRequestForm(name, d, d.times[ti], d.rooms[ri]);
+  const isToday = !!d0.today && d.date === d0.today;
+  const canBook = d0.canBook && isToday;
+  const ask = (ti, ri) => canBook ? roomBookForm(name, d, ti, ri) : roomRequestForm(name, d, d.times[ti], d.rooms[ri]);
+  if (d0.canBook) box.appendChild(el('div', { class: 'muted', style: 'font-size:12.5px;margin:0 0 6px;padding:7px 10px;border-radius:8px;background:' + (isToday ? '#eef3fb' : '#f6f5f1') },
+    isToday ? '오늘은 빈 칸을 눌러 예약표에 바로 이름을 넣을 수 있어요. 예약표에 진한 파란색으로 들어가고, 넣은 칸은 오늘 안에 이름을 바꾸거나 지울 수 있어요.'
+            : '예약표에 직접 넣는 건 오늘만 할 수 있어요. 다른 날은 빈 칸을 눌러 학원에 사용 요청을 보내 주세요.'));
   box.appendChild(el('div', { style: 'overflow-x:auto' }, el('table', { class: 'roomt' },
     el('thead', null, el('tr', null, el('th', null, '시간'), idx.map(i => el('th', null, d.rooms[i].name, d.rooms[i].sub ? el('div', { style: 'font-weight:400;font-size:10.5px' }, d.rooms[i].sub) : null)))),
     el('tbody', null, d.times.map((t, ti) => el('tr', null, el('td', { class: 'tm' }, t.replace(/~.*/, '')),
@@ -1263,11 +1268,12 @@ function roomBox(name) {
           el('div', null, el('b', null, c.name), c.subj ? ' · ' + c.subj : '', c.temp ? ' · 임시' : '', c.s === 'mineX' ? el('span', { class: 'st no', style: 'margin-left:6px' }, '이날 취소') : null),
           el('label', { class: 'flab' }, '예약표 메모'), el('div', { style: 'white-space:pre-wrap;background:#f6f5f1;border-radius:8px;padding:8px 10px' }, c.note || '(메모 없음)'),
           el('div', { class: 'muted', style: 'font-size:12px;margin-top:8px' }, '본인 레슨 칸의 메모만 보여요. 바꿀 내용이 있으면 학원에 말씀해 주세요.')],
-          [el('div', { class: 'sp' }), c.s === 'mineX' ? el('button', { class: 'btn', onclick: () => { closeModal(); ask(ti, i); } }, '이 칸 사용 요청') : null, el('button', { class: 'btn pri', onclick: closeModal }, '닫기')]);
+          [el('div', { class: 'sp' }), c.s === 'mineX' && !staff ? el('button', { class: 'btn', onclick: () => { closeModal(); ask(ti, i); } }, canBook ? '이 칸에 이름 넣기' : '이 칸 사용 요청') : null, el('button', { class: 'btn pri', onclick: closeModal }, '닫기')]);
         if (c.s === 'mine') return el('td', { class: 'mine', style: 'cursor:pointer', onclick: showMine }, c.name, c.temp ? el('div', { style: 'font-size:10px' }, '임시') : null);
         if (c.s === 'mineX') return el('td', { class: 'minex', onclick: showMine }, c.name, el('div', { style: 'font-size:10px' }, '취소'));
+        if (c.s === 'book') return el('td', { class: 'book', onclick: () => staff ? null : roomBookForm(name, d, ti, i, c) }, c.name);
         if (c.s === 'busy') return el('td', { class: 'busy' }, '사용 중');
-        return el('td', { class: 'free', onclick: () => ask(ti, i) }, ''); })))))));
+        return el('td', { class: 'free', onclick: () => staff ? null : ask(ti, i) }, ''); })))))));
   const reqs = d0.requests || [];
   box.appendChild(el('h3', { style: 'margin:16px 0 6px' }, staff ? '연습실 요청' : '내 연습실 요청'));
   if (!reqs.length) box.appendChild(el('div', { class: 'muted', style: 'font-size:12.5px' }, '빈 칸을 누르면 학원에 사용 요청을 보낼 수 있어요. 학원이 확인해서 예약표에 넣어 드려요.'));
@@ -1278,6 +1284,24 @@ function roomBox(name) {
       el('button', { class: 'btn ok', onclick: () => api('apiRoomReqDone', r.id, '예약함').then(nr => { Object.assign(r, nr); toast('예약함으로 표시했어요. 예약표에도 넣어 주세요.'); render(); }).catch(fail) }, '예약함'),
       el('button', { class: 'btn ghost', onclick: () => api('apiRoomReqDone', r.id, '어려움').then(nr => { Object.assign(r, nr); render(); }).catch(fail) }, '어려움')) : null)));
   return box;
+}
+let MOCK_ROOM = null;
+function roomBookForm(name, d, ti, ri, c) {
+  const room = d.rooms[ri], time = d.times[ti], edit = !!(c && c.id);
+  const inp = el('input', { type: 'text', value: edit ? c.name : '', maxlength: 12, placeholder: '예약표에 들어갈 이름 (예: 학생 이름)', style: 'width:100%' });
+  const send = (o, btn, msg) => { btn.disabled = true;
+    api('apiRoomBook', Object.assign({ day: d.day, ti, ri, time, room: room.name, id: edit ? c.id : '' }, o))
+      .then(() => { delete S.room[name]; closeModal(); toast(msg); render(); })
+      .catch(e => { btn.disabled = false; fail(e); }); };
+  const save = el('button', { class: 'btn pri', onclick: () => send({ name: inp.value }, save, edit ? '이름을 바꿨어요.' : '예약표에 넣었어요.') }, edit ? '이름 바꾸기' : '예약표에 넣기');
+  const del = edit ? el('button', { class: 'btn ghost', onclick: () => { if (confirm('이 칸의 이름을 지울까요? 칸 색도 원래대로 돌아가요.')) send({ del: true }, del, '지웠어요.'); } }, '지우기') : null;
+  const other = edit ? null : el('button', { class: 'btn', onclick: () => { closeModal(); roomRequestForm(name, d, time, room); } }, '학원에 요청만 하기');
+  openModal(edit ? '내가 넣은 칸' : '예약표에 이름 넣기', [
+    el('div', null, el('b', null, d.day + ' ' + d.date + ' (오늘) · ' + time + ' · ' + room.name + (room.sub ? ' (' + room.sub + ')' : ''))),
+    el('label', { class: 'flab' }, '이름'), inp,
+    el('div', { class: 'muted', style: 'font-size:12px;margin-top:8px' }, '예약표 칸에 이름만 들어가고 진한 파란색으로 칠해져요. 메모는 바뀌지 않아요. 직원 채팅에도 바로 알려져요.')],
+    [del, el('div', { class: 'sp' }), other, el('button', { class: 'btn', onclick: closeModal }, '닫기'), save]);
+  setTimeout(() => inp.focus(), 50);
 }
 function roomRequestForm(name, d, time, room) {
   let purpose = '보강';
@@ -2660,7 +2684,9 @@ const Mock = {
   apiRoomView(name) { const rooms = ['1번', '2번', '3번', '4번', '5번', '6번', '7번', '8번', '9번', '10번', '11번', '12번'].map((n, i) => ({ name: n, sub: i >= 6 && i < 11 ? '드럼' : i === 11 ? '합주실' : '보컬/피아노', group: 'main' })).concat([{ name: '1번', sub: '로직', group: 'studio' }, { name: '2-1번', sub: '큐베이스', group: 'desk' }]);
     const times = ['11:00~12:00', '12:00~1:00', '1:00~2:00', '2:00~3:00', '3:00~4:00', '4:00~5:00', '5:00~6:00', '6:00~7:00', '7:00~8:00', '8:00~9:00', '9:00~10:00'];
     const cells = times.map((t, ti) => rooms.map((r, ri) => (ti * 7 + ri * 3) % 5 === 0 ? { s: 'busy' } : (ri === 10 && ti > 4 && ti < 9) ? { s: ti === 7 ? 'mineX' : 'mine', name: ['학생B', '학생F', '학생K', '학생J'][ti - 5], subj: '드럼', note: ['학생B', '학생F', '학생K', '학생J'][ti - 5] + ' 드럼 선생님A T' + (ti === 7 ? ' 12/18x' : '') } : { s: 'free' }));
-    return { teacher: name, at: '12/18 14:00', days: [{ day: '목', date: '12/18', rooms, times, cells }, { day: '금', date: '12/19', rooms, times, cells: cells.map(r => r.map(c => c.s === 'mine' ? { s: 'busy' } : c)) }], requests: [{ id: 'q1', '요일': '목', '날짜': '12/18', '시간': '8:00~9:00', '방': '3번', '용도': '보강', '학생': '학생B', '메모': '', '상태': '요청', '선생님': name }] }; },
+    if (MOCK_ROOM) return JSON.parse(JSON.stringify(MOCK_ROOM));
+    return JSON.parse(JSON.stringify(MOCK_ROOM = { today: '12/18', canBook: true, teacher: name, at: '12/18 14:00', days: [{ day: '목', date: '12/18', rooms, times, cells }, { day: '금', date: '12/19', rooms, times, cells: cells.map(r => r.map(c => c.s === 'mine' ? { s: 'busy' } : c)) }], requests: [{ id: 'q1', '요일': '목', '날짜': '12/18', '시간': '8:00~9:00', '방': '3번', '용도': '보강', '학생': '학생B', '메모': '', '상태': '요청', '선생님': name }] })); },
+  apiRoomBook(o) { const r = MOCK_ROOM; const d = r && r.days.find(x => x.day === o.day); if (d) { const c = d.cells[o.ti][o.ri]; if (o.del) d.cells[o.ti][o.ri] = { s: 'free' }; else d.cells[o.ti][o.ri] = { s: 'book', name: o.name, id: c.id || 'b' + Date.now() }; } return { ok: true }; },
   apiRoomRequest(o) { return { id: 'q' + Date.now(), '요일': o.day, '날짜': o.date, '시간': o.time, '방': o.room, '용도': o.purpose, '학생': o.student, '메모': o.memo, '상태': '요청', '선생님': o.teacher }; },
   apiRoomReqDone(id, st) { return { '상태': st, '처리자': '원장' }; },
   apiConsultList() { return { url: 'https://docs.google.com/spreadsheets/d/x', opts: { '상담온경로': ['카톡', '네이버 톡톡', '전화', '직접 방문', '인스타 DM', '문자', '기타'], '알게된경로': ['오픈채팅', '네이버', '인스타', '블로그', '지인 소개', '간판/방문', '기존 수강생', '기타'], '수강과목': ['보컬', '피아노', '기타', '베이스', '드럼'], '클래스': ['취미', '전문', '입시', '그룹'], '담당선생님': ['선생님A', '선생님B'], '상태': ['상담예약', '상담중', '체험예정', '등록확정', '보류', '미등록'], '성별': ['남', '여'] },
