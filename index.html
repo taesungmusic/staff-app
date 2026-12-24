@@ -190,7 +190,7 @@
 .exsec{margin-top:18px}.exsec h3{display:flex;align-items:center;gap:8px;font-size:15px;margin:0 0 6px}
 .exsec table td,.exsec table th{padding:8px 6px;font-size:13.5px}
 table.roomt,table.sched{display:table!important;width:auto}table.roomt thead,table.sched thead{display:table-header-group!important}table.roomt tbody,table.sched tbody{display:table-row-group!important}table.roomt tr,table.sched tr{display:table-row!important;padding:0}table.roomt th,table.roomt td,table.sched th,table.sched td{display:table-cell!important}
-table.roomt{border-collapse:collapse}table.roomt th,table.roomt td{border:1px solid var(--line);padding:5px 6px;font-size:12px;text-align:center;min-width:54px;white-space:nowrap}table.roomt td.tm{color:var(--sub);min-width:44px}table.roomt td.mine{background:#cfe8c4;font-weight:600}table.roomt td.busy{background:#e6e4de;color:#8a877f;font-size:11px}table.roomt td.free{background:#fff;cursor:pointer}table.roomt td.free:hover{background:#f3f7ff}table.roomt td.book{background:#6d9eeb;color:#000;font-weight:600;cursor:pointer}.rk.book{background:#6d9eeb}table.roomt td.minex{background:#fff;color:#b45309;text-decoration:line-through;cursor:pointer}
+table.roomt{border-collapse:collapse}table.roomt th,table.roomt td{border:1px solid var(--line);padding:5px 6px;font-size:12px;text-align:center;min-width:54px;white-space:nowrap}table.roomt td.tm{color:var(--sub);min-width:44px}table.roomt td.mine{background:#cfe8c4;font-weight:600}table.roomt td.busy{background:#e6e4de;color:#8a877f;font-size:11px}table.roomt td.free{background:#fff;cursor:pointer}table.roomt td.free:hover{background:#f3f7ff}.memogrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:12px}.memocard{border:1px solid var(--line);border-radius:12px;padding:12px 14px;cursor:pointer;min-height:90px;display:flex;flex-direction:column}.memocard:hover{box-shadow:0 2px 10px rgba(0,0,0,.07)}.memocard .mt{font-weight:700;font-size:14.5px;margin-bottom:4px;word-break:break-all}.memocard .mb{font-size:13px;color:#444;white-space:pre-wrap;word-break:break-all;display:-webkit-box;-webkit-line-clamp:7;-webkit-box-orient:vertical;overflow:hidden;flex:1}.memocard .md{font-size:11.5px;color:var(--sub);margin-top:8px}.memopaper .memotitle{width:100%;border:none;background:transparent;font-size:19px;font-weight:700;padding:6px 2px;outline:none}.memopaper .memobody{width:100%;min-height:58vh;border:none;background:transparent;font-size:15px;line-height:1.65;padding:6px 2px;outline:none;resize:vertical;font-family:inherit}.memocolor{width:22px;height:22px;border-radius:50%;border:1px solid #ccc;cursor:pointer;padding:0}.memocolor.on{outline:2px solid #333;outline-offset:1px}table.roomt td.book{background:#6d9eeb;color:#000;font-weight:600;cursor:pointer}.rk.book{background:#6d9eeb}table.roomt td.minex{background:#fff;color:#b45309;text-decoration:line-through;cursor:pointer}
 .rk{display:inline-block;width:12px;height:12px;border:1px solid var(--line);vertical-align:-2px;border-radius:3px}.rk.mine{background:#cfe8c4}.rk.busy{background:#e6e4de}.rk.free{background:#fff}.rk.minex{background:#fff;border-color:#b45309}
 label.flab{display:block;font-size:12.5px;color:var(--sub);margin:10px 0 4px}
 .fgrid{display:grid;grid-template-columns:1fr 1fr;gap:4px 12px}.fgrid .w2{grid-column:1/-1}
@@ -412,7 +412,7 @@ function render() {
   if (S.data && S.data.kind === 'student') return renderStudent();
   renderNav();
   const m = $('main'); m.textContent = '';
-  const v = { ownerhome: viewOwnerHome, studentedit: viewStudentEdit, teacheredit: viewTeacherEdit,
+  const v = { ownerhome: viewOwnerHome, memos: viewMemos, studentedit: viewStudentEdit, teacheredit: viewTeacherEdit,
     spreview: viewStudentPreview,
     tpreview: () => viewPlaceholder('강사 화면', '강사 목록에 선생님을 넣으면 여기에 선생님별 화면이 나와요.', ['원장 → 강사 목록에서 선생님 추가']),
     formedit: viewFormEdit, consult: viewConsult, reports: viewReports, coupons: viewCoupons, ensemble: viewEnsemble, tlogs: viewTlogs, today: viewToday, chat: () => chatPanel(true), exam: viewExam, calendar: viewCalendar, links: viewLinks, templates: viewTemplates, tasks: viewTasks, checks: viewChecks, students: viewStudents, settings: viewSettings }[S.view] || viewToday;
@@ -559,7 +559,7 @@ function renderNav() {
     if (!S.tFirst) { S.tFirst = true; if (S.view === 'today') S.view = 't:' + S.data.me.teacher; }
   }
   // 원장만: 위쪽 큰 묶음(원장·직원·강사·수강생). 직원·강사는 자기 메뉴만 보임
-  const GROUPS = { owner: ['원장', [['ownerhome', '원장 공간'], ['formedit', '가입 신청서'], ['studentedit', '수강생 화면'], ['teacheredit', '강사 목록'], ['templates', '안내문구'], ['links', '바로가기'], ['settings', '설정']]], staff: ['직원', staffTabs],
+  const GROUPS = { owner: ['원장', [['ownerhome', '원장 공간'], ['memos', '메모'], ['formedit', '가입 신청서'], ['studentedit', '수강생 화면'], ['teacheredit', '강사 목록'], ['templates', '안내문구'], ['links', '바로가기'], ['settings', '설정']]], staff: ['직원', staffTabs],
     teacher: ['강사', [['tlogs', '근태 기록']].concat(teacherList().length ? teacherList().map(n => ['t:' + n, n + ' 선생님']) : [['tpreview', '강사 화면']])], student: ['수강생', [['spreview', '수강생 화면 미리보기']]] };
   const rb = $('rolebar'); rb.textContent = '';
   const nav = $('nav'); nav.textContent = '';
@@ -975,6 +975,7 @@ function viewOwnerHome() {
   return el('div', null,
     el('p', { class: 'muted', style: 'margin:0 0 12px' }, '원장님만 고칠 수 있는 것들을 모아 뒀어요. 눌러서 들어가세요.'),
     el('div', { style: 'display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:14px' },
+      card('memos', '내 메모', '원장님만 보는 개인 메모장 (네이버 메모처럼 쓰고, 고정·색·검색·휴지통)'),
       card('formedit', '가입 신청서', '수강생 가입 신청서의 안내 문장, 정보 칸, 추가 질문, 체크 문구, 개인정보 안내'),
       card('studentedit', '수강생 화면', '학원 문의의 카카오톡 버튼, 인스타·유튜브·홈페이지·블로그 버튼'),
       card('teacheredit', '강사 목록', '강사 묶음에 보일 선생님 추가·빼기'),
@@ -983,6 +984,83 @@ function viewOwnerHome() {
       card('spreview', '수강생 화면 미리보기', '학생을 골라 그 학생이 보는 화면을 그대로 확인 (가입 신청서 화면도)'),
       card('settings', '설정', '사용자(직원·선생님·수강생) 등록과 역할, 시트 점검 결과')),
     el('div', { class: 'muted', style: 'font-size:12.5px;margin-top:16px' }, '레슨확인서 안내문(필독 공지)과 학원 전화번호는 구글 드라이브 "레슨확인서 원본"에서 고치면 앱에도 바뀌어요.'));
+}
+/* ---------- 원장 개인 메모 ---------- */
+const MEMO_BG = { '': '#ffffff', '노랑': '#fff6c7', '초록': '#e3f4dc', '파랑': '#e1ecfb', '분홍': '#fde4ec', '보라': '#ece4fb', '회색': '#eeeeec' };
+function memoTime(t) { const m = String(t || '').match(/^(\d{4})-(\d{2})-(\d{2}) (\d{2}:\d{2})/); if (!m) return t || ''; const now = todayD();
+  return (+m[1] === now.getFullYear() ? '' : m[1] + '. ') + (+m[2]) + '. ' + (+m[3]) + '. ' + m[4]; }
+function viewMemos() {
+  const box = el('div');
+  if (!S.memos) {
+    box.appendChild(el('div', { class: 'panel' }, el('div', { class: 'empty' }, '메모를 불러오는 중…')));
+    api('apiMemoList').then(r => { S.memos = r.list; render(); }).catch(e => { box.textContent = ''; box.appendChild(el('div', { class: 'panel' }, el('div', { class: 'empty' }, '불러오지 못했어요: ' + ((e && e.message) || e)))); });
+    return box;
+  }
+  if (S.memoEdit) return memoEditor(S.memoEdit);
+  const trash = !!S.memoTrash, q = (S.memoQ || '').trim().toLowerCase();
+  const all = S.memos.filter(m => !!m.trash === trash);
+  const list = all.filter(m => !q || (m.title + '\n' + m.body).toLowerCase().indexOf(q) >= 0)
+    .sort((a, b) => (trash ? 0 : (b.pin - a.pin)) || String(b.updated).localeCompare(String(a.updated)));
+  const search = el('input', { type: 'search', placeholder: '메모 검색', value: S.memoQ || '', style: 'flex:1;min-width:140px;max-width:320px' });
+  search.addEventListener('input', () => { S.memoQ = search.value; const pos = search.selectionStart; render(); const n = document.querySelector('#main input[type=search]'); if (n) { n.focus(); try { n.setSelectionRange(pos, pos); } catch (e) {} } });
+  const nTrash = S.memos.filter(m => m.trash).length;
+  box.appendChild(el('div', { class: 'toolbar', style: 'flex-wrap:wrap;gap:8px' },
+    el('h2', { style: 'margin:0' }, trash ? '휴지통' : '내 메모'), search, el('div', { class: 'sp' }),
+    trash ? el('button', { class: 'btn', onclick: () => { S.memoTrash = false; render(); } }, '← 메모로')
+          : el('button', { class: 'btn ghost', onclick: () => { S.memoTrash = true; render(); } }, '휴지통' + (nTrash ? ' (' + nTrash + ')' : '')),
+    trash ? null : el('button', { class: 'btn pri', onclick: () => { S.memoEdit = { title: '', body: '', color: '', pin: false }; render(); } }, '+ 새 메모')));
+  box.appendChild(el('p', { class: 'muted', style: 'font-size:12.5px;margin:2px 0 12px' }, trash ? '지운 메모예요. 되살리거나 완전히 지울 수 있어요.' : '원장님만 볼 수 있는 메모예요. 직원·선생님 앱에는 나오지 않아요. 비밀번호나 계좌번호 같은 건 적지 마세요.'));
+  if (!list.length) { box.appendChild(el('div', { class: 'panel' }, el('div', { class: 'empty' }, q ? '찾는 메모가 없어요.' : trash ? '휴지통이 비어 있어요.' : '아직 메모가 없어요. "+ 새 메모"를 눌러 보세요.'))); return box; }
+  const grid = el('div', { class: 'memogrid' });
+  list.forEach(m => {
+    const first = m.title || String(m.body).split('\n').find(x => x.trim()) || '(빈 메모)';
+    const rest = m.title ? m.body : String(m.body).split('\n').slice(String(m.body).split('\n').findIndex(x => x.trim()) + 1).join('\n');
+    grid.appendChild(el('div', { class: 'memocard', style: 'background:' + (MEMO_BG[m.color] || '#fff'), onclick: () => { if (!trash) { S.memoEdit = Object.assign({}, m); render(); } } },
+      el('div', { class: 'mt' }, m.pin && !trash ? el('span', { style: 'color:#c2410c' }, '📌 ') : null, first),
+      rest.trim() ? el('div', { class: 'mb' }, rest.trim()) : null,
+      el('div', { class: 'md' }, memoTime(m.updated)),
+      trash ? el('div', { style: 'display:flex;gap:6px;margin-top:8px' },
+        el('button', { class: 'btn', onclick: ev => { ev.stopPropagation(); api('apiMemoDelete', m.id, 'restore').then(r => { Object.assign(m, r); toast('되살렸어요.'); render(); }).catch(fail); } }, '되살리기'),
+        el('button', { class: 'btn ghost danger', onclick: ev => { ev.stopPropagation(); if (!confirm('완전히 지울까요? 되돌릴 수 없어요.')) return; api('apiMemoDelete', m.id, 'forever').then(() => { S.memos = S.memos.filter(x => x.id !== m.id); toast('완전히 지웠어요.'); render(); }).catch(fail); } }, '완전히 지우기')) : null));
+  });
+  box.appendChild(grid);
+  return box;
+}
+function memoEditor(m) {
+  if (m._saved == null) m._saved = m.id ? JSON.stringify([String(m.title || '').trim(), m.body || '', m.color || '', !!m.pin]) : JSON.stringify(['', '', '', false]);
+  const st = { get saved() { return m._saved; }, set saved(v) { m._saved = v; }, busy: null, timer: null };
+  const title = el('input', { type: 'text', value: m.title || '', placeholder: '제목', maxlength: 100, class: 'memotitle' });
+  const body = el('textarea', { class: 'memobody', placeholder: '메모를 적어 주세요' }, m.body || '');
+  const status = el('span', { class: 'muted', style: 'font-size:12px' }, m.id ? '수정 ' + memoTime(m.updated) : '새 메모');
+  const paper = el('div', { class: 'panel memopaper', style: 'background:' + (MEMO_BG[m.color] || '#fff') });
+  const pinBtn = el('button', { class: 'btn' + (m.pin ? ' pri' : ''), onclick: () => { m.pin = !m.pin; pinBtn.className = 'btn' + (m.pin ? ' pri' : ''); pinBtn.textContent = m.pin ? '📌 고정됨' : '📌 고정'; soon(300); } }, m.pin ? '📌 고정됨' : '📌 고정');
+  const colors = el('div', { class: 'chips', style: 'margin:0' }, Object.keys(MEMO_BG).map(c => el('button', { class: 'memocolor' + ((m.color || '') === c ? ' on' : ''), title: c || '흰색', style: 'background:' + MEMO_BG[c],
+    onclick: ev => { m.color = c; paper.style.background = MEMO_BG[c]; colors.querySelectorAll('.memocolor').forEach(b => b.classList.remove('on')); ev.currentTarget.classList.add('on'); soon(300); } })));
+  const cur = () => JSON.stringify([title.value.trim(), body.value, m.color || '', !!m.pin]);
+  const save = () => {
+    if (cur() === st.saved) return Promise.resolve();
+    if (!title.value.trim() && !body.value.trim()) return Promise.resolve();
+    if (st.busy) return st.busy.then(save);
+    status.textContent = '저장 중…';
+    const snap = cur();
+    st.busy = api('apiMemoSave', { id: m.id, title: title.value, body: body.value, color: m.color || '', pin: !!m.pin }).then(r => {
+      st.saved = snap; st.busy = null; m.id = r.id; m.updated = r.updated;
+      const i = S.memos.findIndex(x => x.id === r.id); if (i >= 0) S.memos[i] = r; else S.memos.unshift(r);
+      status.textContent = '저장됨 ' + memoTime(r.updated);
+    }).catch(e => { st.busy = null; status.textContent = '저장 못 함'; fail(e); throw e; });
+    return st.busy;
+  };
+  const soon = ms => { clearTimeout(st.timer); status.textContent = '쓰는 중…'; st.timer = setTimeout(() => save().catch(() => {}), ms || 1500); };
+  title.addEventListener('input', () => { m.title = title.value; soon(); }); body.addEventListener('input', () => { m.body = body.value; soon(); });
+  body.addEventListener('keydown', e => { if ((e.ctrlKey || e.metaKey) && e.key === 's') { e.preventDefault(); clearTimeout(st.timer); save().catch(() => {}); } });
+  const back = () => { clearTimeout(st.timer); save().then(() => { S.memoEdit = null; window.onbeforeunload = null; render(); }).catch(() => {}); };
+  const del = m.id ? el('button', { class: 'btn ghost danger', onclick: () => { clearTimeout(st.timer); save().catch(() => {}).then(() => api('apiMemoDelete', m.id, 'trash')).then(r => { const i = S.memos.findIndex(x => x.id === m.id); if (i >= 0) S.memos[i] = r; S.memoEdit = null; toast('휴지통으로 옮겼어요.'); render(); }).catch(fail); } }, '휴지통으로') : null;
+  window.onbeforeunload = () => (cur() !== st.saved && (title.value.trim() || body.value.trim())) ? '저장 안 된 메모가 있어요.' : undefined;
+  paper.appendChild(el('div', { class: 'toolbar', style: 'flex-wrap:wrap;gap:8px;margin-bottom:8px' },
+    el('button', { class: 'btn', onclick: back }, '← 목록'), status, el('div', { class: 'sp' }), colors, pinBtn, del));
+  paper.appendChild(title); paper.appendChild(body);
+  setTimeout(() => (m.id ? body : title).focus(), 30);
+  return el('div', null, paper);
 }
 /* 수강생 화면 편집: 카카오톡 문의 버튼, 학원 채널 버튼 */
 function viewStudentEdit() {
@@ -1284,7 +1362,7 @@ function roomBox(name) {
       el('button', { class: 'btn ghost', onclick: () => api('apiRoomReqDone', r.id, '어려움').then(nr => { Object.assign(r, nr); render(); }).catch(fail) }, '어려움')) : null)));
   return box;
 }
-let MOCK_ROOM = null;
+let MOCK_ROOM = null, MOCK_MEMO = null;
 function roomBookForm(name, d, ti, ri, c) {
   const room = d.rooms[ri], time = d.times[ti], edit = !!(c && c.id);
   const inp = el('input', { type: 'text', value: edit ? c.name : '', maxlength: 12, placeholder: '예약표에 들어갈 이름 (예: 학생 이름)', style: 'width:100%' });
@@ -2685,6 +2763,9 @@ const Mock = {
     const cells = times.map((t, ti) => rooms.map((r, ri) => (ti * 7 + ri * 3) % 5 === 0 ? { s: 'busy' } : (ri === 10 && ti > 4 && ti < 9) ? { s: ti === 7 ? 'mineX' : 'mine', name: ['학생B', '학생F', '학생K', '학생J'][ti - 5], subj: '드럼', note: ['학생B', '학생F', '학생K', '학생J'][ti - 5] + ' 드럼 선생님A T' + (ti === 7 ? ' 12/18x' : '') } : { s: 'free' }));
     if (MOCK_ROOM) return JSON.parse(JSON.stringify(MOCK_ROOM));
     return JSON.parse(JSON.stringify(MOCK_ROOM = { today: '12/18', canBook: true, teacher: name, at: '12/18 14:00', days: [{ day: '목', date: '12/18', rooms, times, cells }, { day: '금', date: '12/19', rooms, times, cells: cells.map(r => r.map(c => c.s === 'mine' ? { s: 'busy' } : c)) }], requests: [{ id: 'q1', '요일': '목', '날짜': '12/18', '시간': '8:00~9:00', '방': '3번', '용도': '보강', '학생': '학생B', '메모': '', '상태': '요청', '선생님': name }] })); },
+  apiMemoList() { MOCK_MEMO = MOCK_MEMO || [{ id: 'm1', title: '1월 할 일', body: '앙상블 공지 올리기\n복도 포스터 걸기\n뮤지컬 클래스 광고 확인', color: '노랑', pin: true, created: '2026-12-20 10:00', updated: '2026-12-23 18:10', trash: false }, { id: 'm2', title: '', body: '드럼 8번방 스네어 교체 문의\n- 업체 연락처 확인', color: '', pin: false, created: '2026-12-22 11:00', updated: '2026-12-22 11:00', trash: false }]; return { list: JSON.parse(JSON.stringify(MOCK_MEMO)) }; },
+  apiMemoSave(o) { const now = '2026-12-24 16:40'; let m = MOCK_MEMO.find(x => x.id === o.id); if (!m) { m = { id: 'm' + Date.now(), created: now, trash: false }; MOCK_MEMO.push(m); } Object.assign(m, { title: o.title.trim(), body: o.body, color: o.color, pin: o.pin, updated: now }); return JSON.parse(JSON.stringify(m)); },
+  apiMemoDelete(id, how) { const m = MOCK_MEMO.find(x => x.id === id); if (how === 'forever') { MOCK_MEMO = MOCK_MEMO.filter(x => x.id !== id); return { gone: true }; } m.trash = how !== 'restore'; return JSON.parse(JSON.stringify(m)); },
   apiRoomBook(o) { const r = MOCK_ROOM; const d = r && r.days.find(x => x.day === o.day); if (d) { const c = d.cells[o.ti][o.ri]; if (o.del) d.cells[o.ti][o.ri] = { s: 'free' }; else d.cells[o.ti][o.ri] = { s: 'book', name: o.name, id: c.id || 'b' + Date.now() }; } return { ok: true }; },
   apiRoomRequest(o) { return { id: 'q' + Date.now(), '요일': o.day, '날짜': o.date, '시간': o.time, '방': o.room, '용도': o.purpose, '학생': o.student, '메모': o.memo, '상태': '요청', '선생님': o.teacher }; },
   apiRoomReqDone(id, st) { return { '상태': st, '처리자': '원장' }; },
