@@ -464,7 +464,7 @@ function viewTeacher(name) {
     onclick: () => { S.studentSel = { name: s.name, teacher: s.teacher }; render(); toTop(); } },
     el('span', null, s.name), el('small', null, [s.subject, s.cls].filter(Boolean).join(' · ') + (s.status && s.status !== '수강중' ? ' · ' + s.status : '')))));
   const left = el('div', { class: 'panel' },
-    el('h2', null, name + ' 선생님', el('span', { class: 'n' }, '수강생 ' + studs.length + '명')),
+    el('h2', { style: 'display:flex;align-items:center;gap:10px' }, avatar(tKey(name), name, 44, !PREVIEW && (me.role === '원장' || sameT(name, me.teacher))), name + ' 선생님', el('span', { class: 'n' }, '수강생 ' + studs.length + '명')),
     isStaff() ? el('div', { class: 'muted', style: 'font-size:12.5px;margin-bottom:6px' }, name + ' 선생님이 로그인하면 이 화면만 보여요. 다른 선생님 이름은 안 보여요.') : null,
     box);
 
