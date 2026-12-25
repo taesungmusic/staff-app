@@ -191,7 +191,7 @@
 .exsec table td,.exsec table th{padding:8px 6px;font-size:13.5px}
 table.roomt,table.sched{display:table!important;width:auto}table.roomt thead,table.sched thead{display:table-header-group!important}table.roomt tbody,table.sched tbody{display:table-row-group!important}table.roomt tr,table.sched tr{display:table-row!important;padding:0}table.roomt th,table.roomt td,table.sched th,table.sched td{display:table-cell!important}
 table.roomt{border-collapse:collapse}table.roomt th,table.roomt td{border:1px solid var(--line);padding:5px 6px;font-size:12px;text-align:center;min-width:54px;white-space:nowrap}table.roomt td.tm{color:var(--sub);min-width:44px}table.roomt td.mine{background:#cfe8c4;font-weight:600}table.roomt td.busy{background:#e6e4de;color:#8a877f;font-size:11px}table.roomt td.free{background:#fff;cursor:pointer}table.roomt td.free:hover{background:#f3f7ff}.memogrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:12px}.memocard{border:1px solid var(--line);border-radius:12px;padding:12px 14px;cursor:pointer;min-height:90px;display:flex;flex-direction:column}.memocard:hover{box-shadow:0 2px 10px rgba(0,0,0,.07)}.memocard .mt{font-weight:700;font-size:14.5px;margin-bottom:4px;word-break:break-all}.memocard .mb{font-size:13px;color:#444;white-space:pre-wrap;word-break:break-all;display:-webkit-box;-webkit-line-clamp:7;-webkit-box-orient:vertical;overflow:hidden;flex:1}.memocard .md{font-size:11.5px;color:var(--sub);margin-top:8px}.memopaper .memotitle{width:100%;border:none;background:transparent;font-size:19px;font-weight:700;padding:6px 2px;outline:none}.memopaper .memobody{width:100%;min-height:58vh;border:none;background:transparent;font-size:15px;line-height:1.65;padding:6px 2px;outline:none;resize:vertical;font-family:inherit}.memocolor{width:22px;height:22px;border-radius:50%;border:1px solid #ccc;cursor:pointer;padding:0}.memocolor.on{outline:2px solid #333;outline-offset:1px}table.roomt td.book{background:#6d9eeb;color:#000;font-weight:600;cursor:pointer}.rk.book{background:#6d9eeb}table.roomt td.minex{background:#fff;color:#b45309;text-decoration:line-through;cursor:pointer}
-.rk{display:inline-block;width:12px;height:12px;border:1px solid var(--line);vertical-align:-2px;border-radius:3px}.rk.mine{background:#cfe8c4}.rk.busy{background:#e6e4de}.rk.free{background:#fff}.rk.minex{background:#fff;border-color:#b45309}
+.avatar{position:relative;display:inline-flex;align-items:center;justify-content:center;border-radius:50%;background:#e6e1d6;color:#6b675f;font-weight:700;overflow:visible;flex:none;vertical-align:middle}.avatar img{width:100%;height:100%;object-fit:cover;border-radius:50%}.avatar .cam{position:absolute;right:-4px;bottom:-4px;font-size:11px;background:#fff;border-radius:50%;padding:2px;box-shadow:0 1px 3px rgba(0,0,0,.2);line-height:1}.rk{display:inline-block;width:12px;height:12px;border:1px solid var(--line);vertical-align:-2px;border-radius:3px}.rk.mine{background:#cfe8c4}.rk.busy{background:#e6e4de}.rk.free{background:#fff}.rk.minex{background:#fff;border-color:#b45309}
 label.flab{display:block;font-size:12.5px;color:var(--sub);margin:10px 0 4px}
 .fgrid{display:grid;grid-template-columns:1fr 1fr;gap:4px 12px}.fgrid .w2{grid-column:1/-1}
 @media (max-width:760px){.fgrid{grid-template-columns:1fr}}
@@ -589,7 +589,7 @@ function renderNav() {
     staffTabs.forEach(t => nav.appendChild(tabBtn(t)));
   }
   const meta = $('meta'); meta.textContent = '';
-  meta.appendChild(el('div', null, el('b', null, S.data.me.name), ' · ', S.data.me.role,
+  meta.appendChild(el('div', { style: 'display:flex;align-items:center;gap:6px;flex-wrap:wrap;justify-content:flex-end' }, PREVIEW ? null : avatar(myPKey(), S.data.me.teacher || S.data.me.name, 26, true), el('b', null, S.data.me.name), ' · ', S.data.me.role,
     el('button', { class: 'out', onclick: openPushSettings, title: '이 기기 알림 설정' }, pushOn() ? '🔔 알림' : '🔕 알림'),
     PREVIEW ? null : el('button', { class: 'out', onclick: () => { if (confirm('로그아웃할까요?')) { signOut(); S.data = null; showLogin(); } } }, '로그아웃')));
   const prog = S.data.meta['진행'];
@@ -1209,7 +1209,7 @@ function studentLessons() {
     const dl = l.deadline ? parseD(l.deadline) : null; const left = dl ? dd(todayD(), dl) : null;
     const pm = String(l.progress || '').match(/(\d+)\s*\/\s*(\d+)/), done = pm ? +pm[1] : null, tot = pm ? +pm[2] : 4, remain = pm ? Math.max(0, tot - done) : null;
     p.appendChild(el('div', { class: 'panel' },
-      el('div', { class: 'toolbar' }, el('h2', { style: 'margin:0' }, l.name, ' ', el('span', { class: 'muted', style: 'font-size:14px;font-weight:400' }, l.subject + ' · ' + l.teacher + ' 선생님')),
+      el('div', { class: 'toolbar', style: 'gap:10px' }, avatar(stuKey(l.name, l.teacher), l.name, 52, !S.previewStu), el('h2', { style: 'margin:0' }, el('span', { 'data-notr': '1' }, l.name), ' ', el('span', { class: 'muted', style: 'font-size:14px;font-weight:400' }, l.subject + ' · ', avatar(tKey(l.teacher), l.teacher, 22, false), ' ', el('span', { 'data-notr': '1' }, l.teacher), ' 선생님')),
         el('div', { class: 'sp' }), l.status ? el('span', { class: stCls(l.status) }, l.status) : null),
       remain != null ? el('div', { style: 'display:flex;align-items:center;gap:14px;flex-wrap:wrap;background:#f6f5f1;border-radius:12px;padding:12px 14px;margin:8px 0 10px' },
         el('div', null, el('div', { class: 'muted', style: 'font-size:12px' }, '남은 레슨'), el('div', { style: 'font-size:28px;font-weight:800;line-height:1.1' }, remain + '회', el('span', { class: 'muted', style: 'font-size:13px;font-weight:400;margin-left:6px' }, '/ ' + tot + '회'))),
@@ -1300,7 +1300,7 @@ function lessonRecBox(teacher) {
       return box;
     }
     const b = st.block, blk = (b.blocks || [])[0];
-    box.appendChild(el('h2', { style: 'margin:4px 0 2px' }, b.name, ' ', el('span', { class: 'muted', style: 'font-size:14px;font-weight:400' }, b.subject)));
+    box.appendChild(el('div', { style: 'display:flex;gap:10px;align-items:center;margin:4px 0 2px' }, avatar(stuKey(b.name, teacher), b.name, 48, true), el('h2', { style: 'margin:0' }, b.name, ' ', el('span', { class: 'muted', style: 'font-size:14px;font-weight:400' }, b.subject))));
     if (!blk) { box.appendChild(el('div', { class: 'empty' }, '레슨확인서에 회차 칸을 찾지 못했어요. 레슨확인서를 직접 열어 확인해 주세요.')); return box; }
     box.appendChild(el('div', { class: 'muted', style: 'font-size:13px;margin-bottom:8px' }, [blk.round ? blk.round + ' 등록' : '', blk.regDate ? '등록일 ' + blk.regDate : '', blk.deadline ? '마감일 ' + blk.deadline : '', blk.tab].filter(Boolean).join(' · ')));
     const next = blk.lessons.find(l => !l.date);
@@ -1339,7 +1339,7 @@ function lessonRecBox(teacher) {
   const list = st.list.filter(r => !q || r.name.indexOf(q) >= 0);
   if (!list.length) box.appendChild(el('div', { class: 'empty' }, '학생이 없어요.'));
   list.forEach(r => box.appendChild(el('div', { class: 'srow', onclick: () => { st.sel = r.name; st.block = null; st.edit = null; render(); } },
-    el('span', null, el('b', null, r.name), ' ', el('span', { class: 'muted' }, r.subject + (r.cls ? ' · ' + r.cls : ''))),
+    el('span', { style: 'display:flex;gap:8px;align-items:center' }, avatar(stuKey(r.name, teacher), r.name, 30, false), el('b', null, r.name), ' ', el('span', { class: 'muted' }, r.subject + (r.cls ? ' · ' + r.cls : ''))),
     el('small', null, [r.progress ? '진행 ' + r.progress : '', r.last ? '최근 ' + r.last : '', r.status].filter(Boolean).join(' · ')))));
   return box;
 }
@@ -1415,7 +1415,7 @@ function viewSearch() {
   const line = (...xs) => el('div', { class: 'srow', style: 'cursor:default;display:block' }, ...xs);
   const sm = t => el('div', { class: 'muted', style: 'font-size:12.5px' }, t);
   sec('수강 정보', r.students.length, el('div', null, r.students.map(st => line(
-    el('div', { style: 'display:flex;gap:8px;align-items:center;flex-wrap:wrap' }, el('b', { style: 'font-size:15px' }, st['이름']), el('span', null, st['선생님'] + ' 선생님 · ' + st['과목'] + (st['클래스'] ? ' · ' + st['클래스'] : '')), st['상태'] ? el('span', { class: stCls(st['상태']) }, st['상태']) : null,
+    el('div', { style: 'display:flex;gap:8px;align-items:center;flex-wrap:wrap' }, avatar(stuKey(st['이름'], st['선생님']), st['이름'], 40, true), el('b', { style: 'font-size:15px' }, st['이름']), el('span', null, st['선생님'] + ' 선생님 · ' + st['과목'] + (st['클래스'] ? ' · ' + st['클래스'] : '')), st['상태'] ? el('span', { class: stCls(st['상태']) }, st['상태']) : null,
       el('div', { style: 'flex:1' }), el('a', { style: 'cursor:pointer', onclick: () => openStudent(st['이름'], st['선생님']) }, '학생 화면'), st['링크'] ? el('a', { href: st['링크'], target: '_blank', rel: 'noopener', style: 'margin-left:10px' }, '레슨확인서') : null),
     sm([st['현재회차'] ? st['현재회차'] + ' 등록' : '', st['진행'] ? '진행 ' + st['진행'] : '', st['등록일'] ? '등록 ' + st['등록일'] : '', st['마감일'] ? '마감 ' + st['마감일'] : '', st['최근레슨'] ? '최근 레슨 ' + st['최근레슨'] : '', +st['미등록진행'] ? '미등록 진행 ' + st['미등록진행'] + '회' : ''].filter(Boolean).join(' · ')),
     sm([st['연락처'] ? '연락처 ' + st['연락처'] : '', st['보호자연락처'] ? '보호자 ' + st['보호자연락처'] : '', st['수강료'] ? '수강료 ' + st['수강료'] : ''].filter(Boolean).join(' · '))))));
@@ -1747,6 +1747,7 @@ function roomBox(name) {
       el('button', { class: 'btn ghost', onclick: () => api('apiRoomReqDone', r.id, '어려움').then(nr => { Object.assign(r, nr); render(); }).catch(fail) }, '어려움')) : null)));
   return box;
 }
+const MOCK_PH = {};
 let MOCK_ROOM = null, MOCK_MEMO = null, MOCK_LCHG = null, MOCK_LB = null, MOCK_SR = null, MOCK_VAC = null;
 function roomBookForm(name, d, ti, ri, c) {
   const room = d.rooms[ri], time = d.times[ti], edit = !!(c && c.id);
@@ -2552,7 +2553,7 @@ function loadStudent(box) {
     const d = s.detail || {};
     const link = safeLink(s['링크']);
     box.appendChild(el('div', { class: 'toolbar', style: 'margin-bottom:4px' },
-      el('h2', { style: 'margin:0;font-size:18px' }, s['이름']), el('span', { class: 'badge b-low' }, s['상태'] || '상태 미기록'),
+      avatar(stuKey(s['이름'], s['선생님']), s['이름'], 56, true), el('h2', { style: 'margin:0;font-size:18px' }, s['이름']), el('span', { class: 'badge b-low' }, s['상태'] || '상태 미기록'),
       el('div', { class: 'sp' }), link ? el('a', { class: 'btn', href: link, target: '_blank' }, '레슨확인서 열기') : null));
     const kv = [['담당', s['선생님'] + ' 선생님'], ['과목 · 클래스', [s['과목'], s['클래스']].filter(Boolean).join(' · ')], ['연락처', s['연락처']], ['보호자', s['보호자연락처']],
       ['생년월일', d.birth], ['현재 회차', s['현재회차']], ['등록일', s['등록일']], ['40일 마감', s['마감일']], ['진행', s['진행']], ['최근 레슨', s['최근레슨']]];
@@ -3203,6 +3204,9 @@ const Mock = {
   apiStudentRoomBook(o) { const d = MOCK_SR.days.find(x => x.day === o.day); d.cells[o.ti][o.ri] = o.del ? { s: 'free' } : { s: 'mine', name: o.name, id: 'b' + Date.now() }; return { ok: true }; },
   apiVacation() { MOCK_VAC = MOCK_VAC || { period: ['20260301', '20270228'], isOwner: true, self: '', people: [{ name: '선생님A', yearly: 0, given: 1, used: 0, left: 1, past: 0, list: [{ id: 'v1', kind: '부여', date: '20261224', days: 1, memo: '앱 시작할 때 남은 휴가', by: '원장', at: '12/24 17:50' }] }] }; return JSON.parse(JSON.stringify(MOCK_VAC)); },
   apiVacationSave(o) { const p = MOCK_VAC.people.find(x => x.name === o.name); const d = +o.days; p.list.unshift({ id: 'v' + Date.now(), kind: o.kind, date: o.date.replace(/-/g, ''), days: d, memo: o.memo, by: '원장', at: '12/24 18:00' }); if (o.kind === '부여') p.given += d; else p.used += d; p.left = p.given - p.used; return JSON.parse(JSON.stringify(MOCK_VAC)); },
+  apiPhotos(keys) { return Object.fromEntries(keys.filter(k => MOCK_PH[k]).map(k => [k, MOCK_PH[k]])); },
+  apiPhotoSave(k, d) { MOCK_PH[k] = d; return { key: k }; },
+  apiPhotoDelete(k) { delete MOCK_PH[k]; return true; },
   apiTeacherLessonStudents(t) { return [{ name: '학생B', subject: '드럼', cls: '취미', status: '수강중', progress: '2/4', last: '12/15' }, { name: '학생F', subject: '드럼', cls: '입시', status: '수강중', progress: '0/4', last: '12/11' }]; },
   apiTeacherLessonBlock(name) { MOCK_LB = MOCK_LB || { name, subject: '드럼', url: 'https://docs.google.com/x', blocks: [{ tab: '레슨확인서 3', round: '3회', regDate: '12/1', deadline: '1/10', lessons: [{ label: '1회', row: 20, date: '12/8', attend: '', content: '8비트 복습' }, { label: '2회', row: 21, date: '12/15', attend: '', content: '필인 연습' }, { label: '3회', row: 22, date: '', attend: '', content: '' }, { label: '4회', row: 23, date: '', attend: '', content: '' }, { label: '추가', row: 24, date: '', content: '' }] }] }; return JSON.parse(JSON.stringify(MOCK_LB)); },
   apiTeacherLessonRecord(x) { const l = MOCK_LB.blocks[0].lessons.find(y => y.row === x.row); Object.assign(l, { date: x.date, attend: x.attend, content: x.content }); return JSON.parse(JSON.stringify(MOCK_LB)); },
@@ -3352,6 +3356,68 @@ function openPushSettings() {
     return;
   }
   openModal('알림 설정', body, [el('div', { class: 'sp' }), el('button', { class: 'btn pri', onclick: closeModal }, '닫기')]);
+}
+
+/* ---------- 프로필 사진 ---------- */
+const PHOTO = {}, photoWait = new Set(); let photoTimer = null;
+const tNorm = t => String(t || '').trim().replace(/\s*선생님$/, '');
+function stuKey(name, teacher) { return 's:' + String(name || '').trim() + '/' + tNorm(teacher); }
+function tKey(teacher) { return 'p:' + tNorm(teacher); }
+function myPKey() { const me = S.data && S.data.me || {}; return me.teacher ? tKey(me.teacher) : 'p:' + String(me.email || AUTH.email || '').toLowerCase(); }
+function photoRefresh(key) { document.querySelectorAll('[data-pk]').forEach(e => { if (e.getAttribute('data-pk') === key) photoPaint(e); }); }
+function photoPaint(e) {
+  const k = e.getAttribute('data-pk'), src = PHOTO[k];
+  const img = e.querySelector('img'), ini = e.querySelector('.ini');
+  if (src) { img.src = src; img.style.display = ''; ini.style.display = 'none'; } else { img.style.display = 'none'; ini.style.display = ''; }
+}
+function photoLoad(key) {
+  if (key in PHOTO || photoWait.has(key)) return; photoWait.add(key);
+  clearTimeout(photoTimer); photoTimer = setTimeout(() => {
+    const keys = Array.from(photoWait); photoWait.clear();
+    api('apiPhotos', keys).then(r => { keys.forEach(k => { PHOTO[k] = (r && r[k]) || ''; photoRefresh(k); }); }).catch(() => { keys.forEach(k => { PHOTO[k] = ''; }); });
+  }, 40);
+}
+function avatar(key, name, size, editable) {
+  size = size || 40;
+  const e = el('span', { 'data-pk': key, 'data-notr': '1', class: 'avatar', title: editable ? '사진 바꾸기' : (name || ''), style: 'width:' + size + 'px;height:' + size + 'px;font-size:' + Math.round(size * 0.42) + 'px' + (editable ? ';cursor:pointer' : ''),
+    onclick: editable ? ev => { ev.stopPropagation(); photoEditor(key, name); } : null },
+    el('img', { alt: '', style: 'display:none' }), el('span', { class: 'ini' }, String(name || '?').replace(/\s*선생님$/, '').trim().slice(0, 1)),
+    editable ? el('span', { class: 'cam' }, '📷') : null);
+  photoPaint(e); photoLoad(key);
+  return e;
+}
+function photoEditor(key, name) {
+  const isStu = key.indexOf('s:') === 0;
+  let data = null;
+  const prev = el('div', { style: 'width:160px;height:160px;border-radius:50%;overflow:hidden;background:#eeece6;margin:4px auto 10px;display:flex;align-items:center;justify-content:center;font-size:56px;color:#8a877f' });
+  const show = src => { prev.textContent = ''; if (src) prev.appendChild(el('img', { src, style: 'width:100%;height:100%;object-fit:cover' })); else prev.textContent = String(name || '?').slice(0, 1); };
+  show(PHOTO[key]);
+  const file = el('input', { type: 'file', accept: 'image/*', style: 'display:none' });
+  const status = el('div', { class: 'muted', style: 'font-size:12.5px;text-align:center' }, PHOTO[key] ? '' : '아직 사진이 없어요.');
+  const consent = isStu ? el('input', { type: 'checkbox' }) : null;
+  file.addEventListener('change', () => {
+    const f = file.files && file.files[0]; if (!f) return;
+    status.textContent = '사진을 줄이는 중…';
+    const rd = new FileReader();
+    rd.onload = () => { const im = new Image(); im.onload = () => {
+      const S2 = 240, c = document.createElement('canvas'); c.width = c.height = S2; const g = c.getContext('2d');
+      const m = Math.min(im.width, im.height); g.fillStyle = '#fff'; g.fillRect(0, 0, S2, S2); g.drawImage(im, (im.width - m) / 2, (im.height - m) / 2, m, m, 0, 0, S2, S2);
+      let q = 0.85, out = c.toDataURL('image/jpeg', q); while (out.length > 44000 && q > 0.4) { q -= 0.1; out = c.toDataURL('image/jpeg', q); }
+      data = out; show(out); status.textContent = '이 사진으로 저장할까요?'; save.disabled = false;
+    }; im.onerror = () => { status.textContent = '사진을 열지 못했어요. 다른 사진을 골라 주세요.'; }; im.src = rd.result; };
+    rd.readAsDataURL(f);
+  });
+  const save = el('button', { class: 'btn pri', disabled: 'disabled', onclick: () => {
+    if (consent && !consent.checked) return toast('동의에 체크해 주세요.', true);
+    save.disabled = true; status.textContent = '저장하는 중…';
+    api('apiPhotoSave', key, data).then(() => { PHOTO[key] = data; photoRefresh(key); closeModal(); toast('사진을 저장했어요.'); }).catch(e => { save.disabled = false; status.textContent = ''; fail(e); });
+  } }, '저장');
+  const del = el('button', { class: 'btn ghost danger', onclick: () => { if (!PHOTO[key]) return closeModal(); if (!confirm('사진을 지울까요?')) return;
+    api('apiPhotoDelete', key).then(() => { PHOTO[key] = ''; photoRefresh(key); closeModal(); toast('사진을 지웠어요.'); }).catch(fail); } }, '지우기');
+  openModal((name || '') + ' 프로필 사진', [prev, status, file,
+    el('div', { style: 'text-align:center;margin-top:8px' }, el('button', { class: 'btn', onclick: () => file.click() }, '📷 사진 고르기 / 찍기')),
+    isStu ? el('label', { style: 'display:flex;gap:8px;align-items:flex-start;font-size:12.5px;margin-top:12px' }, consent, el('span', null, '이 사진은 학원 운영(수강생 확인)에만 쓰이고, 본인·담당 선생님·학원만 볼 수 있어요. 본인(미성년자는 보호자)이 동의했어요.')) : el('div', { class: 'muted', style: 'font-size:12.5px;margin-top:12px' }, '이 사진은 학원 앱 안에서만 보여요.')],
+    [del, el('div', { class: 'sp' }), el('button', { class: 'btn', onclick: closeModal }, '닫기'), save]);
 }
 
 /* ---------- 수강생 화면 다국어 (영어·중국어·일본어) ----------
