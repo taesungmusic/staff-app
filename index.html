@@ -426,7 +426,7 @@ function render() {
   const v = { ownerhome: viewOwnerHome, memos: viewMemos, studentedit: viewStudentEdit, teacheredit: viewTeacherEdit,
     spreview: viewStudentPreview,
     tpreview: () => viewPlaceholder('강사 화면', '강사 목록에 선생님을 넣으면 여기에 선생님별 화면이 나와요.', ['원장 → 강사 목록에서 선생님 추가']),
-    formedit: viewFormEdit, consult: viewConsult, reports: viewReports, lchg: viewLchg, pay: viewPay, vac: viewVac, search: viewSearch, stats: viewStats, coupons: viewCoupons, ensemble: viewEnsemble, tlogs: viewTlogs, today: viewToday, chat: () => chatPanel(true), exam: viewExam, calendar: viewCalendar, links: viewLinks, templates: viewTemplates, tasks: viewTasks, checks: viewChecks, students: viewStudents, settings: viewSettings }[S.view] || viewToday;
+    formedit: viewFormEdit, consult: viewConsult, reports: viewReports, lchg: viewLchg, pay: viewPay, vac: viewVac, search: viewSearch, stats: viewStats, coupons: viewCoupons, ensemble: viewEnsemble, tlogs: viewTlogs, tpart: () => el('div', { class: 'panel' }, el('h2', null, (S.tpart || '파트')), el('div', { class: 'muted' }, '아직 이 파트에 넣은 선생님이 없어요. 넣고 싶은 선생님을 알려 주시면 추가해 드려요.')), today: viewToday, chat: () => chatPanel(true), exam: viewExam, calendar: viewCalendar, links: viewLinks, templates: viewTemplates, tasks: viewTasks, checks: viewChecks, students: viewStudents, settings: viewSettings }[S.view] || viewToday;
   if (String(S.view).indexOf('t:') === 0) { m.appendChild(viewTeacher(S.view.slice(2))); return; }
   if (S.view === 'teachers') { m.appendChild(viewTeachers()); return; }
   m.appendChild(v());
@@ -439,10 +439,11 @@ function teacherList() {
   return String(S.data.meta['강사목록'] || '').split(',').map(x => x.trim().replace(/\s*선생님$/, '')).filter(Boolean);
 }
 // 선생님 파트: 담당 수강생 과목 중 가장 많은 것 → 없으면 홈페이지 강사 분류
-const PARTS = ['보컬', '랩', '뮤지컬', '기타', '베이스', '드럼', '피아노', '미디/작곡', '그 외'];
+const PARTS = ['보컬', '랩', '뮤지컬', '기타', '베이스', '드럼', '피아노', '미디/작곡', '시창청음', '화성학', '앙상블', '그 외'];
+const PARTS_ALWAYS = ['시창청음', '화성학', '앙상블'];   // 선생님이 없어도 칸은 보이게
 function partOfSubject(x) { x = String(x || ''); if (/보컬|노래/.test(x)) return '보컬'; if (/랩|힙합/.test(x)) return '랩'; if (/뮤지컬/.test(x)) return '뮤지컬'; if (/베이스/.test(x)) return '베이스'; if (/기타|일렉|어쿠스틱/.test(x)) return '기타'; if (/드럼/.test(x)) return '드럼'; if (/피아노|건반/.test(x)) return '피아노'; if (/미디|작곡|편곡/.test(x)) return '미디/작곡'; return ''; }
 function teacherPart(name) {
-  try { const fix = JSON.parse((S.data.meta || {})['강사파트'] || '{}'); const k = Object.keys(fix).find(x => sameT(x, name)); if (k && PARTS.indexOf(fix[k]) >= 0) return fix[k]; } catch (e) {}
+  const ps = teacherParts(name); if (ps.length) return ps[0];
   const cnt = {}; (S.data.students || []).forEach(st => { if (sameT(st.teacher, name)) { const p = partOfSubject(st.subject); if (p) cnt[p] = (cnt[p] || 0) + 1; } });
   const best = Object.keys(cnt).sort((a, b) => cnt[b] - cnt[a])[0];
   if (best) return best;
@@ -450,7 +451,13 @@ function teacherPart(name) {
   const h = (window.TEACHERS || []).find(t => sameT(String(t.name || '').replace(/\s*\(.*\)\s*$/, ''), name));
   return (h && CAT[String(h.cat || '').split(' ')[0]]) || '그 외';
 }
-function teachersByPart(list) { const g = {}; list.forEach(n => { const p = teacherPart(n); (g[p] = g[p] || []).push(n); }); return PARTS.filter(p => g[p]).map(p => [p, g[p]]); }
+// 정보 시트 '강사파트'에 적은 선생님은 그 파트(여러 개 가능)로 보임
+function teacherParts(name) {
+  try { const fix = JSON.parse((S.data.meta || {})['강사파트'] || '{}'); const k = Object.keys(fix).find(x => sameT(x, name)); if (k) return [].concat(fix[k]).filter(p => PARTS.indexOf(p) >= 0); } catch (e) {}
+  return [];
+}
+function teacherPartsAll(name) { const ps = teacherParts(name); return ps.length ? ps : [teacherPart(name)]; }
+function teachersByPart(list) { const g = {}; list.forEach(n => teacherPartsAll(n).forEach(p => { (g[p] = g[p] || []).push(n); })); return PARTS.filter(p => g[p] || PARTS_ALWAYS.indexOf(p) >= 0).map(p => [p, g[p] || []]); }
 function sameT(a, b) { const f = x => String(x || '').replace(/\s+/g, '').replace(/선생님$|T$/, ''); return !!f(a) && f(a) === f(b); }
 function viewTeachers() {
   const list = teacherList();
@@ -460,7 +467,7 @@ function viewTeachers() {
   if (list.length > 6) {
     wrap.appendChild(el('div', { style: 'margin-bottom:6px' }, S.data.me.role !== '선생님' ? el('button', { class: 'chip', style: 'border-style:dashed', onclick: () => { S.view = 'tlogs'; render(); } }, '전체 근태 기록') : null));
     teachersByPart(list).forEach(([p, names]) => wrap.appendChild(el('div', { style: 'display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:6px' }, el('b', { style: 'font-size:12.5px;min-width:64px;color:var(--sub)' }, p),
-      names.map(n => el('button', { class: 'chip' + (n === S.teacherSel ? ' on' : ''), onclick: () => { S.teacherSel = n; render(); } }, n)))));
+      names.length ? names.map(n => el('button', { class: 'chip' + (n === S.teacherSel ? ' on' : ''), onclick: () => { S.teacherSel = n; render(); } }, n)) : el('span', { class: 'muted', style: 'font-size:12.5px' }, '아직 없음'))));
     wrap.appendChild(viewTeacher(S.teacherSel));
     return wrap;
   }
@@ -597,7 +604,7 @@ function renderNav() {
   }
   // 원장만: 위쪽 큰 묶음(원장·직원·강사·수강생). 직원·강사는 자기 메뉴만 보임
   const GROUPS = { owner: ['원장', [['ownerhome', '원장 공간'], ['memos', '메모'], ['formedit', '가입 신청서'], ['studentedit', '수강생 화면'], ['teacheredit', '강사 목록'], ['templates', '안내문구'], ['links', '바로가기'], ['settings', '설정']]], staff: ['직원', staffTabs],
-    teacher: ['강사', [['tlogs', '근태 기록']].concat(teacherList().length ? teacherList().map(n => ['t:' + n, n + ' 선생님']) : [['tpreview', '강사 화면']])], student: ['수강생', [['spreview', '수강생 화면 미리보기']]] };
+    teacher: ['강사', [['tlogs', '근태 기록'], ['tpart', '파트']].concat(teacherList().length ? teacherList().map(n => ['t:' + n, n + ' 선생님']) : [['tpreview', '강사 화면']])], student: ['수강생', [['spreview', '수강생 화면 미리보기']]] };
   const rb = $('rolebar'); rb.textContent = '';
   const sb = $('subbar'); sb.textContent = ''; sb.style.display = 'none';
   // 직원 메뉴 묶음: 위 = 묶음, 아래 = 그 묶음의 메뉴 (선생님은 메뉴가 적어서 그대로)
@@ -633,11 +640,11 @@ function renderNav() {
     else if (S.group === 'teacher' && teacherList().length) {
       const groups = teachersByPart(teacherList());
       const curT = /^t:/.test(S.view) ? S.view.slice(2) : null;
-      if (curT) S.tpart = teacherPart(curT);
+      if (curT && teacherPartsAll(curT).indexOf(S.tpart) < 0) S.tpart = teacherPartsAll(curT)[0];
       rb.appendChild(tabBtn(['tlogs', '근태 기록']));
-      groups.forEach(([p, names]) => rb.appendChild(el('button', { class: S.view !== 'tlogs' && S.tpart === p ? 'on' : '', onclick: () => { S.tpart = p; S.view = 't:' + names[0]; render(); } }, p, el('span', { style: 'margin-left:5px;opacity:.6;font-weight:400' }, names.length))));
+      groups.forEach(([p, names]) => rb.appendChild(el('button', { class: S.view !== 'tlogs' && S.tpart === p ? 'on' : '', onclick: () => { S.tpart = p; S.view = names.length ? 't:' + names[0] : 'tpart'; render(); } }, p, el('span', { style: 'margin-left:5px;opacity:.6;font-weight:400' }, names.length))));
       const cur = groups.find(g => g[0] === S.tpart);
-      if (S.view !== 'tlogs' && cur) { sb.style.display = ''; cur[1].forEach(n => sb.appendChild(tabBtn(['t:' + n, n + ' 선생님']))); }
+      if (S.view !== 'tlogs' && cur) { sb.style.display = ''; cur[1].forEach(n => sb.appendChild(tabBtn(['t:' + n, n + ' 선생님']))); if (!cur[1].length) sb.appendChild(el('span', { class: 'hint', style: 'color:var(--sub)' }, '아직 이 파트에 넣은 선생님이 없어요.')); }
     }
     else tabs.forEach(t => rb.appendChild(tabBtn(t)));
     if (S.group === 'teacher' && !teacherList().length) rb.appendChild(el('span', { class: 'hint' }, '준비 중'));
