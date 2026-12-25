@@ -442,6 +442,7 @@ function teacherList() {
 const PARTS = ['보컬', '랩', '뮤지컬', '기타', '베이스', '드럼', '피아노', '미디/작곡', '그 외'];
 function partOfSubject(x) { x = String(x || ''); if (/보컬|노래/.test(x)) return '보컬'; if (/랩|힙합/.test(x)) return '랩'; if (/뮤지컬/.test(x)) return '뮤지컬'; if (/베이스/.test(x)) return '베이스'; if (/기타|일렉|어쿠스틱/.test(x)) return '기타'; if (/드럼/.test(x)) return '드럼'; if (/피아노|건반/.test(x)) return '피아노'; if (/미디|작곡|편곡/.test(x)) return '미디/작곡'; return ''; }
 function teacherPart(name) {
+  try { const fix = JSON.parse((S.data.meta || {})['강사파트'] || '{}'); const k = Object.keys(fix).find(x => sameT(x, name)); if (k && PARTS.indexOf(fix[k]) >= 0) return fix[k]; } catch (e) {}
   const cnt = {}; (S.data.students || []).forEach(st => { if (sameT(st.teacher, name)) { const p = partOfSubject(st.subject); if (p) cnt[p] = (cnt[p] || 0) + 1; } });
   const best = Object.keys(cnt).sort((a, b) => cnt[b] - cnt[a])[0];
   if (best) return best;
