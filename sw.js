@@ -1,6 +1,6 @@
 // 앱 껍데기만 저장해 두고(빠른 실행), 화면 파일은 항상 최신을 먼저 받아요.
-const CACHE = 'ts-staff-v43';
-const SHELL = ['./', 'index.html', 'config.js', 'manifest.webmanifest', 'icons/icon-192-v2.png', 'icons/icon-512-v2.png', 'icons/logo-full.png', 'icons/mark-white.png'];
+const CACHE = 'ts-staff-v44';
+const SHELL = ['./', 'index.html', 'config.js', 'manifest.webmanifest', 'icons/icon-192-v3.png', 'icons/icon-512-v3.png', 'icons/logo-full.png', 'icons/mark-white.png'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).then(() => self.skipWaiting())); });
 self.addEventListener('activate', e => {
   e.waitUntil(caches.keys().then(keys => Promise.all(keys.filter(k => k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim()));
@@ -32,7 +32,7 @@ self.addEventListener('push', e => {
       }
     } catch (err) {}
     if (!m) m = { t: '태성실용음악학원', b: '새 알림이 있어요. 눌러서 확인해 주세요.', v: '' };
-    await self.registration.showNotification(m.t || '태성실용음악학원', { body: m.b || '', icon: 'icons/icon-192-v2.png', badge: 'icons/mark-white.png',
+    await self.registration.showNotification(m.t || '태성실용음악학원', { body: m.b || '', icon: 'icons/icon-192-v3.png', badge: 'icons/mark-white.png',
       tag: m.tag || undefined, renotify: !!m.tag, data: { v: m.v || '' } });
   })());
 });
