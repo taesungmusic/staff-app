@@ -580,7 +580,7 @@ function renderNav() {
   const rb = $('rolebar'); rb.textContent = '';
   const sb = $('subbar'); sb.textContent = ''; sb.style.display = 'none';
   // 직원 메뉴 묶음: 위 = 묶음, 아래 = 그 묶음의 메뉴 (선생님은 메뉴가 적어서 그대로)
-  const SCATS = [['c_today', '오늘', ['today', 'chat', 'tasks', 'calendar']], ['c_reply', '수강생 응대', ['consult', 'reports', 'lchg', 'pay']], ['c_manage', '수강생 관리', ['students', 'search', 'exam', 'stats']], ['c_event', '혜택·행사', ['coupons', 'ensemble']], ['c_ops', '학원 운영', ['checks', 'templates', 'links', 'teachers', 'vac']]];
+  const SCATS = [['c_today', '오늘', ['today', 'chat', 'tasks', 'calendar']], ['c_ops', '학원 운영', ['checks', 'templates', 'links', 'teachers', 'vac']], ['c_reply', '수강생 응대', ['consult', 'reports', 'lchg', 'pay']], ['c_manage', '수강생 관리', ['students', 'search', 'exam', 'stats']], ['c_event', '혜택·행사', ['coupons', 'ensemble']]];
   const useCats = S.data.me.role !== '선생님';
   const catOf = k => /^t:/.test(k) ? 'c_today' : ((SCATS.find(c => c[2].indexOf(k) >= 0) || [])[0] || 'c_today');
   const catTabs = id => staffTabs.filter(t => catOf(t[0]) === id).sort((a, b) => { const c = SCATS.find(x => x[0] === id)[2]; const ia = /^t:/.test(a[0]) ? -1 : c.indexOf(a[0]), ib = /^t:/.test(b[0]) ? -1 : c.indexOf(b[0]); return ia - ib; });
