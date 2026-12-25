@@ -299,6 +299,8 @@ function initGis(cb) {
   tryInit(0);
 }
 function isIos() { return /iphone|ipad|ipod/i.test(navigator.userAgent); }
+function narrow() { return window.matchMedia('(max-width:900px)').matches; }
+function toTop() { if (narrow()) setTimeout(() => window.scrollTo(0, 0), 0); }
 function isStandalone() { return window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true; }
 function showLoginError(msg) { const e = document.querySelector('.login .err'); if (e) e.textContent = msg; }
 function showLogin(msg) {
@@ -451,7 +453,7 @@ function viewTeacher(name) {
   const box = el('div', { class: 'list', style: 'margin-top:6px' });
   if (!studs.length) box.appendChild(el('div', { class: 'muted', style: 'padding:10px' }, '담당 수강생이 없어요.'));
   studs.forEach(s => box.appendChild(el('div', { class: 'srow' + (S.studentSel && S.studentSel.name === s.name && sameT(S.studentSel.teacher, s.teacher) ? ' on' : ''),
-    onclick: () => { S.studentSel = { name: s.name, teacher: s.teacher }; render(); } },
+    onclick: () => { S.studentSel = { name: s.name, teacher: s.teacher }; render(); toTop(); } },
     el('span', null, s.name), el('small', null, [s.subject, s.cls].filter(Boolean).join(' · ') + (s.status && s.status !== '수강중' ? ' · ' + s.status : '')))));
   const left = el('div', { class: 'panel' },
     el('h2', null, name + ' 선생님', el('span', { class: 'n' }, '수강생 ' + studs.length + '명')),
@@ -462,6 +464,7 @@ function viewTeacher(name) {
   if (S.studentSel) {
     right.appendChild(el('div', { class: 'toolbar', style: 'margin-bottom:6px' }, el('button', { class: 'btn ghost', onclick: () => { S.studentSel = null; render(); } }, '← 선생님 화면으로')));
     const d = el('div', null, el('div', { class: 'muted' }, '불러오는 중…')); right.appendChild(d); loadStudent(d);
+    if (narrow()) return right;
   } else {
     const canPay = me.role === '원장' || me.role === '선생님' || (!!me.teacher && me.teacher.replace(/\s*선생님$/, '') === String(name).replace(/\s*선생님$/, ''));
     const tabs = [['home', '한눈에'], ['rec', '레슨 기록'], ['sched', '시간표']].concat(canPay ? [['pay', '급여내역서']] : []).concat([['room', '연습실'], ['chg', '변경 요청' + (me.role === '선생님' && S.data.lchgOpen ? ' (' + S.data.lchgOpen + ')' : '')]]).concat(isStaff() && me.role !== '선생님' ? [['tlog', '근태 기록']] : []);
@@ -937,14 +940,14 @@ function viewStudentPreview() {
     const qq = (S.spv.q || '').trim();
     const l = S.data.students.filter(x => !qq || x.name.indexOf(qq) >= 0).sort((a, b) => a.name.localeCompare(b.name, 'ko')).slice(0, 200);
     l.forEach(x => listBox.appendChild(el('div', { class: 'srow' + (S.spv.sel && S.spv.sel.name === x.name && S.spv.sel.teacher === x.teacher ? ' on' : ''),
-      onclick: () => { S.spv.sel = { name: x.name, teacher: x.teacher }; S.spv.data = null; S.spv.tab = S.spv.tab === 'apply' ? 'mylesson' : S.spv.tab; render(); } },
+      onclick: () => { S.spv.sel = { name: x.name, teacher: x.teacher }; S.spv.data = null; S.spv.tab = S.spv.tab === 'apply' ? 'mylesson' : S.spv.tab; render(); toTop(); } },
       el('span', null, x.name), el('small', null, x.teacher + ' · ' + x.subject))));
     if (!l.length) listBox.appendChild(el('div', { class: 'muted', style: 'padding:8px' }, '찾는 학생이 없어요.'));
   }
   drawList();
   const left = el('div', { class: 'panel' }, el('h2', null, '학생 고르기'),
-    el('div', { class: 'muted', style: 'font-size:12.5px;margin-bottom:8px' }, '학생을 고르면 그 학생(학부모)이 로그인했을 때 보는 화면이 오른쪽에 그대로 나와요. 미리보기라 "확인" 버튼 등은 눌러도 바뀌지 않아요.'),
-    el('button', { class: 'btn' + (S.spv.tab === 'apply' ? ' pri' : ''), style: 'width:100%;margin-bottom:8px', onclick: () => { S.spv.tab = 'apply'; render(); } }, '가입 전 화면 (가입 신청서) 보기'),
+    el('div', { class: 'muted', style: 'font-size:12.5px;margin-bottom:8px' }, '학생을 고르면 그 학생(학부모)이 로그인했을 때 보는 화면이 ' + (narrow() ? '이 자리에' : '오른쪽에') + ' 그대로 나와요. 미리보기라 "확인" 버튼 등은 눌러도 바뀌지 않아요.'),
+    el('button', { class: 'btn' + (S.spv.tab === 'apply' ? ' pri' : ''), style: 'width:100%;margin-bottom:8px', onclick: () => { S.spv.tab = 'apply'; render(); toTop(); } }, '가입 전 화면 (가입 신청서) 보기'),
     q, listBox);
   const phone = el('div', { style: 'max-width:430px;margin:0 auto;border:1px solid var(--line);border-radius:22px;overflow:hidden;background:var(--bg,#f4f3ef);box-shadow:0 4px 18px rgba(0,0,0,.08)' });
   const bar = el('div', { style: 'background:#1c1c1c;color:#fff;padding:12px 14px' }, el('div', { style: 'font-weight:700;margin-bottom:8px' }, '태성실용음악학원'));
@@ -973,6 +976,7 @@ function viewStudentPreview() {
     try { body.appendChild(S.spv.tab === 'sroom' ? studentRoom() : S.spv.tab === 'change' ? studentChange() : S.spv.tab === 'schedule' ? studentSchedule() : S.spv.tab === 'notice' ? studentNotice() : S.spv.tab === 'report' ? studentReport() : S.spv.tab === 'coupon' ? studentCoupons() : S.spv.tab === 'ensemble' ? studentEnsemble() : studentLessons()); if (S.spv.tab !== 'report' && S.spv.tab !== 'change' && S.spv.tab !== 'sroom') body.appendChild(studentContact()); }
     finally { S.data = keep.data; S.myLessons = keep.my; S.previewStu = keep.pv; }
   }
+  if (narrow() && (S.spv.sel || S.spv.tab === 'apply')) return el('div', null, el('button', { class: 'btn ghost', style: 'margin-bottom:10px', onclick: () => { S.spv.sel = null; S.spv.data = null; if (S.spv.tab === 'apply') S.spv.tab = 'mylesson'; render(); toTop(); } }, '← 학생 고르기'), right);
   return el('div', { class: 'split' }, left, right);
 }
 function viewOwnerHome() {
@@ -2535,7 +2539,7 @@ function viewStudents() {
     const qq = S.studentQ.trim();
     const l = S.data.students.filter(s => (!qq || s.name.indexOf(qq) >= 0) && (!S.studentTeacher || s.teacher === S.studentTeacher)).sort((a, b) => a.name.localeCompare(b.name, 'ko'));
     if (!l.length) box.appendChild(el('div', { class: 'muted', style: 'padding:10px' }, '찾는 학생이 없어요.'));
-    l.forEach(s => box.appendChild(el('div', { class: 'srow' + (S.studentSel && S.studentSel.name === s.name && S.studentSel.teacher === s.teacher ? ' on' : ''), onclick: () => { S.studentSel = { name: s.name, teacher: s.teacher }; render(); } },
+    l.forEach(s => box.appendChild(el('div', { class: 'srow' + (S.studentSel && S.studentSel.name === s.name && S.studentSel.teacher === s.teacher ? ' on' : ''), onclick: () => { S.studentSel = { name: s.name, teacher: s.teacher }; render(); toTop(); } },
       el('span', null, s.name), el('small', null, s.teacher + ' · ' + s.subject))));
   }
   renderList();
@@ -2543,6 +2547,7 @@ function viewStudents() {
   const right = el('div', { class: 'panel', id: 'stuDetail' });
   if (!S.studentSel) right.appendChild(el('div', { class: 'empty' }, '왼쪽에서 학생을 고르면 레슨 현황, 납부, 상담, 메모가 한 화면에 보여요.'));
   else { right.appendChild(el('div', { class: 'muted' }, '불러오는 중…')); loadStudent(right); }
+  if (S.studentSel && narrow()) return el('div', null, el('button', { class: 'btn ghost', style: 'margin-bottom:10px', onclick: () => { S.studentSel = null; render(); toTop(); } }, '← 학생 목록'), right);
   return el('div', { class: 'split' }, left, right);
 }
 function loadStudent(box) {
