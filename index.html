@@ -3615,6 +3615,7 @@ const PHOTO = {}, photoWait = new Set(), HOMEPH = new Set(); let photoTimer = nu
 // 사진을 안 올린 선생님은 학원 홈페이지에 있는 선생님 사진을 대신 보여줌 (본인이 올리면 그 사진이 우선)
 function homeTeacherImg(k) {
   if (k.indexOf('p:') !== 0) return '';
+  if (S.data && S.data.me && S.data.me.role === '원장' && k === myPKey()) return 'icons/icon-512-v3.png';   // 원장 사진: 학원 로고
   const n = k.slice(2).trim(), t = (window.TEACHERS || []).find(x => String(x.name || '').replace(/\s*\(.*\)\s*$/, '').trim() === n);
   return t && t.img ? 'homepage/img/teachers/' + t.img + '.jpg' : '';
 }
