@@ -455,8 +455,8 @@ function teacherPart(name) {
 // 정보 시트 '강사파트'에 적은 선생님은 그 파트(여러 개 가능)로 보임
 function viewTeacherWeek() {
   const wrap = el('div', { class: 'panel' });
-  wrap.appendChild(el('h2', null, '강사 요일표', el('span', { class: 'n' }, '고정 시간표 기준')));
-  if (!S.tweek) { wrap.appendChild(el('div', { class: 'muted' }, '선생님 시간표를 모으는 중… (처음엔 조금 걸려요)')); api('apiTeacherWeek').then(r => { S.tweek = r; render(); }).catch(e => { wrap.textContent = ''; wrap.append(el('h2', null, '강사 요일표'), el('div', { class: 'muted' }, '아직 준비 중이에요. 잠시 후 다시 열어 주세요. (' + ((e && e.message) || '') + ')')); }); return wrap; }
+  wrap.appendChild(el('h2', null, '출강요일표', el('span', { class: 'n' }, '고정 시간표 기준')));
+  if (!S.tweek) { wrap.appendChild(el('div', { class: 'muted' }, '선생님 시간표를 모으는 중… (처음엔 조금 걸려요)')); api('apiTeacherWeek').then(r => { S.tweek = r; render(); }).catch(e => { wrap.textContent = ''; wrap.append(el('h2', null, '출강요일표'), el('div', { class: 'muted' }, '아직 준비 중이에요. 잠시 후 다시 열어 주세요. (' + ((e && e.message) || '') + ')')); }); return wrap; }
   const D = ['월', '화', '수', '목', '금', '토'];
   const find = n => S.tweek.find(x => sameT(x.name, n));
   const names = teacherList().slice(); S.tweek.forEach(x => { if (!names.some(n => sameT(n, x.name))) names.push(x.name); });
@@ -620,7 +620,7 @@ function renderNav() {
   if (isStaff()) staffTabs.push(['chat', '채팅', chatUnread()], ['consult', '상담'], ['reports', '수강생 알림', S.data.reportsOpen || 0], ['lchg', '레슨 변경', S.data.lchgOpen || 0], ['pay', '수강료 납부', S.data.payOpen || 0], ['ensemble', '앙상블'], ['coupons', '쿠폰']);
   staffTabs.push(['calendar', '달력'], ['tasks', '업무'], ['checks', '정기 점검'], ['students', '수강생']);
   if (isStaff()) staffTabs.push(['search', '학생 검색'], ['stats', '통계'], ['exam', '입시'], ['templates', '안내문구'], ['links', '바로가기']);
-  if (S.data.me.role === '직원') staffTabs.push(['teachers', '강사'], ['tweek', '강사 요일표']);
+  if (S.data.me.role === '직원') staffTabs.push(['teachers', '강사'], ['tweek', '출강요일표']);
   if (S.data.vac) staffTabs.push(['vac', '휴가']);
   if (S.data.me.role === '직원' && S.data.me.teacher) staffTabs.splice(1, 0, ['t:' + S.data.me.teacher, '내 선생님 화면']);
   if (S.data.me.role === '선생님' && S.data.me.teacher) {
@@ -629,7 +629,7 @@ function renderNav() {
   }
   // 원장만: 위쪽 큰 묶음(원장·직원·강사·수강생). 직원·강사는 자기 메뉴만 보임
   const GROUPS = { owner: ['원장', [['ownerhome', '원장 공간'], ['memos', '메모'], ['formedit', '가입 신청서'], ['studentedit', '수강생 화면'], ['teacheredit', '강사 목록'], ['templates', '안내문구'], ['links', '바로가기'], ['settings', '설정']]], staff: ['직원', staffTabs],
-    teacher: ['강사', [['tlogs', '근태 기록'], ['tweek', '요일표'], ['tpart', '파트']].concat(teacherList().length ? teacherList().map(n => ['t:' + n, n + ' 선생님']) : [['tpreview', '강사 화면']])], student: ['수강생', [['spreview', '수강생 화면 미리보기']]] };
+    teacher: ['강사', [['tlogs', '근태 기록'], ['tweek', '출강요일표'], ['tpart', '파트']].concat(teacherList().length ? teacherList().map(n => ['t:' + n, n + ' 선생님']) : [['tpreview', '강사 화면']])], student: ['수강생', [['spreview', '수강생 화면 미리보기']]] };
   const rb = $('rolebar'); rb.textContent = '';
   const sb = $('subbar'); sb.textContent = ''; sb.style.display = 'none';
   // 직원 메뉴 묶음: 위 = 묶음, 아래 = 그 묶음의 메뉴 (선생님은 메뉴가 적어서 그대로)
@@ -666,7 +666,7 @@ function renderNav() {
       const groups = teachersByPart(teacherList());
       const curT = /^t:/.test(S.view) ? S.view.slice(2) : null;
       if (curT && teacherPartsAll(curT).indexOf(S.tpart) < 0) S.tpart = teacherPartsAll(curT)[0];
-      rb.appendChild(tabBtn(['tlogs', '근태 기록'])); rb.appendChild(tabBtn(['tweek', '요일표']));
+      rb.appendChild(tabBtn(['tlogs', '근태 기록'])); rb.appendChild(tabBtn(['tweek', '출강요일표']));
       groups.forEach(([p, names]) => rb.appendChild(el('button', { class: S.view !== 'tlogs' && S.view !== 'tweek' && S.tpart === p ? 'on' : '', onclick: () => { S.tpart = p; S.view = names.length ? 't:' + names[0] : 'tpart'; render(); } }, p, el('span', { style: 'margin-left:5px;opacity:.6;font-weight:400' }, names.length))));
       const cur = groups.find(g => g[0] === S.tpart);
       if (S.view !== 'tlogs' && S.view !== 'tweek' && cur) { sb.style.display = ''; cur[1].forEach(n => sb.appendChild(tabBtn(['t:' + n, n + ' 선생님']))); if (!cur[1].length) sb.appendChild(el('span', { class: 'hint', style: 'color:var(--sub)' }, '아직 이 파트에 넣은 선생님이 없어요.')); }
