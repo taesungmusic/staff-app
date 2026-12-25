@@ -238,6 +238,7 @@ label.flab{display:block;font-size:12.5px;color:var(--sub);margin:10px 0 4px}
 <div class="modal-bg" id="modalBg"><div class="modal" id="modal"></div></div>
 <div class="toast" id="toast"></div>
 
+<script src="homepage/teachers.js"></script>
 <script>
 /* ---------- 서버 호출 ---------- */
 const CFG = window.APP_CONFIG || {};
@@ -3547,7 +3548,13 @@ function openPushSettings() {
 }
 
 /* ---------- 프로필 사진 ---------- */
-const PHOTO = {}, photoWait = new Set(); let photoTimer = null;
+const PHOTO = {}, photoWait = new Set(), HOMEPH = new Set(); let photoTimer = null;
+// 사진을 안 올린 선생님은 학원 홈페이지에 있는 선생님 사진을 대신 보여줌 (본인이 올리면 그 사진이 우선)
+function homeTeacherImg(k) {
+  if (k.indexOf('p:') !== 0) return '';
+  const n = k.slice(2).trim(), t = (window.TEACHERS || []).find(x => String(x.name || '').replace(/\s*\(.*\)\s*$/, '').trim() === n);
+  return t && t.img ? 'homepage/img/teachers/' + t.img + '.jpg' : '';
+}
 const tNorm = t => String(t || '').trim().replace(/\s*선생님$/, '');
 function stuKey(name, teacher) { return 's:' + String(name || '').trim() + '/' + tNorm(teacher); }
 function tKey(teacher) { return 'p:' + tNorm(teacher); }
@@ -3562,7 +3569,7 @@ function photoLoad(key) {
   if (key in PHOTO || photoWait.has(key)) return; photoWait.add(key);
   clearTimeout(photoTimer); photoTimer = setTimeout(() => {
     const keys = Array.from(photoWait); photoWait.clear();
-    api('apiPhotos', keys).then(r => { keys.forEach(k => { PHOTO[k] = (r && r[k]) || ''; photoRefresh(k); }); }).catch(() => { keys.forEach(k => { PHOTO[k] = ''; }); });
+    api('apiPhotos', keys).then(r => { keys.forEach(k => { const own = (r && r[k]) || '', hp = own ? '' : homeTeacherImg(k); if (hp) HOMEPH.add(k); else HOMEPH.delete(k); PHOTO[k] = own || hp; photoRefresh(k); }); }).catch(() => { keys.forEach(k => { const hp = homeTeacherImg(k); if (hp) HOMEPH.add(k); PHOTO[k] = hp; photoRefresh(k); }); });
   }, 40);
 }
 function avatar(key, name, size, editable) {
@@ -3581,7 +3588,7 @@ function photoEditor(key, name) {
   const show = src => { prev.textContent = ''; if (src) prev.appendChild(el('img', { src, style: 'width:100%;height:100%;object-fit:cover' })); else prev.textContent = String(name || '?').slice(0, 1); };
   show(PHOTO[key]);
   const file = el('input', { type: 'file', accept: 'image/*', style: 'display:none' });
-  const status = el('div', { class: 'muted', style: 'font-size:12.5px;text-align:center' }, PHOTO[key] ? '' : '아직 사진이 없어요.');
+  const status = el('div', { class: 'muted', style: 'font-size:12.5px;text-align:center' }, HOMEPH.has(key) ? '지금은 학원 홈페이지 사진이 보여요. 새 사진을 올리면 바뀌어요.' : PHOTO[key] ? '' : '아직 사진이 없어요.');
   const consent = isStu ? el('input', { type: 'checkbox' }) : null;
   file.addEventListener('change', () => {
     const f = file.files && file.files[0]; if (!f) return;
@@ -3598,10 +3605,10 @@ function photoEditor(key, name) {
   const save = el('button', { class: 'btn pri', disabled: 'disabled', onclick: () => {
     if (consent && !consent.checked) return toast('동의에 체크해 주세요.', true);
     save.disabled = true; status.textContent = '저장하는 중…';
-    api('apiPhotoSave', key, data).then(() => { PHOTO[key] = data; photoRefresh(key); closeModal(); toast('사진을 저장했어요.'); }).catch(e => { save.disabled = false; status.textContent = ''; fail(e); });
+    api('apiPhotoSave', key, data).then(() => { HOMEPH.delete(key); PHOTO[key] = data; photoRefresh(key); closeModal(); toast('사진을 저장했어요.'); }).catch(e => { save.disabled = false; status.textContent = ''; fail(e); });
   } }, '저장');
-  const del = el('button', { class: 'btn ghost danger', onclick: () => { if (!PHOTO[key]) return closeModal(); if (!confirm('사진을 지울까요?')) return;
-    api('apiPhotoDelete', key).then(() => { PHOTO[key] = ''; photoRefresh(key); closeModal(); toast('사진을 지웠어요.'); }).catch(fail); } }, '지우기');
+  const del = el('button', { class: 'btn ghost danger', onclick: () => { if (!PHOTO[key] || HOMEPH.has(key)) return closeModal(); if (!confirm('사진을 지울까요?')) return;
+    api('apiPhotoDelete', key).then(() => { PHOTO[key] = homeTeacherImg(key); if (PHOTO[key]) HOMEPH.add(key); photoRefresh(key); closeModal(); toast('사진을 지웠어요.'); }).catch(fail); } }, '지우기');
   openModal((name || '') + ' 프로필 사진', [prev, status, file,
     el('div', { style: 'text-align:center;margin-top:8px' }, el('button', { class: 'btn', onclick: () => file.click() }, '📷 사진 고르기 / 찍기')),
     isStu ? el('label', { style: 'display:flex;gap:8px;align-items:flex-start;font-size:12.5px;margin-top:12px' }, consent, el('span', null, '이 사진은 학원 운영(수강생 확인)에만 쓰이고, 본인·담당 선생님·학원만 볼 수 있어요. 본인(미성년자는 보호자)이 동의했어요.')) : el('div', { class: 'muted', style: 'font-size:12.5px;margin-top:12px' }, '이 사진은 학원 앱 안에서만 보여요.')],
