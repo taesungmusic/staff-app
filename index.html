@@ -218,6 +218,7 @@ label.flab{display:block;font-size:12.5px;color:var(--sub);margin:10px 0 4px}
 .sheetlink{flex:none;align-self:center;padding:6px 12px;border-radius:16px;border:1px solid #6b8f5e;color:#d7ecc9;font-size:13px;font-weight:600;text-decoration:none;white-space:nowrap}
 #nav .sheetlink{border-color:#55704a}
 .sheetlink:first-of-type{margin-left:auto}
+.tweek{border-collapse:collapse;width:100%;min-width:520px;font-size:13px}.tweek th,.tweek td{border:1px solid var(--line);padding:5px 6px;text-align:center}.tweek th{background:#f6f5f1}.tweek td.tn{text-align:left;font-weight:600;white-space:nowrap}.tweek td.on{background:#e8f3e1}.tweek td.on b{font-size:14px}.tweek .tm{font-size:10.5px;color:#5c6b52}.tweek tr.pr td{background:#1d1d1b;color:#fff;text-align:left;font-weight:700}.tweek tr.tot td{background:#faf8f2;color:var(--sub);font-size:12px}
 .subbar{background:#f1efe8;border-top:0;border-bottom:1px solid var(--line)}
 .subbar button{background:#fff;color:#3a3935;border:1px solid var(--line);font-weight:500}
 .subbar button.on{background:#1d1d1b;color:#fff;border-color:#1d1d1b}
@@ -426,7 +427,7 @@ function render() {
   const v = { ownerhome: viewOwnerHome, memos: viewMemos, studentedit: viewStudentEdit, teacheredit: viewTeacherEdit,
     spreview: viewStudentPreview,
     tpreview: () => viewPlaceholder('강사 화면', '강사 목록에 선생님을 넣으면 여기에 선생님별 화면이 나와요.', ['원장 → 강사 목록에서 선생님 추가']),
-    formedit: viewFormEdit, consult: viewConsult, reports: viewReports, lchg: viewLchg, pay: viewPay, vac: viewVac, search: viewSearch, stats: viewStats, coupons: viewCoupons, ensemble: viewEnsemble, tlogs: viewTlogs, tpart: () => el('div', { class: 'panel' }, el('h2', null, (S.tpart || '파트')), el('div', { class: 'muted' }, '아직 이 파트에 넣은 선생님이 없어요. 넣고 싶은 선생님을 알려 주시면 추가해 드려요.')), today: viewToday, chat: () => chatPanel(true), exam: viewExam, calendar: viewCalendar, links: viewLinks, templates: viewTemplates, tasks: viewTasks, checks: viewChecks, students: viewStudents, settings: viewSettings }[S.view] || viewToday;
+    formedit: viewFormEdit, consult: viewConsult, reports: viewReports, lchg: viewLchg, pay: viewPay, vac: viewVac, search: viewSearch, stats: viewStats, coupons: viewCoupons, ensemble: viewEnsemble, tlogs: viewTlogs, tweek: viewTeacherWeek, tpart: () => el('div', { class: 'panel' }, el('h2', null, (S.tpart || '파트')), el('div', { class: 'muted' }, '아직 이 파트에 넣은 선생님이 없어요. 넣고 싶은 선생님을 알려 주시면 추가해 드려요.')), today: viewToday, chat: () => chatPanel(true), exam: viewExam, calendar: viewCalendar, links: viewLinks, templates: viewTemplates, tasks: viewTasks, checks: viewChecks, students: viewStudents, settings: viewSettings }[S.view] || viewToday;
   if (String(S.view).indexOf('t:') === 0) { m.appendChild(viewTeacher(S.view.slice(2))); return; }
   if (S.view === 'teachers') { m.appendChild(viewTeachers()); return; }
   m.appendChild(v());
@@ -452,6 +453,30 @@ function teacherPart(name) {
   return (h && CAT[String(h.cat || '').split(' ')[0]]) || '그 외';
 }
 // 정보 시트 '강사파트'에 적은 선생님은 그 파트(여러 개 가능)로 보임
+function viewTeacherWeek() {
+  const wrap = el('div', { class: 'panel' });
+  wrap.appendChild(el('h2', null, '강사 요일표', el('span', { class: 'n' }, '고정 시간표 기준')));
+  if (!S.tweek) { wrap.appendChild(el('div', { class: 'muted' }, '선생님 시간표를 모으는 중… (처음엔 조금 걸려요)')); api('apiTeacherWeek').then(r => { S.tweek = r; render(); }).catch(e => { wrap.textContent = ''; wrap.append(el('h2', null, '강사 요일표'), el('div', { class: 'muted' }, '아직 준비 중이에요. 잠시 후 다시 열어 주세요. (' + ((e && e.message) || '') + ')')); }); return wrap; }
+  const D = ['월', '화', '수', '목', '금', '토'];
+  const find = n => S.tweek.find(x => sameT(x.name, n));
+  const names = teacherList().slice(); S.tweek.forEach(x => { if (!names.some(n => sameT(n, x.name))) names.push(x.name); });
+  wrap.appendChild(el('div', { class: 'muted', style: 'font-size:12.5px;margin-bottom:8px' }, '선생님 폴더의 시간표(고정 시간표)에서 레슨이 있는 요일이에요. 숫자는 그 요일 고정 레슨 칸 수, 아래 작은 글씨는 첫 레슨~마지막 레슨 시작 시간이에요. 학생 이름은 보이지 않아요.'));
+  const tbl = el('table', { class: 'tweek' });
+  tbl.appendChild(el('tr', null, el('th', null, '선생님'), D.map(d => el('th', null, d))));
+  teachersByPart(names).forEach(([p, ns]) => {
+    if (!ns.length) return;
+    const tot = D.map(() => 0);
+    tbl.appendChild(el('tr', { class: 'pr' }, el('td', { colspan: 7 }, p + ' · ' + ns.length + '명')));
+    ns.forEach(n => { const x = find(n);
+      tbl.appendChild(el('tr', null, el('td', { class: 'tn', style: 'cursor:pointer', onclick: () => { if (S.data.me.role === '원장') { S.group = 'teacher'; S.tpart = p; S.view = 't:' + n; } else { S.view = 'teachers'; S.teacherSel = n; } render(); } }, n),
+        D.map((d, i) => { const c = x && x.days[i]; if (c && c.n) tot[i]++; return el('td', { class: c && c.n ? 'on' : '', title: c && c.n ? (c.first + (c.last && c.last !== c.first ? ' ~ ' + c.last : '')) : '' }, c && c.n ? [el('b', null, c.n), el('div', { class: 'tm' }, shortT(c.first) + (c.last && c.last !== c.first ? '~' + shortT(c.last) : ''))] : x ? '' : el('span', { class: 'muted', style: 'font-size:11px' }, '?')); }))); });
+    tbl.appendChild(el('tr', { class: 'tot' }, el('td', null, '나오는 선생님'), tot.map(v => el('td', null, v ? v + '명' : '-'))));
+  });
+  wrap.appendChild(el('div', { style: 'overflow-x:auto' }, tbl));
+  wrap.appendChild(el('div', { class: 'muted', style: 'font-size:12px;margin-top:8px' }, '? = 시간표를 찾지 못한 선생님 · 선생님 이름을 누르면 그 선생님 화면으로 가요 · ', el('a', { style: 'cursor:pointer', onclick: () => { S.tweek = null; render(); } }, '새로고침')));
+  return wrap;
+}
+function shortT(t) { const m = String(t || '').match(/(오전|오후)?\s*(\d{1,2})(?::(\d{2}))?/); if (!m) return String(t || '').slice(0, 5); let h = +m[2]; if (m[1] === '오후' && h < 12) h += 12; return h + (m[3] && m[3] !== '00' ? ':' + m[3] : '') + '시'; }
 function teacherParts(name) {
   try { const fix = JSON.parse((S.data.meta || {})['강사파트'] || '{}'); const k = Object.keys(fix).find(x => sameT(x, name)); if (k) return [].concat(fix[k]).filter(p => PARTS.indexOf(p) >= 0); } catch (e) {}
   return [];
@@ -595,7 +620,7 @@ function renderNav() {
   if (isStaff()) staffTabs.push(['chat', '채팅', chatUnread()], ['consult', '상담'], ['reports', '수강생 알림', S.data.reportsOpen || 0], ['lchg', '레슨 변경', S.data.lchgOpen || 0], ['pay', '수강료 납부', S.data.payOpen || 0], ['ensemble', '앙상블'], ['coupons', '쿠폰']);
   staffTabs.push(['calendar', '달력'], ['tasks', '업무'], ['checks', '정기 점검'], ['students', '수강생']);
   if (isStaff()) staffTabs.push(['search', '학생 검색'], ['stats', '통계'], ['exam', '입시'], ['templates', '안내문구'], ['links', '바로가기']);
-  if (S.data.me.role === '직원') staffTabs.push(['teachers', '강사']);
+  if (S.data.me.role === '직원') staffTabs.push(['teachers', '강사'], ['tweek', '강사 요일표']);
   if (S.data.vac) staffTabs.push(['vac', '휴가']);
   if (S.data.me.role === '직원' && S.data.me.teacher) staffTabs.splice(1, 0, ['t:' + S.data.me.teacher, '내 선생님 화면']);
   if (S.data.me.role === '선생님' && S.data.me.teacher) {
@@ -604,11 +629,11 @@ function renderNav() {
   }
   // 원장만: 위쪽 큰 묶음(원장·직원·강사·수강생). 직원·강사는 자기 메뉴만 보임
   const GROUPS = { owner: ['원장', [['ownerhome', '원장 공간'], ['memos', '메모'], ['formedit', '가입 신청서'], ['studentedit', '수강생 화면'], ['teacheredit', '강사 목록'], ['templates', '안내문구'], ['links', '바로가기'], ['settings', '설정']]], staff: ['직원', staffTabs],
-    teacher: ['강사', [['tlogs', '근태 기록'], ['tpart', '파트']].concat(teacherList().length ? teacherList().map(n => ['t:' + n, n + ' 선생님']) : [['tpreview', '강사 화면']])], student: ['수강생', [['spreview', '수강생 화면 미리보기']]] };
+    teacher: ['강사', [['tlogs', '근태 기록'], ['tweek', '요일표'], ['tpart', '파트']].concat(teacherList().length ? teacherList().map(n => ['t:' + n, n + ' 선생님']) : [['tpreview', '강사 화면']])], student: ['수강생', [['spreview', '수강생 화면 미리보기']]] };
   const rb = $('rolebar'); rb.textContent = '';
   const sb = $('subbar'); sb.textContent = ''; sb.style.display = 'none';
   // 직원 메뉴 묶음: 위 = 묶음, 아래 = 그 묶음의 메뉴 (선생님은 메뉴가 적어서 그대로)
-  const SCATS = [['c_today', '오늘', ['today', 'chat', 'tasks', 'calendar']], ['c_ops', '학원 운영', ['checks', 'templates', 'links', 'teachers', 'vac']], ['c_reply', '수강생 응대', ['consult', 'reports', 'lchg', 'pay']], ['c_manage', '수강생 관리', ['students', 'search', 'exam', 'stats']], ['c_event', '혜택·행사', ['coupons', 'ensemble']]];
+  const SCATS = [['c_today', '오늘', ['today', 'chat', 'tasks', 'calendar']], ['c_ops', '학원 운영', ['checks', 'templates', 'links', 'teachers', 'tweek', 'vac']], ['c_reply', '수강생 응대', ['consult', 'reports', 'lchg', 'pay']], ['c_manage', '수강생 관리', ['students', 'search', 'exam', 'stats']], ['c_event', '혜택·행사', ['coupons', 'ensemble']]];
   const useCats = S.data.me.role !== '선생님';
   const catOf = k => /^t:/.test(k) ? 'c_today' : ((SCATS.find(c => c[2].indexOf(k) >= 0) || [])[0] || 'c_today');
   const catTabs = id => staffTabs.filter(t => catOf(t[0]) === id).sort((a, b) => { const c = SCATS.find(x => x[0] === id)[2]; const ia = /^t:/.test(a[0]) ? -1 : c.indexOf(a[0]), ib = /^t:/.test(b[0]) ? -1 : c.indexOf(b[0]); return ia - ib; });
@@ -641,10 +666,10 @@ function renderNav() {
       const groups = teachersByPart(teacherList());
       const curT = /^t:/.test(S.view) ? S.view.slice(2) : null;
       if (curT && teacherPartsAll(curT).indexOf(S.tpart) < 0) S.tpart = teacherPartsAll(curT)[0];
-      rb.appendChild(tabBtn(['tlogs', '근태 기록']));
-      groups.forEach(([p, names]) => rb.appendChild(el('button', { class: S.view !== 'tlogs' && S.tpart === p ? 'on' : '', onclick: () => { S.tpart = p; S.view = names.length ? 't:' + names[0] : 'tpart'; render(); } }, p, el('span', { style: 'margin-left:5px;opacity:.6;font-weight:400' }, names.length))));
+      rb.appendChild(tabBtn(['tlogs', '근태 기록'])); rb.appendChild(tabBtn(['tweek', '요일표']));
+      groups.forEach(([p, names]) => rb.appendChild(el('button', { class: S.view !== 'tlogs' && S.view !== 'tweek' && S.tpart === p ? 'on' : '', onclick: () => { S.tpart = p; S.view = names.length ? 't:' + names[0] : 'tpart'; render(); } }, p, el('span', { style: 'margin-left:5px;opacity:.6;font-weight:400' }, names.length))));
       const cur = groups.find(g => g[0] === S.tpart);
-      if (S.view !== 'tlogs' && cur) { sb.style.display = ''; cur[1].forEach(n => sb.appendChild(tabBtn(['t:' + n, n + ' 선생님']))); if (!cur[1].length) sb.appendChild(el('span', { class: 'hint', style: 'color:var(--sub)' }, '아직 이 파트에 넣은 선생님이 없어요.')); }
+      if (S.view !== 'tlogs' && S.view !== 'tweek' && cur) { sb.style.display = ''; cur[1].forEach(n => sb.appendChild(tabBtn(['t:' + n, n + ' 선생님']))); if (!cur[1].length) sb.appendChild(el('span', { class: 'hint', style: 'color:var(--sub)' }, '아직 이 파트에 넣은 선생님이 없어요.')); }
     }
     else tabs.forEach(t => rb.appendChild(tabBtn(t)));
     if (S.group === 'teacher' && !teacherList().length) rb.appendChild(el('span', { class: 'hint' }, '준비 중'));
@@ -3427,6 +3452,7 @@ const Mock = {
   apiPhotoSave(k, d) { MOCK_PH[k] = d; return { key: k }; },
   apiPhotoDelete(k) { delete MOCK_PH[k]; return true; },
   apiPayQr() { return MOCK_QR; },
+  apiTeacherWeek() { return window.TEACHERS.map((t, k) => ({ name: t.name.replace(/\s*\(.*\)/, ''), ok: k % 7 !== 3, days: [0, 1, 2, 3, 4, 5].map(i => ((k + i) % 3) ? { n: (k + i) % 5 + 1, first: '오후 2:00', last: '오후 ' + (5 + (k + i) % 4) + ':00' } : { n: 0 }) })); },
   apiPayList() { MOCK_PAY = MOCK_PAY || { items: [{ key: 'k1', name: '학생B', teacher: '선생님A', subject: '드럼', fee: '18', round: '3회', progress: '3/4', deadline: '1/10', last: '12/15', rec: { method: 'pss', status: '요청', at: '12/24 18:00' } }, { key: 'k2', name: '학생C', teacher: '선생님A', subject: '보컬', fee: '20', round: '5회', progress: '4/4', deadline: '12/30', rec: { method: 'card_self', status: '확인필요', at: '12/23 10:00', paidAt: '12/24 19:10' } }, { key: 'k3', name: '학생D', teacher: '선생님B', subject: '피아노', fee: '18', round: '2회', progress: '3/4', deadline: '1/5', rec: null }, { key: 'k4', name: '학생E', teacher: '선생님B', subject: '기타', fee: '18', round: '7회', progress: '3/4', deadline: '1/8', rec: { method: 'bank', status: '확인', by: '원장', byAt: '12/24 12:00' } }], cfg: { self: '', bankNote: '입금할 때 보내는 분 이름을 수강생 이름으로 해 주세요.', qr: '' } }; return JSON.parse(JSON.stringify(MOCK_PAY)); },
   apiPayMark(key, st) { const x = MOCK_PAY.items.find(i => i.key === key); x.rec = st === '취소' ? null : Object.assign({}, x.rec, { status: st, by: '원장', byAt: '12/25 10:30' }); return x.rec; },
   apiPaySetup(o) { MOCK_PAY.cfg = Object.assign(MOCK_PAY.cfg, o); return {}; },
