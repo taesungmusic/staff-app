@@ -418,7 +418,7 @@ function render() {
   const v = { ownerhome: viewOwnerHome, memos: viewMemos, studentedit: viewStudentEdit, teacheredit: viewTeacherEdit,
     spreview: viewStudentPreview,
     tpreview: () => viewPlaceholder('강사 화면', '강사 목록에 선생님을 넣으면 여기에 선생님별 화면이 나와요.', ['원장 → 강사 목록에서 선생님 추가']),
-    formedit: viewFormEdit, consult: viewConsult, reports: viewReports, lchg: viewLchg, vac: viewVac, search: viewSearch, stats: viewStats, coupons: viewCoupons, ensemble: viewEnsemble, tlogs: viewTlogs, today: viewToday, chat: () => chatPanel(true), exam: viewExam, calendar: viewCalendar, links: viewLinks, templates: viewTemplates, tasks: viewTasks, checks: viewChecks, students: viewStudents, settings: viewSettings }[S.view] || viewToday;
+    formedit: viewFormEdit, consult: viewConsult, reports: viewReports, lchg: viewLchg, pay: viewPay, vac: viewVac, search: viewSearch, stats: viewStats, coupons: viewCoupons, ensemble: viewEnsemble, tlogs: viewTlogs, today: viewToday, chat: () => chatPanel(true), exam: viewExam, calendar: viewCalendar, links: viewLinks, templates: viewTemplates, tasks: viewTasks, checks: viewChecks, students: viewStudents, settings: viewSettings }[S.view] || viewToday;
   if (String(S.view).indexOf('t:') === 0) { m.appendChild(viewTeacher(S.view.slice(2))); return; }
   if (S.view === 'teachers') { m.appendChild(viewTeachers()); return; }
   m.appendChild(v());
@@ -481,6 +481,7 @@ function viewTeacher(name) {
     right.appendChild(el('h2', { style: 'margin-top:18px' }, '다가오는 학원 일정', el('span', { class: 'n' }, '30일')));
     if (!evs.length) right.appendChild(el('div', { class: 'muted' }, '다가오는 일정이 없어요.'));
     evs.forEach(e => right.appendChild(el('div', { class: 'srow', style: 'cursor:default' }, el('span', null, e['제목']), el('small', null, evRange(e) + (e['종류'] ? ' · ' + e['종류'] : '')))));
+    right.appendChild(payTeacherBox(name));
   }
   return el('div', { class: 'split' }, left, right);
 }
@@ -556,7 +557,7 @@ function payView(p, name, reload) {
 function renderNav() {
   const open = allAlerts().filter(a => !a.done && a.level === 'high').length + ((isStaff() && S.data.applies) ? S.data.applies.length : 0);
   const staffTabs = [['today', '오늘 챙길 것', open]];
-  if (isStaff()) staffTabs.push(['chat', '채팅', chatUnread()], ['consult', '상담'], ['reports', '수강생 알림', S.data.reportsOpen || 0], ['lchg', '레슨 변경', S.data.lchgOpen || 0], ['ensemble', '앙상블'], ['coupons', '쿠폰']);
+  if (isStaff()) staffTabs.push(['chat', '채팅', chatUnread()], ['consult', '상담'], ['reports', '수강생 알림', S.data.reportsOpen || 0], ['lchg', '레슨 변경', S.data.lchgOpen || 0], ['pay', '수강료 납부', S.data.payOpen || 0], ['ensemble', '앙상블'], ['coupons', '쿠폰']);
   staffTabs.push(['calendar', '달력'], ['tasks', '업무'], ['checks', '정기 점검'], ['students', '수강생']);
   if (isStaff()) staffTabs.push(['search', '학생 검색'], ['stats', '통계'], ['exam', '입시'], ['templates', '안내문구'], ['links', '바로가기']);
   if (S.data.me.role === '직원') staffTabs.push(['teachers', '강사']);
@@ -929,6 +930,154 @@ function consultEdit(r) {
   openModal(isNew ? '상담 기록' : (r['이름'] || '(이름 미정)') + ' 상담', body,
     [tel ? el('a', { class: 'btn', href: 'tel:' + tel }, '전화하기') : null, el('div', { class: 'sp' }), el('button', { class: 'btn', onclick: closeModal }, '닫기'), save]);
 }
+/* ---------- 수강료 납부 안내 (3회차 끝나면 학생이 방법을 고르고, 학원·선생님이 처리) ---------- */
+const PAY_M = { pss: '결제선생 링크 받기', card_visit: '카드 · 학원 방문 결제', card_self: '카드 · 자율결제', bank: '계좌이체', spay: '서울페이' };
+const PAY_HINT = { pss: '카카오톡으로 결제 링크를 보내 드려요 (카드·간편결제)', card_visit: '학원에 오셔서 데스크에서 카드로', card_self: '데스크 단말기에서 직접 결제', bank: '학원 계좌로 입금', spay: '서울페이 QR로 결제' };
+const PAY_ST_CLS = { '요청': 'st no', '확인필요': 'st go', '보냄': 'st', '선택': 'st', '확인': 'st ok' };
+function payStatusText(rec) {
+  if (!rec) return '';
+  if (rec.status === '확인') return '납부 확인됐어요. 감사합니다!';
+  if (rec.status === '확인필요') return rec.help ? rec.help + '이 결제를 도왔어요. 학원에서 확인 중이에요.' : '알려 주셔서 감사해요. 학원에서 확인 중이에요.';
+  if (rec.method === 'pss') return rec.status === '보냄' ? '결제선생 링크를 보냈어요. 카카오톡에서 결제해 주세요.' : '학원에서 결제선생 카카오톡 링크를 보내 드릴게요.';
+  if (rec.method === 'spay' && rec.status === '요청') return '서울페이 QR을 카카오톡으로 보내 드릴게요.';
+  if (rec.method === 'spay' && rec.status === '보냄') return '서울페이 QR을 보냈어요. 카카오톡에서 확인해 주세요.';
+  return '';
+}
+function payCard(p) {
+  const pv = !!S.previewStu, cfg = S.data.payCfg || {}, info = S.data.info || {}, phone = info.phone || '';
+  const pm = String(p.progress || '').match(/(\d+)\s*\/\s*(\d+)/), left = pm ? Math.max(0, +pm[2] - +pm[1]) : 1;
+  const box = el('div', { style: 'background:#fdf6e3;border:1px solid #ecd9a6;border-radius:12px;padding:12px 14px;margin:0 0 10px' });
+  const call = (act, method) => {
+    if (pv) { p.rec = act === 'choose' ? { method, status: method === 'pss' ? '요청' : '선택' } : act === 'qr' ? { method: 'spay', status: '요청' } : Object.assign({}, p.rec, { status: '확인필요' }); toast('미리보기라 학원에 전달되지는 않아요.'); render(); return; }
+    api('apiPayChoose', p.key, method || '', act).then(r => { p.rec = r; toast(act === 'choose' ? '납부 방법을 학원에 알렸어요.' : '학원에 알렸어요.'); render(); }).catch(fail);
+  };
+  box.appendChild(el('div', { style: 'font-weight:700;font-size:15.5px;color:#7a5a10' }, '🔔 다음 회차 등록 안내'));
+  box.appendChild(el('div', { style: 'font-size:13.5px;margin:6px 0 0;line-height:1.6' }, left > 0 ? '이번 회차 레슨이 ' + left + '회 남았어요. 다음 회차 수강료는 남은 레슨 전까지 준비해 주세요.' : '이번 회차 레슨이 모두 끝났어요. 다음 레슨 전에 납부 부탁드려요.',
+    p.deadline ? el('div', { class: 'muted', style: 'font-size:12.5px' }, '이번 회차 마감일 ' + p.deadline) : null));
+  const rec = p.rec;
+  if (!rec || p.choosing) {
+    box.appendChild(el('div', { style: 'font-weight:600;font-size:13.5px;margin:10px 0 6px' }, '납부 방법을 골라 주세요'));
+    Object.keys(PAY_M).forEach(k => box.appendChild(el('button', { class: 'btn', style: 'display:flex;flex-direction:column;align-items:flex-start;width:100%;margin-bottom:6px;text-align:left;background:#fff' + (rec && rec.method === k ? ';border-color:#c9a227' : ''),
+      onclick: () => { p.choosing = false; call('choose', k); } }, el('b', null, PAY_M[k]), el('span', { class: 'muted', style: 'font-size:12px;font-weight:400' }, PAY_HINT[k]))));
+    if (rec) box.appendChild(el('a', { style: 'cursor:pointer;font-size:12.5px;color:var(--sub)', onclick: () => { p.choosing = false; render(); } }, '그대로 두기'));
+    return box;
+  }
+  const body = el('div', { style: 'background:#fff;border-radius:8px;padding:10px 12px;margin-top:10px;font-size:13.5px;line-height:1.6' });
+  body.appendChild(el('div', { style: 'display:flex;align-items:center;gap:8px;flex-wrap:wrap' }, el('b', null, PAY_M[rec.method] || '학원 기록'), rec.status ? el('span', { class: PAY_ST_CLS[rec.status] || 'st' }, rec.status === '확인필요' ? '학원 확인 중' : rec.status === '요청' ? '학원에 요청함' : rec.status === '선택' ? '선택함' : rec.status) : null));
+  const stt = payStatusText(rec); if (stt) body.appendChild(el('div', { style: 'margin-top:4px' }, stt));
+  const acts = el('div', { style: 'display:flex;gap:6px;flex-wrap:wrap;margin-top:8px' });
+  const done = rec.status === '확인', waiting = rec.status === '확인필요';
+  if (!done && !waiting) {
+    if (rec.method === 'card_visit') {
+      body.appendChild(el('div', { style: 'margin-top:4px' }, '학원에 오셔서 카드로 결제해 주세요. 데스크에 아무도 없으면 학원으로 전화 주세요.'));
+      if (phone) acts.appendChild(el('a', { class: 'btn', href: 'tel:' + phone.replace(/[^0-9+]/g, '') }, '📞 학원에 전화하기'));
+    }
+    if (rec.method === 'card_self') {
+      body.appendChild(el('div', { style: 'margin-top:4px;white-space:pre-wrap' }, cfg.self || '자율결제 방법은 학원에서 곧 안내해 드릴게요. 데스크에 문의해 주세요.'));
+      body.appendChild(el('div', { class: 'muted', style: 'font-size:12.5px;margin-top:4px' }, '결제 후 카카오톡이나 문자로 "' + p.name + ' 결제했어요"라고 알려 주세요. 아래 "결제했어요"를 눌러도 학원에 바로 알려져요.'));
+      if (S.data.kakao) acts.appendChild(el('a', { class: 'btn', href: S.data.kakao, target: '_blank' }, '카카오톡으로 알리기'));
+      if (phone) acts.appendChild(el('a', { class: 'btn', href: 'sms:' + phone.replace(/[^0-9+]/g, '') + '?body=' + encodeURIComponent(p.name + ' 수강료 자율결제 했어요') }, '문자로 알리기'));
+      acts.appendChild(el('button', { class: 'btn pri', onclick: () => call('paid') }, '결제했어요'));
+    }
+    if (rec.method === 'bank') {
+      const acc = (info.account || []).filter(Boolean);
+      body.appendChild(el('div', { style: 'margin-top:4px;background:#f6f5f1;border-radius:8px;padding:8px 10px', 'data-notr': '1' }, acc.length ? acc.map(a => el('div', null, a)) : el('div', { class: 'muted' }, '계좌 안내는 학원에 문의해 주세요.')));
+      if (cfg.bankNote) body.appendChild(el('div', { class: 'muted', style: 'font-size:12.5px;margin-top:4px' }, cfg.bankNote));
+      acts.appendChild(el('button', { class: 'btn pri', onclick: () => call('paid') }, '입금했어요'));
+    }
+    if (rec.method === 'spay') {
+      const qbox = el('div', { style: 'margin-top:6px' });
+      if (cfg.qr) {
+        const show = src => { qbox.textContent = ''; qbox.appendChild(el('img', { src, alt: '학원 서울페이 QR', style: 'width:200px;max-width:100%;border:1px solid var(--line);border-radius:8px;display:block' }));
+          qbox.appendChild(el('a', { class: 'btn', href: src, download: '태성실용음악학원_서울페이QR.png', style: 'margin-top:6px' }, '사진으로 저장')); };
+        if (S.payQr) show(S.payQr); else { qbox.appendChild(el('div', { class: 'muted' }, 'QR 불러오는 중…')); api('apiPayQr').then(q => { S.payQr = q; if (q) show(q); else qbox.textContent = ''; }).catch(() => { qbox.textContent = ''; }); }
+        body.appendChild(qbox);
+        body.appendChild(el('div', { class: 'muted', style: 'font-size:12.5px;margin-top:4px' }, '다른 폰으로 이 QR을 찍거나, 사진으로 저장한 뒤 서울페이 앱에서 사진을 불러와 결제할 수 있어요. 학원 데스크에서도 결제할 수 있어요.'));
+      } else body.appendChild(el('div', { class: 'muted', style: 'margin-top:4px' }, '학원 데스크에서 서울페이 QR로 결제하거나, 아래 버튼을 눌러 QR을 받아 주세요.'));
+      if (rec.status !== '요청') acts.appendChild(el('button', { class: 'btn', onclick: () => call('qr') }, 'QR 보내주세요'));
+      acts.appendChild(el('button', { class: 'btn pri', onclick: () => call('paid') }, '결제했어요'));
+    }
+  }
+  if (!done) acts.appendChild(el('button', { class: 'btn ghost', onclick: () => { p.choosing = true; render(); } }, '방법 바꾸기'));
+  if (acts.children.length) body.appendChild(acts);
+  box.appendChild(body);
+  return box;
+}
+
+/* 원장·직원: 납부 안내 목록 */
+function viewPay() {
+  const wrap = el('div', { class: 'stack' });
+  const P = S.payList;
+  if (!P) { wrap.appendChild(el('div', { class: 'panel' }, el('div', { class: 'muted' }, '불러오는 중…'))); api('apiPayList').then(r => { S.payList = r; render(); }).catch(fail); return wrap; }
+  const items = P.items.slice();
+  const need = x => x.rec && (x.rec.status === '요청' || x.rec.status === '확인필요');
+  const f = S.payF || 'todo';
+  const F = { todo: ['처리할 것', x => need(x)], none: ['아직 선택 안 함', x => !x.rec], pss: ['결제선생', x => x.rec && x.rec.method === 'pss'], card: ['현장 카드', x => x.rec && /^card/.test(x.rec.method)], bank: ['계좌이체', x => x.rec && x.rec.method === 'bank'], spay: ['서울페이', x => x.rec && x.rec.method === 'spay'], done: ['확인 끝', x => x.rec && x.rec.status === '확인'], all: ['전체', () => true] };
+  const head = el('div', { class: 'panel' }, el('h2', null, '수강료 납부 안내', el('span', { class: 'n' }, items.length + '명')),
+    el('div', { class: 'muted', style: 'font-size:12.5px;margin-bottom:8px' }, '이번 회차 레슨이 1회 이하로 남은 학생이에요. 학생이 앱에서 납부 방법을 고르면 여기 떠요. 다음 회차 등록일이 레슨확인서에 적히면 자동으로 빠져요.'),
+    el('div', { class: 'chips' }, Object.keys(F).map(k => el('button', { class: 'chip' + (f === k ? ' on' : ''), onclick: () => { S.payF = k; render(); } }, F[k][0] + ' ' + items.filter(F[k][1]).length))),
+    el('a', { style: 'cursor:pointer;color:var(--sub);font-size:12.5px', onclick: () => { S.payList = null; render(); } }, '새로고침'));
+  wrap.appendChild(head);
+  const list = el('div', { class: 'panel' });
+  const shown = items.filter(F[f][1]).sort((a, b) => (need(b) - need(a)) || a.name.localeCompare(b.name, 'ko'));
+  if (!shown.length) list.appendChild(el('div', { class: 'muted' }, '해당하는 학생이 없어요.'));
+  const mark = (x, st) => api('apiPayMark', x.key, st).then(r => { x.rec = r; toast(st === '취소' ? '되돌렸어요.' : '처리했어요.'); S.data.payOpen = P.items.filter(need).length; render(); }).catch(fail);
+  shown.forEach(x => {
+    const r = x.rec;
+    const what = !r ? '아직 선택 안 함' : (PAY_M[r.method] || '학원 기록') + (r.memo ? ' · ' + r.memo : '');
+    const sub = [x.teacher + ' 선생님', x.subject, x.fee ? x.fee + (/^\d+$/.test(String(x.fee)) ? '만원' : '') : '', x.round ? x.round + '째' : '', '진행 ' + (x.progress || '-'), x.deadline ? '마감 ' + x.deadline : '', x.last ? '최근 ' + x.last : ''].filter(Boolean).join(' · ');
+    const acts = el('div', { class: 'acts' });
+    if (r && r.status === '요청') acts.appendChild(el('button', { class: 'btn pri', onclick: () => mark(x, '보냄') }, r.method === 'spay' ? 'QR 보냄' : '링크 보냄'));
+    if (!r || r.status !== '확인') acts.appendChild(el('button', { class: 'btn' + (r && r.status === '확인필요' ? ' pri' : ''), onclick: () => { if (confirm(x.name + ' 학생 납부를 확인했나요?')) mark(x, '확인'); } }, '납부 확인'));
+    if (r) acts.appendChild(el('button', { class: 'btn ghost', onclick: () => { if (confirm('이 학생의 납부 안내 기록을 지우고 처음으로 되돌릴까요?')) mark(x, '취소'); } }, '되돌리기'));
+    list.appendChild(el('div', { class: 'item' }, el('div', { style: 'flex:1;min-width:0' },
+      el('div', null, el('b', null, x.name), ' ', r && r.status ? el('span', { class: PAY_ST_CLS[r.status] || 'st' }, r.status === '확인필요' ? '확인 필요' : r.status === '요청' ? '보내야 함' : r.status) : el('span', { class: 'st' }, '미선택')),
+      el('div', { style: 'font-size:13px;margin-top:2px' }, what),
+      el('div', { class: 'muted', style: 'font-size:12px' }, sub),
+      r ? el('div', { class: 'muted', style: 'font-size:12px' }, [r.at ? '선택 ' + r.at : '', r.paidAt ? '학생 알림 ' + r.paidAt : '', r.help ? r.help + ' 도움 ' + (r.helpAt || '') : '', r.by ? r.by + ' ' + r.status + ' ' + (r.byAt || '') : ''].filter(Boolean).join(' · ')) : null), acts));
+  });
+  wrap.appendChild(list);
+  if (S.data.me.role === '원장') wrap.appendChild(paySetupPanel(P));
+  return wrap;
+}
+function paySetupPanel(P) {
+  const c = P.cfg || {};
+  const self = el('textarea', { rows: 5, style: 'width:100%', placeholder: '예) 1. 데스크 카드 단말기에서 결제 버튼 누르기\n2. 금액 입력\n3. 카드 꽂기 …' }); self.value = c.self || '';
+  const bank = el('input', { type: 'text', style: 'width:100%' }); bank.value = c.bankNote || '';
+  let qr = typeof c.qr === 'string' ? c.qr : '';
+  const qbox = el('div', { style: 'display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:6px' });
+  const drawQ = () => { qbox.textContent = ''; qbox.appendChild(qr ? el('img', { src: qr, style: 'width:110px;border:1px solid var(--line);border-radius:6px' }) : el('span', { class: 'muted' }, '아직 없어요'));
+    const file = el('input', { type: 'file', accept: 'image/*', style: 'display:none', onchange: e => { const fl = e.target.files[0]; if (!fl) return; const img = new Image(); img.onload = () => {
+      let w = img.width, h = img.height, m = 420; if (w > m || h > m) { const k = m / Math.max(w, h); w = Math.round(w * k); h = Math.round(h * k); }
+      const cv = document.createElement('canvas'); cv.width = w; cv.height = h; const g = cv.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, w, h); g.imageSmoothingEnabled = false; g.drawImage(img, 0, 0, w, h);
+      let d = cv.toDataURL('image/png'); if (d.length > 47000) d = cv.toDataURL('image/jpeg', 0.9); if (d.length > 47000) d = cv.toDataURL('image/jpeg', 0.75);
+      if (d.length > 47000) return toast('사진이 너무 커요. QR 부분만 잘라서 올려 주세요.', true); qr = d; drawQ(); }; img.src = URL.createObjectURL(fl); } });
+    qbox.append(file, el('button', { class: 'btn', onclick: () => file.click() }, qr ? 'QR 바꾸기' : 'QR 사진 올리기'), qr ? el('button', { class: 'btn ghost', onclick: () => { qr = ''; drawQ(); } }, '지우기') : null); };
+  drawQ();
+  return el('details', { class: 'panel' }, el('summary', { style: 'cursor:pointer;font-weight:700' }, '원장 설정: 자율결제 안내 · 계좌 안내 문구 · 서울페이 QR'),
+    el('label', { class: 'flab' }, '카드 자율결제 방법 (학생이 "카드 · 자율결제"를 고르면 보여요)'), self,
+    el('label', { class: 'flab' }, '계좌이체 안내 문구 (계좌번호는 안내문 시트의 계좌 칸을 그대로 써요)'), bank,
+    el('label', { class: 'flab' }, '학원 서울페이 QR (학생이 "서울페이"를 고르면 보여요)'), qbox,
+    el('div', { style: 'margin-top:10px' }, el('button', { class: 'btn pri', onclick: () => api('apiPaySetup', { self: self.value, bankNote: bank.value, qr }).then(() => { S.payList = null; toast('저장했어요.'); render(); }).catch(fail) }, '저장')));
+}
+/* 선생님 화면: 현장 카드 결제 예정 */
+function payTeacherBox(name) {
+  const box = el('div');
+  box.appendChild(el('h2', { style: 'margin-top:18px' }, '현장 카드 결제 예정'));
+  const body = el('div', null, el('div', { class: 'muted' }, '불러오는 중…')); box.appendChild(body);
+  S.payT = S.payT || {};
+  const draw = l => {
+    body.textContent = '';
+    if (!l.length) { body.appendChild(el('div', { class: 'muted' }, '현장 카드 결제를 고른 담당 학생이 없어요.')); return; }
+    l.forEach(x => body.appendChild(el('div', { class: 'item' }, el('div', { style: 'flex:1' }, el('b', null, x.name), ' ', el('span', { class: 'muted', style: 'font-size:12.5px' }, [x.subject, PAY_M[x.method]].filter(Boolean).join(' · ')),
+      el('div', { class: 'muted', style: 'font-size:12px' }, x.status === '확인필요' ? (x.help ? x.help + ' 도움 · 학원 확인 대기' : '학생이 "결제했어요" 누름 · 학원 확인 대기') : '레슨 끝나고 데스크 결제를 도와주세요' + (x.deadline ? ' · 마감 ' + x.deadline : ''))),
+      el('div', { class: 'acts' }, x.status === '확인필요' ? el('span', { class: 'st go' }, '확인 대기') : el('button', { class: 'btn pri', onclick: () => { if (!confirm(x.name + ' 학생 카드 결제를 도와줬나요? 학원에서 단말기 내역으로 한 번 더 확인해요.')) return; api('apiPayHelp', x.key).then(() => { delete S.payT[name]; toast('학원에 알렸어요.'); render(); }).catch(fail); } }, '결제 도와줌')))));
+  };
+  if (S.payT[name]) draw(S.payT[name]); else api('apiPayTeacher', name).then(l => { S.payT[name] = l; draw(l); }).catch(e => { body.textContent = ''; body.appendChild(el('div', { class: 'muted' }, (e && e.message) || '불러오지 못했어요.')); });
+  box.appendChild(el('div', { class: 'muted', style: 'font-size:12px;margin-top:4px' }, '금액은 보이지 않아요. 납부 확인은 원장·직원이 해요.'));
+  return box;
+}
+
 /* ---------- 원장: 수강생 화면 미리보기 (고른 학생이 보는 그대로) ---------- */
 function viewStudentPreview() {
   S.spv = S.spv || { tab: 'mylesson' };
@@ -1219,6 +1368,7 @@ function studentLessons() {
         el('div', null, el('div', { class: 'muted', style: 'font-size:12px' }, '남은 레슨'), el('div', { style: 'font-size:28px;font-weight:800;line-height:1.1' }, remain + '회', el('span', { class: 'muted', style: 'font-size:13px;font-weight:400;margin-left:6px' }, '/ ' + tot + '회'))),
         el('div', { style: 'flex:1;min-width:140px' }, el('div', { style: 'display:flex;gap:4px' }, Array.from({ length: tot }, (_, i) => el('div', { style: 'flex:1;height:10px;border-radius:5px;background:' + (i < done ? '#3a7d44' : '#dcd9d0') }))),
           el('div', { class: 'muted', style: 'font-size:12px;margin-top:6px' }, (l.round ? l.round + '째 등록 · ' : '') + (left != null ? (left >= 0 ? '마감까지 ' + left + '일' : '마감일 지남') : '')))) : null,
+      (() => { const pp = (S.data.pay || []).find(x => x.name === l.name && x.teacher === l.teacher); return pp ? payCard(pp) : null; })(),
       el('div', { class: 'kv' },
         el('div', null, el('div', { class: 'muted', style: 'font-size:12px' }, '이번 회차 진행'), el('div', { style: 'font-size:20px;font-weight:700' }, l.progress || '—')),
         el('div', null, el('div', { class: 'muted', style: 'font-size:12px' }, '등록일'), el('div', null, l.start || '—')),
@@ -3115,6 +3265,8 @@ function refresh() {
 }
 
 /* ---------- 미리보기용 가짜 데이터 (구글 밖에서 열 때만) ---------- */
+let MOCK_PAY = null, MOCK_PT = [{ key: 'k2', name: '학생C', subject: '보컬', method: 'card_visit', status: '선택', deadline: '12/30' }];
+const MOCK_QR = 'data:image/svg+xml;base64,' + btoa('<svg xmlns="http://www.w3.org/2000/svg" width="120" height="120"><rect width="120" height="120" fill="#fff"/><rect x="10" y="10" width="30" height="30"/><rect x="80" y="10" width="30" height="30"/><rect x="10" y="80" width="30" height="30"/><rect x="55" y="55" width="15" height="15"/></svg>');
 const Mock = {
   call(fn, args) {
     return new Promise((res, rej) => setTimeout(() => {
@@ -3212,6 +3364,13 @@ const Mock = {
   apiPhotos(keys) { return Object.fromEntries(keys.filter(k => MOCK_PH[k]).map(k => [k, MOCK_PH[k]])); },
   apiPhotoSave(k, d) { MOCK_PH[k] = d; return { key: k }; },
   apiPhotoDelete(k) { delete MOCK_PH[k]; return true; },
+  apiPayQr() { return MOCK_QR; },
+  apiPayList() { MOCK_PAY = MOCK_PAY || { items: [{ key: 'k1', name: '학생B', teacher: '선생님A', subject: '드럼', fee: '18', round: '3회', progress: '3/4', deadline: '1/10', last: '12/15', rec: { method: 'pss', status: '요청', at: '12/24 18:00' } }, { key: 'k2', name: '학생C', teacher: '선생님A', subject: '보컬', fee: '20', round: '5회', progress: '4/4', deadline: '12/30', rec: { method: 'card_self', status: '확인필요', at: '12/23 10:00', paidAt: '12/24 19:10' } }, { key: 'k3', name: '학생D', teacher: '선생님B', subject: '피아노', fee: '18', round: '2회', progress: '3/4', deadline: '1/5', rec: null }, { key: 'k4', name: '학생E', teacher: '선생님B', subject: '기타', fee: '18', round: '7회', progress: '3/4', deadline: '1/8', rec: { method: 'bank', status: '확인', by: '원장', byAt: '12/24 12:00' } }], cfg: { self: '', bankNote: '입금할 때 보내는 분 이름을 수강생 이름으로 해 주세요.', qr: '' } }; return JSON.parse(JSON.stringify(MOCK_PAY)); },
+  apiPayMark(key, st) { const x = MOCK_PAY.items.find(i => i.key === key); x.rec = st === '취소' ? null : Object.assign({}, x.rec, { status: st, by: '원장', byAt: '12/25 10:30' }); return x.rec; },
+  apiPaySetup(o) { MOCK_PAY.cfg = Object.assign(MOCK_PAY.cfg, o); return {}; },
+  apiPayTeacher() { return MOCK_PT; },
+  apiPayHelp(key) { const x = MOCK_PT.find(i => i.key === key); x.status = '확인필요'; x.help = '선생님A 선생님'; return {}; },
+  apiPayChoose(key, m, act) { return { method: m || 'spay', status: act === 'paid' ? '확인필요' : m === 'pss' || act === 'qr' ? '요청' : '선택' }; },
   apiTeacherLessonStudents(t) { return [{ name: '학생B', subject: '드럼', cls: '취미', status: '수강중', progress: '2/4', last: '12/15' }, { name: '학생F', subject: '드럼', cls: '입시', status: '수강중', progress: '0/4', last: '12/11' }]; },
   apiTeacherLessonBlock(name) { MOCK_LB = MOCK_LB || { name, subject: '드럼', url: 'https://docs.google.com/x', blocks: [{ tab: '레슨확인서 3', round: '3회', regDate: '12/1', deadline: '1/10', lessons: [{ label: '1회', row: 20, date: '12/8', attend: '', content: '8비트 복습' }, { label: '2회', row: 21, date: '12/15', attend: '', content: '필인 연습' }, { label: '3회', row: 22, date: '', attend: '', content: '' }, { label: '4회', row: 23, date: '', attend: '', content: '' }, { label: '추가', row: 24, date: '', content: '' }] }] }; return JSON.parse(JSON.stringify(MOCK_LB)); },
   apiTeacherLessonRecord(x) { const l = MOCK_LB.blocks[0].lessons.find(y => y.row === x.row); Object.assign(l, { date: x.date, attend: x.attend, content: x.content }); return JSON.parse(JSON.stringify(MOCK_LB)); },
@@ -3251,7 +3410,7 @@ const Mock = {
   apiCouponUse(id, act) { return act === 'use' ? { status: '사용함', usedBy: '원장', usedAt: '12/18 14:10' } : act === 'undo' ? { status: '사용가능', usedBy: '', usedAt: '' } : { status: '취소', usedAt: '12/18 14:10' }; },
   apiReportReply(id, reply, st) { return { '상태': st, '답변': reply, '답변자': '원장', '답변일시': '12/18 14:05' }; },
   apiConsultSave(o) { return Object.assign({ row: o.row || 99 }, o.f, { '기타내용': [o.f['기타내용'], o.add ? '12/18 원장: ' + o.add : ''].filter(Boolean).join(' / ') }); },
-  apiStudentPreview(name, teacher) { return { kind: 'student', preview: true, today: '2026-12-18', me: { name }, bdayOn: true, birthdays: [], wifi: { name: 'academy-wifi', pw: 'example1234', note: '', on: true }, changeGuide: '당일 레슨 변경·취소는 앱으로 신청할 수 없어요. 담당 선생님께 먼저 연락해 주시고, 학원에도 전화나 카카오톡으로 꼭 알려 주세요.\n앱 신청은 레슨 전날 학원 마감 시간까지 할 수 있어요 (평일 밤 10시, 토요일 오후 3시 / 월요일 레슨은 토요일 오후 3시까지).', changes: [{ id: 'c1', at: '12/17 20:10', student: name, teacher, subject: '드럼', date: '20261222', time: '오후 7시', kind: '날짜·시간 변경', want: '같은 주 수요일 6시 이후', reason: '학교 행사', status: '확정', reply: '수요일 6시로 바꿨어요!', replyBy: teacher + ' 선생님', replyAt: '12/17 21:00' }], lessons: [{ key: name + '/' + teacher, name, teacher, subject: '드럼', status: '수강중', round: '3회', start: '12/1', deadline: '1/10', progress: '2/4', last: '12/15' }],
+  apiStudentPreview(name, teacher) { return { kind: 'student', preview: true, today: '2026-12-18', me: { name }, bdayOn: true, birthdays: [], wifi: { name: 'academy-wifi', pw: 'example1234', note: '', on: true }, changeGuide: '당일 레슨 변경·취소는 앱으로 신청할 수 없어요. 담당 선생님께 먼저 연락해 주시고, 학원에도 전화나 카카오톡으로 꼭 알려 주세요.\n앱 신청은 레슨 전날 학원 마감 시간까지 할 수 있어요 (평일 밤 10시, 토요일 오후 3시 / 월요일 레슨은 토요일 오후 3시까지).', changes: [{ id: 'c1', at: '12/17 20:10', student: name, teacher, subject: '드럼', date: '20261222', time: '오후 7시', kind: '날짜·시간 변경', want: '같은 주 수요일 6시 이후', reason: '학교 행사', status: '확정', reply: '수요일 6시로 바꿨어요!', replyBy: teacher + ' 선생님', replyAt: '12/17 21:00' }], lessons: [{ key: name + '/' + teacher, name, teacher, subject: '드럼', status: '수강중', round: '3회', start: '12/1', deadline: '1/10', progress: '3/4', last: '12/15' }], pay: [{ key: name + '|' + teacher + '|3회|12/1', name, teacher, subject: '드럼', round: '3회', progress: '3/4', deadline: '1/10', rec: null }], payCfg: { self: '1. 데스크 카드 단말기에서 결제 누르기\n2. 금액 입력\n3. 카드 꽂기', bankNote: '입금할 때 보내는 분 이름을 수강생 이름으로 해 주세요.', qr: true },
     myLessons: [{ key: name + '/' + teacher, name, teacher, subject: '드럼', blocks: [{ round: '3회', regDate: '12/1', deadline: '1/10', tab: 's', feedback: '박자 연습 잘 하고 있어요.', lessons: [{ label: '1회', date: '12/8', content: '8비트 복습', confirmed: true }, { label: '2회', date: '12/15', content: '필인 연습', canConfirm: true, row: 23 }, { label: '3회', date: '' }, { label: '4회', date: '' }] }] }],
     reportGuide: '급한 일(수업 직전 취소·지각, 다침, 위험한 고장 등)은 여기 말고 카카오톡이나 전화로 바로 연락 주세요. 여기 남긴 글은 학원에서 확인하는 대로 답해 드려요.', ensembles: [{ id: 'e1', title: '겨울방학 밴드 합주반', intro: '방학 동안 밴드 합주를 배워요. 마지막 주에 작은 공연을 해요.', when: '1/10~2/28 매주 토요일 오후 3시', place: '합주실', fee: '10만원', due: '20261231', status: '모집중', survey: [{ id: 'q1', label: '희망 파트 (1지망)', type: 'one', options: ['보컬', '기타', '베이스', '드럼', '키보드'], required: true }, { id: 'q4', label: '가능한 요일·시간 (여러 개)', type: 'multi', options: ['평일 저녁', '토요일 오후'], required: true }, { id: 'q5', label: '하고 싶은 장르나 곡', type: 'text', options: [], required: false }], mine: null }, { id: 'e2', title: '봄학기 어쿠스틱 앙상블', intro: '통기타·보컬 중심 앙상블이에요.', when: '3월 개강 예정', fee: '10만원', status: '오픈 예정', survey: [], mine: null }], coupons: [{ id: 'c2', code: 'K7P2QX', name: '연습실 무료 이용권', text: '연습실 2시간 무료로 쓰세요.', issued: '20261210', expire: '20261222', status: '사용가능' }, { id: 'c1', code: 'M3T8AB', name: '레슨 1회 추가권', text: '다음 회차 등록 시 레슨 1회 추가', issued: '20261201', expire: '20270130', status: '사용함', usedAt: '12/15 17:20' }], reports: [{ id: 'r1', at: '12/17 18:02', kind: '연습실', place: '3번방', text: '에어컨 리모컨이 없어요', status: '처리완료', reply: '리모컨 가져다 두었어요.', replyAt: '12/17 18:30' }], events: [], holidays: [{ date: '2026-12-25', name: '크리스마스', off: true }], info: { heading: '안내문 (필독 공지)', items: [{ title: '수업 진행', text: '수업은 4회 단위로 진행됩니다.' }], account: [], phone: '010-3143-4878' }, kakao: '', social: [{ key: 'home', label: '홈페이지', url: '', on: true }] }; },
   apiTeacherDocs(name, month) { const row = (t, c) => ({ time: t, cells: c }); const days = ['월요일', '화요일', '수요일', '목요일', '금요일', '토요일'];
@@ -3283,8 +3442,8 @@ function goView(v) {
   S.view = v;
 }
 if ('serviceWorker' in navigator) navigator.serviceWorker.addEventListener('message', e => { if (e.data && e.data.pushView != null && S.data) { goView(e.data.pushView); render(); } });
-const PUSH_CATS_BY_ROLE = { '원장': ['coupon', 'chat', 'report', 'lchg', 'room', 'sched', 'apply', 'ens'], '직원': ['coupon', 'chat', 'report', 'lchg', 'room', 'sched', 'apply', 'ens'], '선생님': ['lchg', 'room', 'sched'] };
-const PUSH_CAT_LABEL = { coupon: '쿠폰 자동 발급', chat: '직원 채팅 (사람이 쓴 글)', report: '수강생 알림 (고장·불편 신고)', lchg: '레슨 변경 요청', room: '연습실 요청·예약', sched: '시간표 알림', apply: '새 가입 신청', ens: '앙상블 신청' };
+const PUSH_CATS_BY_ROLE = { '원장': ['pay', 'coupon', 'chat', 'report', 'lchg', 'room', 'sched', 'apply', 'ens'], '직원': ['pay', 'coupon', 'chat', 'report', 'lchg', 'room', 'sched', 'apply', 'ens'], '선생님': ['pay', 'lchg', 'room', 'sched'] };
+const PUSH_CAT_LABEL = { pay: '수강료 납부 (결제선생·QR 요청, 입금·현장 결제)', coupon: '쿠폰 자동 발급', chat: '직원 채팅 (사람이 쓴 글)', report: '수강생 알림 (고장·불편 신고)', lchg: '레슨 변경 요청', room: '연습실 요청·예약', sched: '시간표 알림', apply: '새 가입 신청', ens: '앙상블 신청' };
 function pushLocal() { try { return JSON.parse(localStorage.getItem('ts_push') || 'null'); } catch (e) { return null; } }
 function pushOn() { return !!pushLocal() && typeof Notification !== 'undefined' && Notification.permission === 'granted'; }
 function pdbOpen() { return new Promise((res, rej) => { const r = indexedDB.open('ts-push', 1); r.onupgradeneeded = () => r.result.createObjectStore('kv'); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); }); }
