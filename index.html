@@ -1296,7 +1296,7 @@ function openPracStudent(name, teacher, onChange) {
     if (!(d.logs || []).length) body.appendChild(el('div', { class: 'muted', style: 'margin-top:6px' }, '아직 올린 기록이 없어요.'));
     (d.logs || []).forEach(l => body.appendChild(pracLogCard(l, d.plan, { teacher: true, onChange: () => draw(d) })));
   };
-  api('apiPracticeStudent', name, teacher).then(draw).catch(e => { body.textContent = (e && e.message) || '불러오지 못했어요.'; });
+  api('apiPracticeStudent', name, teacher).then(d => { if (!d.last) d.light = 'none'; draw(d); }).catch(e => { body.textContent = (e && e.message) || '불러오지 못했어요.'; });
 }
 function pracRow(x, onChange) {
   return el('div', { class: 'item', style: 'cursor:pointer', onclick: () => openPracStudent(x.name, x.teacher, onChange) },
