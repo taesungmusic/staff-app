@@ -1167,7 +1167,7 @@ function payTeacherBox(name) {
 }
 
 /* ---------- 입시반 연습 관리 (과제 · 연습 기록 · 선생님 코멘트 · 신호등) ---------- */
-const PRAC_LIGHT = { green: ['#5aa84a', '초록', '잘하고 있어요'], yellow: ['#e2b23c', '노랑', '조금 더 챙겨 주세요'], red: ['#d4573f', '빨강', '3일 넘게 기록 없음'] };
+const PRAC_LIGHT = { none: ['#b9b5ab', '시작 전', '아직 올린 기록이 없어요'], green: ['#5aa84a', '초록', '잘하고 있어요'], yellow: ['#e2b23c', '노랑', '조금 더 챙겨 주세요'], red: ['#d4573f', '빨강', '3일 넘게 기록 없음'] };
 const MOODS = ['😣', '🙁', '😐', '🙂', '😄'];
 function pracDot(l, size) { const c = PRAC_LIGHT[l] || PRAC_LIGHT.yellow; return el('span', { title: c[1] + ' · ' + c[2], style: 'display:inline-block;flex:none;width:' + (size || 12) + 'px;height:' + (size || 12) + 'px;border-radius:50%;background:' + c[0] }); }
 function pracMD(d) { const m = String(d || '').match(/\d{4}-(\d{2})-(\d{2})/); return m ? (+m[1]) + '/' + (+m[2]) : d; }
@@ -1310,8 +1310,8 @@ function pracTeacherBox(name) {
   const body = el('div', null, el('div', { class: 'muted' }, '불러오는 중…')); box.appendChild(body);
   S.pracT = S.pracT || {};
   const draw = l => { body.textContent = ''; if (!l.length) { body.appendChild(el('div', { class: 'muted' }, '담당 입시반 학생이 없어요.')); return; }
-    const ord = { red: 0, yellow: 1, green: 2 }; l.slice().sort((a, b) => (b.pending - a.pending) || (ord[a.light] - ord[b.light])).forEach(x => body.appendChild(pracRow(x, () => { delete S.pracT[name]; render(); }))); };
-  if (S.pracT[name]) draw(S.pracT[name]); else api('apiPracticeBoard', name).then(l => { S.pracT[name] = l; draw(l); }).catch(e => { body.textContent = ''; body.appendChild(el('div', { class: 'muted' }, (e && e.message) || '불러오지 못했어요.')); });
+    const ord = { red: 0, yellow: 1, none: 2, green: 3 }; l.slice().sort((a, b) => (b.pending - a.pending) || (ord[a.light] - ord[b.light])).forEach(x => body.appendChild(pracRow(x, () => { delete S.pracT[name]; render(); }))); };
+  if (S.pracT[name]) draw(S.pracT[name]); else api('apiPracticeBoard', name).then(l => { l = l.map(x => x.last ? x : Object.assign(x, { light: 'none' })); S.pracT[name] = l; draw(l); }).catch(e => { body.textContent = ''; body.appendChild(el('div', { class: 'muted' }, (e && e.message) || '불러오지 못했어요.')); });
   box.appendChild(el('div', { class: 'muted', style: 'font-size:12px;margin-top:4px' }, '초록: 최근 7일 기록 3회↑·녹음 2회↑ · 노랑: 그보다 적음 · 빨강: 3일 넘게 기록 없음'));
   return box;
 }
@@ -1321,12 +1321,12 @@ function viewPractice() {
     el('div', { class: 'muted', style: 'font-size:12.5px' }, '입시반 학생이 앱에 올린 연습 기록이에요. 빨강·노랑을 먼저 챙겨 주세요. 이름을 누르면 과제·기록·코멘트를 볼 수 있어요.'));
   wrap.appendChild(head);
   const list = el('div', { class: 'panel' }); wrap.appendChild(list);
-  if (!S.pracBoard) { list.appendChild(el('div', { class: 'muted' }, '불러오는 중…')); api('apiPracticeBoard', '').then(r => { S.pracBoard = r; render(); }).catch(fail); return wrap; }
+  if (!S.pracBoard) { list.appendChild(el('div', { class: 'muted' }, '불러오는 중…')); api('apiPracticeBoard', '').then(r => { S.pracBoard = r.map(x => x.last ? x : Object.assign(x, { light: 'none' })); render(); }).catch(fail); return wrap; }
   const B = S.pracBoard, f = S.pracF || 'all';
-  const F = { all: ['전체', () => true], red: ['빨강', x => x.light === 'red'], yellow: ['노랑', x => x.light === 'yellow'], green: ['초록', x => x.light === 'green'], pending: ['확인 대기', x => x.pending > 0], noplan: ['과제 없음', x => !x.plan] };
+  const F = { all: ['전체', () => true], none: ['시작 전', x => x.light === 'none'], red: ['빨강', x => x.light === 'red'], yellow: ['노랑', x => x.light === 'yellow'], green: ['초록', x => x.light === 'green'], pending: ['확인 대기', x => x.pending > 0], noplan: ['과제 없음', x => !x.plan] };
   head.appendChild(el('div', { class: 'chips', style: 'margin-top:8px' }, Object.keys(F).map(k => el('button', { class: 'chip' + (f === k ? ' on' : ''), onclick: () => { S.pracF = k; render(); } }, F[k][0] + ' ' + B.filter(F[k][1]).length))));
   head.appendChild(el('a', { style: 'cursor:pointer;color:var(--sub);font-size:12.5px', onclick: () => { S.pracBoard = null; render(); } }, '새로고침'));
-  const ord = { red: 0, yellow: 1, green: 2 };
+  const ord = { red: 0, yellow: 1, none: 2, green: 3 };
   const shown = B.filter(F[f][1]).sort((a, b) => (ord[a.light] - ord[b.light]) || (b.pending - a.pending) || a.name.localeCompare(b.name, 'ko'));
   if (!shown.length) list.appendChild(el('div', { class: 'muted' }, B.length ? '해당하는 학생이 없어요.' : '입시반 학생이 없어요. 수강생 클래스가 "입시"인 학생이 여기에 나와요.'));
   shown.forEach(x => list.appendChild(pracRow(x, () => { S.pracBoard = null; render(); })));
