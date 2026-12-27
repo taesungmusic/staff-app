@@ -523,9 +523,9 @@ function promoDetail(id) {
 }
 function viewPromo() {
   const wrap = el('div', { class: 'panel' });
-  if (!S.promo) { wrap.append(el('h2', null, '홍보 작업함'), el('div', { class: 'muted' }, '불러오는 중…')); api('apiPromoList').then(r => { S.promo = r; render(); }).catch(e => { wrap.lastChild.textContent = '불러오지 못했어요: ' + ((e && e.message) || ''); }); return wrap; }
+  if (!S.promo) { wrap.append(el('h2', null, '홍보 작업'), el('div', { class: 'muted' }, '불러오는 중…')); api('apiPromoList').then(r => { S.promo = r; render(); }).catch(e => { wrap.lastChild.textContent = '불러오지 못했어요: ' + ((e && e.message) || ''); }); return wrap; }
   const P = S.promo, cat = S.promoCat || 'all', stf = S.promoSt || 'open';
-  wrap.appendChild(el('div', { class: 'toolbar', style: 'flex-wrap:wrap;gap:8px;margin-bottom:6px' }, el('h2', { style: 'margin:0' }, '홍보 작업함'), el('div', { class: 'sp' }),
+  wrap.appendChild(el('div', { class: 'toolbar', style: 'flex-wrap:wrap;gap:8px;margin-bottom:6px' }, el('h2', { style: 'margin:0' }, '홍보 작업'), el('div', { class: 'sp' }),
     el('button', { class: 'btn', onclick: () => api('apiPromoList').then(r => { S.promo = r; render(); toast('새로 불러왔어요'); }).catch(fail) }, '새로고침'),
     S.data.me.role === '원장' ? el('button', { class: 'btn', onclick: () => api('apiPromoFolder').then(u => window.open(u, '_blank')).catch(fail) }, '드라이브 폴더') : null,
     el('button', { class: 'btn pri', onclick: () => promoEdit() }, '+ 새 작업')));
@@ -879,7 +879,7 @@ function payView(p, name, reload) {
 function renderNav() {
   const open = allAlerts().filter(a => !a.done && a.level === 'high').length + ((isStaff() && S.data.applies) ? S.data.applies.length : 0);
   const staffTabs = [['today', '오늘 챙길 것', open]];
-  if (isStaff()) staffTabs.push(['chat', '채팅', chatUnread()], ['onboard', '신규 등록 체크'], ['consult', '상담'], ['showcase', '상담 자료'], ['reports', '수강생 알림', S.data.reportsOpen || 0], ['lchg', '레슨 변경', S.data.lchgOpen || 0], ['pay', '수강료 납부', S.data.payOpen || 0], ['practice', '입시 연습'], ['ensemble', '앙상블'], ['coupons', '쿠폰'], ['promo', '홍보 작업함']);
+  if (isStaff()) staffTabs.push(['chat', '채팅', chatUnread()], ['onboard', '신규 등록 체크'], ['consult', '상담'], ['showcase', '상담 자료'], ['reports', '수강생 알림', S.data.reportsOpen || 0], ['lchg', '레슨 변경', S.data.lchgOpen || 0], ['pay', '수강료 납부', S.data.payOpen || 0], ['practice', '입시 연습'], ['ensemble', '앙상블'], ['coupons', '쿠폰'], ['promo', '홍보 작업']);
   staffTabs.push(['calendar', '달력'], ['tasks', '업무'], ['checks', '정기 점검'], ['students', '수강생']);
   if (isStaff()) staffTabs.push(['search', '학생 검색'], ['stats', '통계'], ['exam', '입시'], ['templates', '안내문구'], ['links', '바로가기']);
   if (S.data.me.role === '직원') staffTabs.push(['teachers', '강사'], ['tweek', '출강요일표']);
