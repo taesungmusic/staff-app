@@ -460,6 +460,13 @@ function teacherPart(name) {
 const PROMO_ICON = { '유튜브': '▶️', '인스타': '📸', '블로그': '📝', '카카오톡': '💬', '카카오 채널': '📢', '학원 포스터': '🖼️' };
 const PROMO_STC = { '작업 중': ['#fff4d6', '#8a5a00'], '원장 확인': ['#fde2e1', '#b42318'], '올리기': ['#e3eefc', '#1d4e89'], '완료': ['#dff3e4', '#1e7a3c'] };
 const promoCats = w => (w.cats && w.cats.length) ? w.cats : (w.cat ? [w.cat] : []);
+const promoIsFix = t => /^\[수정 요청/.test(String(t || ''));
+function promoAskFix(id, channel) {
+  const w = S.promo.works.find(x => x.id === id); if (!w) return;
+  const t = prompt((channel ? channel + ' 게시물' : '"' + w.title + '"') + '에서 무엇을 고쳐야 하나요?\n(예: 전화번호 글씨 크게, 오타 수정)', '');
+  if (t === null || !t.trim()) return;
+  api('apiPromoComment', id, t.trim(), 'fix', channel || '').then(r => { S.promo.comments.push(r.comment); if (r.work) Object.assign(w, r.work); toast('수정 요청을 보냈어요' + (w.owner ? ' (' + w.owner + ')' : '')); promoDetail(id); render(); }).catch(fail);
+}
 function promoThumb(f) { return new Promise(ok => { if (!/^image\//.test(f.type)) return ok(''); const img = new Image(); img.onload = () => { let w = img.width, h = img.height, m = 360; const k = Math.min(1, m / Math.max(w, h)); w = Math.round(w * k); h = Math.round(h * k); const cv = document.createElement('canvas'); cv.width = w; cv.height = h; cv.getContext('2d').drawImage(img, 0, 0, w, h); ok(cv.toDataURL('image/jpeg', 0.7)); }; img.onerror = () => ok(''); img.src = URL.createObjectURL(f); }); }
 function promoBadge(st) { const c = PROMO_STC[st] || PROMO_STC['작업 중']; return el('span', { style: 'background:' + c[0] + ';color:' + c[1] + ';border-radius:20px;padding:2px 9px;font-size:12px;font-weight:700;white-space:nowrap' }, st); }
 async function promoUpload(workId, file, note) {
@@ -520,12 +527,16 @@ function promoDetail(id) {
     w.memo ? el('div', { style: 'white-space:pre-wrap;background:#f7f6f2;border-radius:8px;padding:10px;font-size:13.5px;margin-bottom:8px' }, w.memo) : null,
     safeLink(w.link) ? el('a', { class: 'btn', href: w.link, target: '_blank', rel: 'noopener', style: 'margin-bottom:10px;display:inline-block' }, '🔗 작업 링크 열기') : null,
     el('div', { style: 'display:flex;gap:6px;flex-wrap:wrap;margin:6px 0 10px' }, P.states.map(s => el('button', { class: 'btn' + (s === w.state ? ' pri' : ''), onclick: () => api('apiPromoSave', Object.assign({}, w, { state: s })).then(r => { Object.assign(w, r); promoDetail(id); render(); }).catch(fail) }, s))),
+    w.state === '원장 확인' || w.state === '작업 중' ? el('div', { style: 'display:flex;gap:8px;flex-wrap:wrap;margin:0 0 10px' },
+      w.state === '원장 확인' ? el('button', { class: 'btn pri', onclick: () => api('apiPromoSave', Object.assign({}, w, { state: '올리기' })).then(r => { Object.assign(w, r); toast('확인 완료! 올리기로 바꿨어요'); promoDetail(id); render(); }).catch(fail) }, '✅ 확인 완료 · 올리기') : null,
+      el('button', { class: 'btn', style: 'border-color:#e5a9a4;color:#b42318', onclick: () => promoAskFix(id) }, '✏️ 수정 요청')) : null,
     (() => { const cs = promoCats(w), po = w.posts || {}, ready = w.state === '올리기' || w.state === '완료' || cs.some(c => po[c]);
       return el('div', { style: 'border:1px solid var(--line,#e5e1d8);border-radius:10px;padding:10px 12px;margin:4px 0 8px;background:' + (w.state === '올리기' ? '#f3f8fe' : '#fff') },
         el('div', { style: 'font-weight:700;margin-bottom:6px' }, '올리기 (' + cs.filter(c => po[c]).length + '/' + cs.length + ')'),
         ready ? cs.map(c => el('div', { style: 'display:flex;gap:8px;align-items:center;padding:6px 0;border-top:1px solid var(--line,#eee);flex-wrap:wrap' },
           el('span', { style: 'min-width:110px;font-weight:600' }, (PROMO_ICON[c] || '') + ' ' + c),
           po[c] ? el('span', { style: 'flex:1;font-size:12.5px;color:#1e7a3c' }, '✓ 올림 · ' + po[c].by + ' · ' + String(po[c].at || '').slice(5, 16), safeLink(po[c].url) ? el('a', { href: po[c].url, target: '_blank', rel: 'noopener', style: 'margin-left:6px' }, '게시물 보기') : null) : el('span', { class: 'muted', style: 'flex:1;font-size:12.5px' }, '아직 안 올림'),
+          po[c] ? el('button', { class: 'btn', style: 'font-size:12px;color:#b42318', onclick: () => promoAskFix(id, c) }, '수정 요청') : null,
           po[c] ? el('button', { class: 'btn', style: 'font-size:12px', onclick: () => { if (!confirm(c + ' 올림 표시를 취소할까요?')) return; api('apiPromoPost', id, c, false, '').then(r => { Object.assign(w, r); promoDetail(id); render(); }).catch(fail); } }, '취소')
             : el('button', { class: 'btn pri', style: 'font-size:12px', onclick: () => { const u = prompt(c + '에 올렸나요? 게시물 주소가 있으면 붙여 넣어 주세요 (없으면 비워 두세요)', ''); if (u === null) return; api('apiPromoPost', id, c, true, u.trim()).then(r => { Object.assign(w, r); promoDetail(id); render(); toast(r.state === '완료' ? '모두 올렸어요. 완료!' : '올림으로 표시했어요'); }).catch(fail); } }, '올렸어요')))
           : el('div', { class: 'muted', style: 'font-size:12.5px' }, '원장님이 확인하고 "올리기"로 바꾸면, 여기서 ' + cs.join('·') + '에 올린 걸 하나씩 체크해요.')); })(),
@@ -534,8 +545,8 @@ function promoDetail(id) {
       f.thumb ? el('img', { src: f.thumb, style: 'width:64px;height:64px;object-fit:cover;border-radius:6px', alt: '' }) : el('div', { style: 'width:64px;height:64px;border-radius:6px;background:#eee;display:flex;align-items:center;justify-content:center;font-size:22px' }, f.kind === 'pdf' ? '📄' : f.kind === 'video' ? '🎬' : '📎'),
       el('div', { style: 'flex:1;min-width:0' }, el('div', { style: 'font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap' }, (i === 0 ? '최신 · ' : 'v' + (files.length - i) + ' · ') + f.name), f.note ? el('div', { style: 'font-size:12.5px' }, f.note) : null, el('div', { class: 'muted', style: 'font-size:12px' }, f.by + ' · ' + String(f.at || '').slice(5, 16)))))) : el('div', { class: 'muted', style: 'font-size:13px' }, '아직 올린 파일이 없어요.'),
     el('div', { style: 'font-weight:700;margin:14px 0 6px' }, '의견 (' + cmts.length + ')'),
-    cmts.map(c => el('div', { style: 'border-left:3px solid #d9d4c7;padding:4px 10px;margin-bottom:6px' }, el('div', { class: 'muted', style: 'font-size:12px' }, c.by + ' · ' + String(c.at || '').slice(5, 16)), el('div', { style: 'white-space:pre-wrap;font-size:14px' }, c.text))),
-    txt, el('button', { class: 'btn pri', style: 'margin-top:6px', onclick: () => { if (!txt.value.trim()) return; api('apiPromoComment', id, txt.value).then(r => { P.comments.push(r); promoDetail(id); render(); }).catch(fail); } }, '의견 남기기'));
+    cmts.map(c => el('div', { style: promoIsFix(c.text) ? 'border-left:3px solid #d92d20;background:#fef3f2;border-radius:0 8px 8px 0;padding:6px 10px;margin-bottom:6px' : 'border-left:3px solid #d9d4c7;padding:4px 10px;margin-bottom:6px' }, el('div', { class: 'muted', style: 'font-size:12px' }, (promoIsFix(c.text) ? '✏️ ' : '') + c.by + ' · ' + String(c.at || '').slice(5, 16)), el('div', { style: 'white-space:pre-wrap;font-size:14px' + (promoIsFix(c.text) ? ';color:#912018;font-weight:600' : '') }, c.text))),
+    txt, el('button', { class: 'btn pri', style: 'margin-top:6px', onclick: () => { if (!txt.value.trim()) return; api('apiPromoComment', id, txt.value).then(r => { P.comments.push(r.comment || r); promoDetail(id); render(); }).catch(fail); } }, '의견 남기기'));
   openModal(w.title, body, [el('button', { class: 'btn', onclick: () => promoEdit(w) }, '고치기'), el('div', { class: 'sp' }), el('button', { class: 'btn', onclick: closeModal }, '닫기')]);
 }
 function viewPromo() {
@@ -556,11 +567,12 @@ function viewPromo() {
   const list = P.works.filter(w => (cat === 'all' || promoCats(w).indexOf(cat) >= 0) && fs(w) && (!ow || (ow === '-' ? !w.owner : w.owner === ow))).sort((a, b) => ({ '원장 확인': 0, '올리기': 1 }[a.state] ?? 2) - ({ '원장 확인': 0, '올리기': 1 }[b.state] ?? 2) || String(b.up || b.at).localeCompare(String(a.up || a.at)));
   if (!list.length) { wrap.appendChild(el('div', { class: 'muted', style: 'padding:24px;border:1px dashed #ccc;border-radius:12px;text-align:center' }, P.works.length ? '이 조건에 맞는 작업이 없어요.' : '아직 작업이 없어요. "+ 새 작업"으로 첫 작업을 만들어 보세요.')); return wrap; }
   wrap.appendChild(el('div', { style: 'display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:12px' }, list.map(w => {
-    const fl = P.files.filter(f => f.work === w.id).sort((a, b) => String(b.at).localeCompare(String(a.at))), th = (fl.find(f => f.thumb) || {}).thumb, nc = P.comments.filter(c => c.work === w.id).length;
+    const fl = P.files.filter(f => f.work === w.id).sort((a, b) => String(b.at).localeCompare(String(a.at))), th = (fl.find(f => f.thumb) || {}).thumb, wc = P.comments.filter(c => c.work === w.id), nc = wc.length;
+    const lastC = wc.slice().sort((a, b) => String(b.at).localeCompare(String(a.at)))[0], needFix = lastC && promoIsFix(lastC.text) && w.state !== '완료' && w.state !== '원장 확인' && !(fl[0] && String(fl[0].at) > String(lastC.at));
     return el('div', { style: 'border:1px solid var(--line,#e5e1d8);border-radius:14px;overflow:hidden;background:#fff;cursor:pointer', onclick: () => promoDetail(w.id) },
       th ? el('img', { src: th, style: 'width:100%;aspect-ratio:4/3;object-fit:cover;display:block;background:#f2f0ea', alt: '' }) : el('div', { style: 'aspect-ratio:4/3;background:#f2f0ea;display:flex;align-items:center;justify-content:center;font-size:40px' }, PROMO_ICON[promoCats(w)[0]] || '📁'),
       el('div', { style: 'padding:10px 12px' }, el('div', { style: 'display:flex;gap:6px;align-items:center;justify-content:space-between' }, el('span', { style: 'font-size:13px;letter-spacing:1px' }, promoCats(w).map(c => el('span', { title: c + ((w.posts || {})[c] ? ' · 올림' : ''), style: 'opacity:' + ((w.posts || {})[c] || w.state !== '올리기' ? '1' : '.45') }, PROMO_ICON[c] || '·'))), promoBadge(w.state)),
-        el('div', { style: 'font-weight:700;margin-top:4px' }, w.title), el('div', { style: 'font-size:12.5px;margin-top:4px;font-weight:600;color:' + (w.owner ? '#1d4e89' : '#b42318') }, '👤 ' + (w.owner || '담당자 없음')), el('div', { class: 'muted', style: 'font-size:12px;margin-top:2px' }, (w.state === '올리기' || w.state === '완료' ? '올림 ' + promoCats(w).filter(c => (w.posts || {})[c]).length + '/' + promoCats(w).length + ' · ' : '') + '파일 ' + fl.length + ' · 의견 ' + nc + (w.due ? ' · 마감 ' + w.due.slice(5).replace('-', '/') : ''))));
+        el('div', { style: 'font-weight:700;margin-top:4px' }, w.title), needFix ? el('div', { style: 'margin-top:4px;font-size:12px;font-weight:700;color:#b42318;background:#fef3f2;border-radius:6px;padding:3px 7px;display:inline-block' }, '✏️ 수정 요청 · ' + lastC.text.replace(/^\[[^\]]*\]\s*/, '').slice(0, 18)) : null, el('div', { style: 'font-size:12.5px;margin-top:4px;font-weight:600;color:' + (w.owner ? '#1d4e89' : '#b42318') }, '👤 ' + (w.owner || '담당자 없음')), el('div', { class: 'muted', style: 'font-size:12px;margin-top:2px' }, (w.state === '올리기' || w.state === '완료' ? '올림 ' + promoCats(w).filter(c => (w.posts || {})[c]).length + '/' + promoCats(w).length + ' · ' : '') + '파일 ' + fl.length + ' · 의견 ' + nc + (w.due ? ' · 마감 ' + w.due.slice(5).replace('-', '/') : ''))));
   })));
   return wrap;
 }
@@ -4071,7 +4083,7 @@ const Mock = {
   apiPromoDelete(id) { MOCK_PROMO.works = MOCK_PROMO.works.filter(x => x.id !== id); return true; },
   apiPromoUpload(w, f) { return { id: 'f' + Date.now(), work: w, name: f.name, kind: /image/.test(f.mime) ? 'image' : 'file', thumb: f.thumb, note: f.note, by: '원장', at: '2026-12-27 10:32' }; },
   apiPromoFile() { return { name: 'x.svg', mime: 'image/svg+xml', data: MOCK_QR.split(',')[1] }; },
-  apiPromoComment(w, t) { return { id: 'c' + Date.now(), work: w, text: t, by: '원장', at: '2026-12-27 10:33' }; },
+  apiPromoComment(id, t, kind, ch) { const w = MOCK_PROMO.works.find(x => x.id === id); let work = null; if (kind === 'fix') { if (ch) { delete (w.posts || {})[ch]; w.state = '올리기'; } else w.state = '작업 중'; work = Object.assign({}, w); } return { comment: { id: 'c' + Date.now(), work: id, text: (kind === 'fix' ? '[수정 요청' + (ch ? ' · ' + ch : '') + '] ' : '') + t, by: '원장', at: '2026-12-27 10:5' + Math.floor(Math.random() * 9) }, work }; },
   apiPromoFolder() { return 'https://drive.google.com/'; },
   apiShowSave(o) { const r = { id: o.id || ('s' + Date.now()), sec: o.sec, year: o.year, title: o.title, text: o.text, order: +o.order || 0, photo: o.photo ? ('ph' + Date.now()) : '' }; MOCK_SHOW = MOCK_SHOW.filter(x => x.id !== r.id).concat([r]); return r; },
   apiShowDelete(id) { MOCK_SHOW = MOCK_SHOW.filter(x => x.id !== id); return true; },
