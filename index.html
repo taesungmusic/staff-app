@@ -427,7 +427,7 @@ function render() {
   const v = { ownerhome: viewOwnerHome, memos: viewMemos, studentedit: viewStudentEdit, teacheredit: viewTeacherEdit,
     spreview: viewStudentPreview,
     tpreview: () => viewPlaceholder('강사 화면', '강사 목록에 선생님을 넣으면 여기에 선생님별 화면이 나와요.', ['원장 → 강사 목록에서 선생님 추가']),
-    formedit: viewFormEdit, consult: viewConsult, reports: viewReports, lchg: viewLchg, onboard: viewOnboard, pay: viewPay, practice: viewPractice, vac: viewVac, search: viewSearch, stats: viewStats, coupons: viewCoupons, ensemble: viewEnsemble, tlogs: viewTlogs, tweek: viewTeacherWeek, tpay: viewTPay, tpart: () => el('div', { class: 'panel' }, el('h2', null, (S.tpart || '파트')), el('div', { class: 'muted' }, '아직 이 파트에 넣은 선생님이 없어요. 넣고 싶은 선생님을 알려 주시면 추가해 드려요.')), today: viewToday, chat: () => chatPanel(true), exam: viewExam, calendar: viewCalendar, links: viewLinks, templates: viewTemplates, tasks: viewTasks, checks: viewChecks, students: viewStudents, settings: viewSettings }[S.view] || viewToday;
+    formedit: viewFormEdit, consult: viewConsult, reports: viewReports, lchg: viewLchg, onboard: viewOnboard, pay: viewPay, practice: viewPractice, vac: viewVac, search: viewSearch, stats: viewStats, coupons: viewCoupons, ensemble: viewEnsemble, tlogs: viewTlogs, tweek: viewTeacherWeek, tpay: viewTPay, showcase: viewShowcase, tpart: () => el('div', { class: 'panel' }, el('h2', null, (S.tpart || '파트')), el('div', { class: 'muted' }, '아직 이 파트에 넣은 선생님이 없어요. 넣고 싶은 선생님을 알려 주시면 추가해 드려요.')), today: viewToday, chat: () => chatPanel(true), exam: viewExam, calendar: viewCalendar, links: viewLinks, templates: viewTemplates, tasks: viewTasks, checks: viewChecks, students: viewStudents, settings: viewSettings }[S.view] || viewToday;
   if (String(S.view).indexOf('t:') === 0) { m.appendChild(viewTeacher(S.view.slice(2))); return; }
   if (S.view === 'teachers') { m.appendChild(viewTeachers()); return; }
   m.appendChild(v());
@@ -453,6 +453,122 @@ function teacherPart(name) {
   return (h && CAT[String(h.cat || '').split(' ')[0]]) || '그 외';
 }
 // 정보 시트 '강사파트'에 적은 선생님은 그 파트(여러 개 가능)로 보임
+/* ---------- 상담 자료 (원장·직원): 상담 온 분께 넘겨 가며 보여 주는 학원 소개 ---------- */
+const SHOW_TABS = [['intro', '학원 소개'], ['teachers', '선생님'], ['history', '활동·연혁'], ['results', '입시 실적'], ['facility', '시설·수강 안내']];
+const SHOW_LABEL = { intro: ['소개 글', '제목', '내용'], history: ['활동·연혁', '활동 이름 (예: 정기 공연, 앙상블 발표회)', '설명'], results: ['입시 실적', '학교·학과 (예: 서울예대 실용음악과)', '내용 (예: 보컬 2명 합격)'], facility: ['시설 사진', '이름 (예: 드럼 레슨실)', '설명'] };
+const ROLE_KO = { vocal: '보컬', guitar: '기타', bass: '베이스', drum: '드럼', piano: '피아노', midi: '미디·작곡', musical: '뮤지컬', rap: '랩' };
+function showShrink(f) { return new Promise((ok, no) => { const img = new Image(); img.onload = () => { let w = img.width, h = img.height, m = 1280; if (w > m || h > m) { const k = m / Math.max(w, h); w = Math.round(w * k); h = Math.round(h * k); } const cv = document.createElement('canvas'); cv.width = w; cv.height = h; cv.getContext('2d').drawImage(img, 0, 0, w, h); ok(cv.toDataURL('image/jpeg', 0.8)); }; img.onerror = () => no(new Error('사진을 열 수 없어요.')); img.src = URL.createObjectURL(f); }); }
+function showImg(id, st) {
+  const im = el('img', { style: 'width:100%;display:block;object-fit:cover;background:#eee;' + (st || ''), alt: '' });
+  S.showPh = S.showPh || {};
+  if (S.showPh[id]) im.src = S.showPh[id];
+  else api('apiShowPhoto', id).then(u => { S.showPh[id] = u; im.src = u; }).catch(() => { im.style.display = 'none'; });
+  return im;
+}
+function showEdit(sec, it) {
+  it = it || {}; const L = SHOW_LABEL[sec];
+  const year = el('input', { value: it.year || '', placeholder: sec === 'facility' || sec === 'intro' ? '(비워도 돼요)' : '예: 2025' });
+  const title = el('input', { value: it.title || '' }), text = el('textarea', { rows: 4 }, it.text || ''), order = el('input', { type: 'number', value: it.order || 0, style: 'width:90px' });
+  const file = el('input', { type: 'file', accept: 'image/*' }); let rm = false;
+  const body = el('div', null, el('label', null, '연도'), year, el('label', null, L[1]), title, el('label', null, L[2]), text,
+    el('label', null, '사진' + (it.photo ? ' (새로 고르면 바뀌어요)' : '')), file,
+    it.photo ? el('label', { style: 'display:flex;gap:6px;align-items:center' }, el('input', { type: 'checkbox', onchange: e => rm = e.target.checked }), '지금 사진 빼기') : null,
+    el('label', null, '순서 (작은 숫자가 먼저)'), order);
+  const save = el('button', { class: 'btn pri', onclick: async () => {
+    if (!title.value.trim() && !file.files[0] && !it.photo) return toast('제목이나 사진을 넣어 주세요.', true);
+    save.disabled = true; save.textContent = '저장 중…';
+    try {
+      const photo = file.files[0] ? await showShrink(file.files[0]) : '';
+      const r = await api('apiShowSave', { id: it.id, sec, year: year.value, title: title.value, text: text.value, order: order.value, photo, removePhoto: rm });
+      if (photo) { S.showPh = S.showPh || {}; S.showPh[r.photo] = photo; }
+      S.showItems = (S.showItems || []).filter(x => x.id !== r.id).concat([r]); closeModal(); toast('저장했어요'); render(); if (S.showBig) drawShowBig();
+    } catch (e) { fail(e); save.disabled = false; save.textContent = '저장'; }
+  } }, '저장');
+  const del = it.id ? el('button', { class: 'btn', style: 'color:#c0392b', onclick: () => { if (!confirm('이 항목을 지울까요?')) return; api('apiShowDelete', it.id).then(() => { S.showItems = S.showItems.filter(x => x.id !== it.id); closeModal(); render(); if (S.showBig) drawShowBig(); }).catch(fail); } }, '지우기') : null;
+  openModal(L[0] + (it.id ? ' 고치기' : ' 추가'), body, [del, el('div', { class: 'sp' }), el('button', { class: 'btn', onclick: closeModal }, '닫기'), save]);
+}
+function showTeacher(t) {
+  const lines = String(t.body || '').split('\n').map(x => x.trim()).filter(Boolean);
+  const body = el('div', { style: 'display:flex;gap:16px;flex-wrap:wrap' },
+    t.img ? el('img', { src: 'homepage/img/teachers/' + t.img + '.jpg', style: 'width:180px;height:180px;object-fit:cover;border-radius:50%', alt: '' }) : null,
+    el('div', { style: 'flex:1;min-width:200px;font-size:14px;line-height:1.7' }, lines.map(l => /^##/.test(l) ? el('div', { style: 'font-weight:700;margin-top:8px' }, l.replace(/^#+\s*/, '')) : el('div', null, l.replace(/^-\s*/, '· ')))));
+  openModal(t.name + ' 선생님 · ' + t.roleKo, body, [el('div', { class: 'sp' }), el('button', { class: 'btn', onclick: closeModal }, '닫기')]);
+}
+function showSection(sec, big, edit) {
+  const box = el('div'), items = (S.showItems || []).filter(x => x.sec === sec).sort((a, b) => a.order - b.order || String(b.year).localeCompare(String(a.year)));
+  const fs = big ? 1.35 : 1, h = (t, sub) => el('div', { style: 'margin:4px 0 14px' }, el('div', { style: 'font-size:' + (22 * fs) + 'px;font-weight:800' }, t), sub ? el('div', { class: 'muted', style: 'font-size:' + (13.5 * fs) + 'px;margin-top:4px' }, sub) : null);
+  const add = edit && SHOW_LABEL[sec] ? el('button', { class: 'btn pri', style: 'margin-bottom:12px', onclick: () => showEdit(sec) }, '+ ' + SHOW_LABEL[sec][0] + ' 추가') : null;
+  const editBtn = it => edit ? el('button', { class: 'btn', style: 'margin-top:8px', onclick: e => { e.stopPropagation(); showEdit(sec, it); } }, '고치기') : null;
+  const empty = msg => el('div', { class: 'muted', style: 'padding:18px;border:1px dashed #ccc;border-radius:12px;text-align:center' }, msg);
+  const card = (kids, st) => el('div', { style: 'border:1px solid var(--line,#e5e1d8);border-radius:14px;overflow:hidden;background:#fff;' + (st || '') }, kids);
+  const grid = (min, kids) => el('div', { style: 'display:grid;grid-template-columns:repeat(auto-fill,minmax(' + min + 'px,1fr));gap:12px' }, kids);
+  if (sec === 'intro') {
+    const yrs = new Date().getFullYear() - 2011;
+    box.appendChild(el('div', { style: 'text-align:center;padding:' + (big ? 40 : 20) + 'px 10px;background:#1d1d1b;color:#fff;border-radius:16px;margin-bottom:14px' },
+      el('img', { src: 'icons/mark-white.png', style: 'height:' + (big ? 110 : 70) + 'px', alt: '' }),
+      el('div', { style: 'font-size:' + (28 * fs) + 'px;font-weight:800;margin-top:10px' }, '태성실용음악학원'),
+      el('div', { style: 'opacity:.8;margin-top:6px;font-size:' + (15 * fs) + 'px' }, '2011년 청량리동 개원 · 2023년 장안동 확장 이전 · 올해로 ' + yrs + '년째')));
+    const nT = (window.TEACHERS || []).length;
+    box.appendChild(grid(150, [['선생님', nT + '명'], ['개인 레슨', '1:1 · 50분'], ['과목', '보컬 · 기타 · 베이스 · 드럼 · 피아노 · 미디 · 뮤지컬 · 앙상블']].map(([k, v]) => card([el('div', { style: 'padding:14px' }, el('div', { class: 'muted', style: 'font-size:' + (12.5 * fs) + 'px' }, k), el('div', { style: 'font-weight:700;margin-top:4px;font-size:' + (16 * fs) + 'px' }, v))]))));
+    box.appendChild(el('div', { style: 'height:14px' }));
+    if (add) box.appendChild(add);
+    items.forEach(it => box.appendChild(card([it.photo ? showImg(it.photo, 'max-height:' + (big ? 460 : 300) + 'px') : null, el('div', { style: 'padding:14px' }, it.title ? el('div', { style: 'font-weight:700;font-size:' + (17 * fs) + 'px' }, it.title) : null, it.text ? el('div', { style: 'white-space:pre-wrap;margin-top:6px;font-size:' + (14.5 * fs) + 'px;line-height:1.7' }, it.text) : null, editBtn(it))], 'margin-bottom:12px')));
+    if (!items.length && edit) box.appendChild(empty('학원 소개 글이나 대표 사진(외관·로비)을 추가해 보세요.'));
+  } else if (sec === 'teachers') {
+    const T = (window.TEACHERS || []).map(t => Object.assign({}, t, { name: String(t.name || '').replace(/\s*\(.*\)\s*$/, ''), roleKo: String(t.cat || '').split(/\s+/).map(c => ROLE_KO[c] || c).join(' · ') || t.role }));
+    box.appendChild(h('선생님 소개', '사진을 누르면 경력이 보여요'));
+    const groups = {}; T.forEach(t => { const k = ROLE_KO[String(t.cat || '').split(/\s+/)[0]] || '그 외'; (groups[k] = groups[k] || []).push(t); });
+    Object.keys(groups).forEach(g => { box.appendChild(el('div', { style: 'font-weight:700;margin:14px 0 8px;font-size:' + (16 * fs) + 'px' }, g));
+      box.appendChild(grid(big ? 180 : 130, groups[g].map(t => el('div', { style: 'cursor:pointer;text-align:center', onclick: () => showTeacher(t) },
+        t.img ? el('img', { src: 'homepage/img/teachers/' + t.img + '.jpg', style: 'width:100%;aspect-ratio:1/1;object-fit:cover;border-radius:50%', alt: '' }) : el('div', { style: 'aspect-ratio:1/1;border-radius:50%;background:#eee' }),
+        el('div', { style: 'font-weight:700;margin-top:6px;font-size:' + (15 * fs) + 'px' }, t.name), el('div', { class: 'muted', style: 'font-size:' + (12.5 * fs) + 'px' }, t.roleKo))))); });
+    box.appendChild(el('div', { class: 'muted', style: 'margin-top:12px;font-size:12px' }, '홈페이지에 올라간 선생님만 보여요. 홈페이지에서 바꾸면 여기도 같이 바뀌어요.'));
+  } else if (sec === 'history') {
+    box.appendChild(h('학원 활동·연혁', '공연, 앙상블 발표회, 행사 등 우리가 해 온 것'));
+    if (add) box.appendChild(add);
+    if (!items.length) box.appendChild(empty(edit ? '공연·발표회 사진과 내용을 추가해 보세요.' : '아직 올린 활동이 없어요.'));
+    box.appendChild(grid(big ? 340 : 260, items.map(it => card([it.photo ? showImg(it.photo, 'aspect-ratio:4/3') : null, el('div', { style: 'padding:12px 14px' }, it.year ? el('div', { style: 'color:#1d4e89;font-weight:700;font-size:' + (13 * fs) + 'px' }, it.year) : null, el('div', { style: 'font-weight:700;font-size:' + (16 * fs) + 'px;margin-top:2px' }, it.title || ''), it.text ? el('div', { style: 'white-space:pre-wrap;margin-top:4px;color:#555;font-size:' + (13.5 * fs) + 'px' }, it.text) : null, editBtn(it))]))));
+  } else if (sec === 'results') {
+    box.appendChild(h('입시 실적', '태성 입시반 학생들의 합격 소식'));
+    if (add) box.appendChild(add);
+    if (!items.length) box.appendChild(empty(edit ? '합격한 학교·학과를 추가해 보세요. 학생 이름은 안 적어도 돼요.' : '아직 올린 실적이 없어요.'));
+    box.appendChild(grid(big ? 280 : 220, items.map(it => card([it.photo ? showImg(it.photo, 'aspect-ratio:16/9') : null, el('div', { style: 'padding:14px' }, it.year ? el('div', { style: 'display:inline-block;background:#eef4fb;color:#1d4e89;border-radius:20px;padding:2px 10px;font-size:' + (12.5 * fs) + 'px;font-weight:700' }, it.year) : null, el('div', { style: 'font-weight:800;font-size:' + (17 * fs) + 'px;margin-top:6px' }, it.title || ''), it.text ? el('div', { style: 'margin-top:4px;color:#555;font-size:' + (14 * fs) + 'px' }, it.text) : null, editBtn(it))]))));
+  } else if (sec === 'facility') {
+    box.appendChild(h('시설·수강 안내'));
+    if (add) box.appendChild(add);
+    if (items.length) box.appendChild(grid(big ? 320 : 240, items.map(it => card([it.photo ? showImg(it.photo, 'aspect-ratio:4/3') : null, el('div', { style: 'padding:10px 12px' }, el('div', { style: 'font-weight:700;font-size:' + (15 * fs) + 'px' }, it.title || ''), it.text ? el('div', { class: 'muted', style: 'font-size:' + (13 * fs) + 'px' }, it.text) : null, editBtn(it))]))));
+    else if (edit) box.appendChild(empty('레슨실·연습실·로비 사진을 추가해 보세요.'));
+    const G = [['수업', '월 4회 · 주 1회 50분 1:1 개인 레슨'], ['기간', '한 번 등록하면 40일 안에 4회 수업'], ['연기·정지', '등록 1회마다 연기 1번 · 2주 넘게 쉴 땐 정지 1번'], ['연습실', '수강생은 학원 연습실을 앱으로 예약해서 써요'], ['태성 앱', '남은 회차·레슨 기록·연습실 예약·알림을 앱에서 한눈에']];
+    box.appendChild(el('div', { style: 'display:flex;gap:16px;flex-wrap:wrap;margin-top:16px;align-items:center' },
+      el('div', { style: 'flex:1;min-width:260px' }, G.map(([k, v]) => el('div', { style: 'display:flex;gap:12px;padding:10px 0;border-bottom:1px solid var(--line,#eee);font-size:' + (14.5 * fs) + 'px' }, el('b', { style: 'min-width:80px;color:#1d4e89' }, k), el('span', null, v)))),
+      el('div', { style: 'text-align:center' }, el('img', { src: 'icons/app-qr.png', style: 'width:' + (big ? 200 : 150) + 'px', alt: '앱 QR' }), el('div', { class: 'muted', style: 'font-size:12.5px' }, '찍으면 태성 앱이 열려요'))));
+  }
+  return box;
+}
+function drawShowBig() {
+  let o = $('showBig'); if (!o) { o = el('div', { id: 'showBig', style: 'position:fixed;inset:0;background:#f6f4ef;z-index:19;overflow:auto' }); document.body.appendChild(o); }
+  o.textContent = '';
+  const sec = S.showSec || 'intro', i = SHOW_TABS.findIndex(t => t[0] === sec);
+  const go = d => { const n = SHOW_TABS[(i + d + SHOW_TABS.length) % SHOW_TABS.length][0]; S.showSec = n; drawShowBig(); o.scrollTop = 0; };
+  o.appendChild(el('div', { style: 'position:sticky;top:0;background:#1d1d1b;display:flex;gap:6px;padding:10px 14px;align-items:center;flex-wrap:wrap;z-index:2' },
+    SHOW_TABS.map(([k, l]) => el('button', { style: 'border:0;border-radius:20px;padding:8px 14px;font-size:15px;cursor:pointer;background:' + (k === sec ? '#f0c419' : '#333') + ';color:' + (k === sec ? '#1d1d1b' : '#eee') + ';font-weight:700', onclick: () => { S.showSec = k; drawShowBig(); o.scrollTop = 0; } }, l)),
+    el('div', { style: 'flex:1' }), el('button', { class: 'btn', onclick: () => { S.showBig = false; o.remove(); try { if (document.fullscreenElement) document.exitFullscreen(); } catch (e) {} } }, '✕ 닫기')));
+  o.appendChild(el('div', { style: 'max-width:1100px;margin:0 auto;padding:22px 18px 90px' }, showSection(sec, true, false)));
+  o.appendChild(el('div', { style: 'position:fixed;bottom:16px;left:0;right:0;display:flex;justify-content:center;gap:10px;pointer-events:none' },
+    el('button', { class: 'btn', style: 'pointer-events:auto;font-size:16px;padding:10px 18px', onclick: () => go(-1) }, '← 이전'), el('button', { class: 'btn pri', style: 'pointer-events:auto;font-size:16px;padding:10px 18px', onclick: () => go(1) }, '다음 →')));
+}
+function viewShowcase() {
+  const wrap = el('div', { class: 'panel' });
+  if (!S.showItems) { wrap.append(el('h2', null, '상담 자료'), el('div', { class: 'muted' }, '불러오는 중…')); api('apiShowList').then(r => { S.showItems = r; render(); }).catch(e => { S.showItems = []; fail(e); render(); }); return wrap; }
+  const sec = S.showSec || 'intro';
+  wrap.appendChild(el('div', { class: 'toolbar', style: 'flex-wrap:wrap;gap:8px;margin-bottom:6px' }, el('h2', { style: 'margin:0' }, '상담 자료'), el('div', { class: 'sp' }),
+    el('button', { class: 'btn' + (S.showEdit ? ' pri' : ''), onclick: () => { S.showEdit = !S.showEdit; render(); } }, S.showEdit ? '편집 끝내기' : '편집하기'),
+    el('button', { class: 'btn pri', onclick: () => { S.showBig = true; drawShowBig(); try { document.documentElement.requestFullscreen && document.documentElement.requestFullscreen().catch(() => {}); } catch (e) {} } }, '▶ 상담 화면 크게 보기')));
+  wrap.appendChild(el('div', { class: 'muted', style: 'font-size:12.5px;margin-bottom:10px' }, '상담 오신 분께 태블릿·컴퓨터로 넘겨 가며 보여 주세요. "크게 보기"를 누르면 앱 메뉴가 숨겨지고 화면 가득 보여요.'));
+  wrap.appendChild(el('div', { class: 'chips', style: 'display:flex;gap:6px;flex-wrap:wrap;margin-bottom:14px' }, SHOW_TABS.map(([k, l]) => el('button', { class: 'chip' + (k === sec ? ' on' : ''), onclick: () => { S.showSec = k; render(); } }, l, SHOW_LABEL[k] ? el('span', { style: 'margin-left:5px;opacity:.6' }, (S.showItems || []).filter(x => x.sec === k).length || '') : null))));
+  wrap.appendChild(showSection(sec, false, !!S.showEdit));
+  return wrap;
+}
 /* 강사 급여 한눈에 (원장만) — 각 선생님 급여내역서에서 고른 달 금액만 모음 */
 function viewTPay() {
   const wrap = el('div', { class: 'panel' });
@@ -661,7 +777,7 @@ function payView(p, name, reload) {
 function renderNav() {
   const open = allAlerts().filter(a => !a.done && a.level === 'high').length + ((isStaff() && S.data.applies) ? S.data.applies.length : 0);
   const staffTabs = [['today', '오늘 챙길 것', open]];
-  if (isStaff()) staffTabs.push(['chat', '채팅', chatUnread()], ['onboard', '신규 등록 체크'], ['consult', '상담'], ['reports', '수강생 알림', S.data.reportsOpen || 0], ['lchg', '레슨 변경', S.data.lchgOpen || 0], ['pay', '수강료 납부', S.data.payOpen || 0], ['practice', '입시 연습'], ['ensemble', '앙상블'], ['coupons', '쿠폰']);
+  if (isStaff()) staffTabs.push(['chat', '채팅', chatUnread()], ['onboard', '신규 등록 체크'], ['consult', '상담'], ['showcase', '상담 자료'], ['reports', '수강생 알림', S.data.reportsOpen || 0], ['lchg', '레슨 변경', S.data.lchgOpen || 0], ['pay', '수강료 납부', S.data.payOpen || 0], ['practice', '입시 연습'], ['ensemble', '앙상블'], ['coupons', '쿠폰']);
   staffTabs.push(['calendar', '달력'], ['tasks', '업무'], ['checks', '정기 점검'], ['students', '수강생']);
   if (isStaff()) staffTabs.push(['search', '학생 검색'], ['stats', '통계'], ['exam', '입시'], ['templates', '안내문구'], ['links', '바로가기']);
   if (S.data.me.role === '직원') staffTabs.push(['teachers', '강사'], ['tweek', '출강요일표']);
@@ -677,7 +793,7 @@ function renderNav() {
   const rb = $('rolebar'); rb.textContent = '';
   const sb = $('subbar'); sb.textContent = ''; sb.style.display = 'none';
   // 직원 메뉴 묶음: 위 = 묶음, 아래 = 그 묶음의 메뉴 (선생님은 메뉴가 적어서 그대로)
-  const SCATS = [['c_today', '오늘', ['today', 'chat', 'tasks', 'calendar']], ['c_ops', '학원 운영', ['checks', 'templates', 'links', 'teachers', 'tweek', 'vac']], ['c_reply', '수강생 응대', ['onboard', 'consult', 'reports', 'lchg', 'pay']], ['c_manage', '수강생 관리', ['students', 'search', 'exam', 'practice', 'stats']], ['c_event', '혜택·행사', ['coupons', 'ensemble']]];
+  const SCATS = [['c_today', '오늘', ['today', 'chat', 'tasks', 'calendar']], ['c_ops', '학원 운영', ['checks', 'templates', 'links', 'teachers', 'tweek', 'vac']], ['c_reply', '수강생 응대', ['onboard', 'consult', 'showcase', 'reports', 'lchg', 'pay']], ['c_manage', '수강생 관리', ['students', 'search', 'exam', 'practice', 'stats']], ['c_event', '혜택·행사', ['coupons', 'ensemble']]];
   const useCats = S.data.me.role !== '선생님';
   const catOf = k => /^t:/.test(k) ? 'c_today' : ((SCATS.find(c => c[2].indexOf(k) >= 0) || [])[0] || 'c_today');
   const catTabs = id => staffTabs.filter(t => catOf(t[0]) === id).sort((a, b) => { const c = SCATS.find(x => x[0] === id)[2]; const ia = /^t:/.test(a[0]) ? -1 : c.indexOf(a[0]), ib = /^t:/.test(b[0]) ? -1 : c.indexOf(b[0]); return ia - ib; });
@@ -2238,6 +2354,7 @@ function roomBox(name) {
   return box;
 }
 const MOCK_PH = {};
+let MOCK_SHOW = [{ id: 's1', sec: 'history', year: '2025', title: '정기 공연 "태성 라이브"', text: '수강생 20팀이 무대에 섰어요', order: 0, photo: 'p1' }, { id: 's2', sec: 'results', year: '2026', title: '서울예대 실용음악과', text: '보컬 1명 합격', order: 0, photo: '' }];
 let MOCK_ROOM = null, MOCK_MEMO = null, MOCK_LCHG = null, MOCK_LB = null, MOCK_SR = null, MOCK_VAC = null;
 function roomBookForm(name, d, ti, ri, c) {
   const room = d.rooms[ri], time = d.times[ti], edit = !!(c && c.id);
@@ -3713,6 +3830,10 @@ const Mock = {
   apiPracticePlanSave(o) { MOCK_PRAC.plan = { week: '2026-12-21', items: o.items, memo: o.memo, by: '선생님A 선생님', at: '12/26 10:30' }; return MOCK_PRAC.plan; },
   apiPracticeDelete(id) { MOCK_PRAC.logs = MOCK_PRAC.logs.filter(x => x.id !== id); return true; },
   apiPracticeFile() { return { mime: 'image/svg+xml', data: MOCK_QR.split(',')[1] }; },
+  apiShowList() { return MOCK_SHOW; },
+  apiShowSave(o) { const r = { id: o.id || ('s' + Date.now()), sec: o.sec, year: o.year, title: o.title, text: o.text, order: +o.order || 0, photo: o.photo ? ('ph' + Date.now()) : '' }; MOCK_SHOW = MOCK_SHOW.filter(x => x.id !== r.id).concat([r]); return r; },
+  apiShowDelete(id) { MOCK_SHOW = MOCK_SHOW.filter(x => x.id !== id); return true; },
+  apiShowPhoto() { return 'icons/icon-512-v3.png'; },
   apiPayOverview(m) { const months = ['10월', '11월', '12월']; m = m || '12월'; const rows = window.TEACHERS.slice(0, 12).map((t, k) => { const nm = t.name.replace(/\s*\(.*\)/, ''); if (k === 5) return { name: nm, none: true, url: 'https://docs.google.com/x' }; const g = (k + 2) * 90000, d = Math.round(g * 0.033); return { name: nm, lessons: k + 2, gross: g.toLocaleString(), deduct: d.toLocaleString(), net: (g - d).toLocaleString(), date: '2026년12월31일', url: 'https://docs.google.com/x' }; }); const sum = key => rows.reduce((t, r) => t + (+(String(r[key] || '').replace(/[^\d]/g, '')) || 0), 0); return { month: m, months, rows, noFile: ['지태성'], total: { gross: sum('gross'), deduct: sum('deduct'), net: sum('net') }, at: '12/26 21:30' }; },
   apiTeacherWeek() { return window.TEACHERS.map((t, k) => ({ name: t.name.replace(/\s*\(.*\)/, ''), ok: k % 7 !== 3, days: [0, 1, 2, 3, 4, 5].map(i => ((k + i) % 3) ? { n: (k + i) % 5 + 1, first: '오후 2:00', last: '오후 ' + (5 + (k + i) % 4) + ':00' } : { n: 0 }) })); },
   apiPayList() { MOCK_PAY = MOCK_PAY || { items: [{ key: 'k1', name: '학생B', teacher: '선생님A', subject: '드럼', fee: '18', round: '3회', progress: '3/4', deadline: '1/10', last: '12/15', rec: { method: 'pss', status: '요청', at: '12/24 18:00' } }, { key: 'k2', name: '학생C', teacher: '선생님A', subject: '보컬', fee: '20', round: '5회', progress: '4/4', deadline: '12/30', rec: { method: 'card_self', status: '확인필요', at: '12/23 10:00', paidAt: '12/24 19:10' } }, { key: 'k3', name: '학생D', teacher: '선생님B', subject: '피아노', fee: '18', round: '2회', progress: '3/4', deadline: '1/5', rec: null }, { key: 'k4', name: '학생E', teacher: '선생님B', subject: '기타', fee: '18', round: '7회', progress: '3/4', deadline: '1/8', rec: { method: 'bank', status: '확인', by: '원장', byAt: '12/24 12:00' } }], cfg: { self: '', bankNote: '입금할 때 보내는 분 이름을 수강생 이름으로 해 주세요.', qr: '' } }; return JSON.parse(JSON.stringify(MOCK_PAY)); },
