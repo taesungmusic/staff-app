@@ -427,7 +427,7 @@ function render() {
   if (S.data && S.data.kind === 'student') return renderStudent();
   renderNav();
   const m = $('main'); m.textContent = '';
-  const v = { ownerhome: viewOwnerHome, bizcard: viewBizCard, memos: viewMemos, studentedit: viewStudentEdit, teacheredit: viewTeacherEdit,
+  const v = { ownerhome: viewOwnerHome, bizcard: viewBizCard, instaad: viewInstaAd, memos: viewMemos, studentedit: viewStudentEdit, teacheredit: viewTeacherEdit,
     spreview: viewStudentPreview,
     tpreview: () => viewPlaceholder('강사 화면', '강사 목록에 선생님을 넣으면 여기에 선생님별 화면이 나와요.', ['원장 → 강사 목록에서 선생님 추가']),
     formedit: viewFormEdit, consult: viewConsult, reports: viewReports, lchg: viewLchg, onboard: viewOnboard, pay: viewPay, practice: viewPractice, vac: viewVac, search: viewSearch, stats: viewStats, coupons: viewCoupons, ensemble: viewEnsemble, tlogs: viewTlogs, tweek: viewTeacherWeek, tpay: viewTPay, showcase: viewShowcase, tpart: () => el('div', { class: 'panel' }, el('h2', null, (S.tpart || '파트')), el('div', { class: 'muted' }, '아직 이 파트에 넣은 선생님이 없어요. 넣고 싶은 선생님을 알려 주시면 추가해 드려요.')), today: viewToday, chat: () => chatPanel(true), exam: viewExam, calendar: viewCalendar, links: viewLinks, templates: viewTemplates, tasks: viewTasks, checks: viewChecks, students: viewStudents, settings: viewSettings }[S.view] || viewToday;
@@ -801,7 +801,7 @@ function renderNav() {
     if (!S.tFirst) { S.tFirst = true; if (S.view === 'today') S.view = 't:' + S.data.me.teacher; }
   }
   // 원장만: 위쪽 큰 묶음(원장·직원·강사·수강생). 직원·강사는 자기 메뉴만 보임
-  const GROUPS = { owner: ['원장', [['ownerhome', '원장 공간'], ['tpay', '강사 급여'], ['memos', '메모'], ['formedit', '가입 신청서'], ['studentedit', '수강생 화면'], ['teacheredit', '강사 목록'], ['templates', '안내문구'], ['links', '바로가기'], ['bizcard', '명함 큐알'], ['settings', '설정']]], staff: ['학원', staffTabs],
+  const GROUPS = { owner: ['원장', [['ownerhome', '원장 공간'], ['tpay', '강사 급여'], ['memos', '메모'], ['formedit', '가입 신청서'], ['studentedit', '수강생 화면'], ['teacheredit', '강사 목록'], ['templates', '안내문구'], ['links', '바로가기'], ['bizcard', '명함 큐알'], ['instaad', '인스타 광고'], ['settings', '설정']]], staff: ['학원', staffTabs],
     teacher: ['강사', [['tlogs', '근태 기록'], ['tweek', '출강요일표'], ['tpart', '파트']].concat(teacherList().length ? teacherList().map(n => ['t:' + n, n + ' 선생님']) : [['tpreview', '강사 화면']])], student: ['수강생', [['spreview', '수강생 화면 미리보기']]] };
   const rb = $('rolebar'); rb.textContent = '';
   const sb = $('subbar'); sb.textContent = ''; sb.style.display = 'none';
@@ -1675,6 +1675,27 @@ function viewBizCard() {
             el('button', { class: 'btn', onclick: () => navigator.clipboard.writeText(CARD_URL).then(() => toast('주소를 복사했어요')).catch(() => toast('복사하지 못했어요. 주소를 길게 눌러 복사해 주세요.', true)) }, '주소 복사')))),
       el('div', { class: 'muted', style: 'margin-top:12px' }, '선생님 소개, 자주 묻는 질문, 시설 사진, 합격 실적은 홈페이지 관리자에서 고치면 안내 페이지도 같이 바뀌어요.')));
 }
+/* ---------- 인스타 광고 (원장) ---------- */
+const AD_URL = 'https://taesungmusic.github.io/staff-app/ad/';
+function viewInstaAd() {
+  const li = t => el('li', { style: 'margin-bottom:8px' }, t);
+  return el('div', { style: 'display:flex;gap:18px;flex-wrap:wrap;align-items:flex-start' },
+    el('div', { class: 'stack', style: 'flex:1 1 320px;min-width:0' },
+      el('div', { class: 'panel' }, el('h2', null, '더 알아보기 페이지'),
+        el('div', null, '인스타 광고에서 더 알아보기를 누르면 이 페이지가 열려요. 학원 안내를 보고 바로 상담을 신청할 수 있어요.'),
+        el('div', { class: 'muted', style: 'margin:8px 0 12px;word-break:break-all' }, AD_URL),
+        el('div', { style: 'display:flex;gap:8px;flex-wrap:wrap' },
+          el('button', { class: 'btn pri', onclick: () => navigator.clipboard.writeText(AD_URL).then(() => toast('주소를 복사했어요')).catch(() => toast('복사하지 못했어요. 주소를 길게 눌러 복사해 주세요.', true)) }, '광고에 넣을 주소 복사'),
+          el('a', { class: 'btn', href: 'ad/', target: '_blank', rel: 'noopener' }, '페이지 열기'))),
+      el('div', { class: 'panel' }, el('h2', null, '인스타에 연결하기'),
+        el('ol', { style: 'padding-left:20px;margin:0' }, li('위에서 주소를 복사해요.'), li('인스타에서 광고할 게시물의 홍보하기를 눌러요.'), li('목표에서 웹사이트 방문을 고르고 주소를 붙여 넣어요.'), li('버튼 문구는 더 알아보기로 골라요.')),
+        el('div', { class: 'muted' }, '인스타 버전에 따라 메뉴 이름이 조금 다를 수 있어요.')),
+      el('div', { class: 'panel' }, el('h2', null, '들어온 상담 신청'),
+        el('div', { style: 'margin-bottom:12px' }, '홈페이지 상담 신청과 같은 곳에 쌓이고, 학원 메일(tsmusic6449)로도 알려 줘요. 문의내용 앞에 [인스타 광고]라고 붙어서 구분할 수 있어요.'),
+        el('a', { class: 'btn', href: 'homepage/admin/', target: '_blank', rel: 'noopener' }, '상담 신청 보기'))),
+    el('div', { class: 'panel', style: 'flex:0 1 auto;max-width:100%' }, el('h2', null, '미리보기'),
+      el('iframe', { src: 'ad/?preview=1', title: '인스타 광고 페이지 미리보기', style: 'width:375px;max-width:100%;height:680px;border:1px solid var(--line);border-radius:10px;display:block;background:#fff' })));
+}
 function viewOwnerHome() {
   const card = (view, title, desc) => el('div', { class: 'panel', style: 'cursor:pointer', onclick: () => { S.view = view; render(); } },
     el('h2', { style: 'font-size:16px' }, title), el('div', { class: 'muted', style: 'font-size:13px' }, desc));
@@ -1688,6 +1709,7 @@ function viewOwnerHome() {
       card('templates', '안내문구', '안내 보내기에 쓰는 문구 (수강료 안내, 마감 임박 안내 등)'),
       card('links', '바로가기', '결제선생, 구글 시트 등 자주 가는 사이트'),
       card('bizcard', '명함 큐알', '명함 디자인 2가지, 인쇄용 파일, QR을 찍으면 나오는 학원 안내 페이지'),
+      card('instaad', '인스타 광고', '광고에서 더 알아보기를 누르면 나오는 학원 안내와 상담 신청 페이지'),
       card('spreview', '수강생 화면 미리보기', '학생을 골라 그 학생이 보는 화면을 그대로 확인 (가입 신청서 화면도)'),
       card('settings', '설정', '사용자(직원·선생님·수강생) 등록과 역할, 시트 점검 결과')),
     el('div', { class: 'muted', style: 'font-size:12.5px;margin-top:16px' }, '레슨확인서 안내문(필독 공지)과 학원 전화번호는 구글 드라이브 "레슨확인서 원본"에서 고치면 앱에도 바뀌어요.'));
