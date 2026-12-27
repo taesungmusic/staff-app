@@ -430,7 +430,7 @@ function render() {
   const v = { ownerhome: viewOwnerHome, bizcard: viewBizCard, instaad: viewInstaAd, memos: viewMemos, studentedit: viewStudentEdit, teacheredit: viewTeacherEdit,
     spreview: viewStudentPreview,
     tpreview: () => viewPlaceholder('강사 화면', '강사 목록에 선생님을 넣으면 여기에 선생님별 화면이 나와요.', ['원장 → 강사 목록에서 선생님 추가']),
-    formedit: viewFormEdit, consult: viewConsult, reports: viewReports, lchg: viewLchg, onboard: viewOnboard, pay: viewPay, practice: viewPractice, vac: viewVac, search: viewSearch, stats: viewStats, coupons: viewCoupons, ensemble: viewEnsemble, tlogs: viewTlogs, tweek: viewTeacherWeek, tpay: viewTPay, showcase: viewShowcase, promo: viewPromo, stock: viewStock, tpart: () => el('div', { class: 'panel' }, el('h2', null, (S.tpart || '파트')), el('div', { class: 'muted' }, '아직 이 파트에 넣은 선생님이 없어요. 넣고 싶은 선생님을 알려 주시면 추가해 드려요.')), today: viewToday, chat: () => chatPanel(true), exam: viewExam, calendar: viewCalendar, links: viewLinks, templates: viewTemplates, tasks: viewTasks, checks: viewChecks, students: viewStudents, settings: viewSettings }[S.view] || viewToday;
+    formedit: viewFormEdit, consult: viewConsult, reports: viewReports, lchg: viewLchg, onboard: viewOnboard, pay: viewPay, practice: viewPractice, vac: viewVac, search: viewSearch, stats: viewStats, coupons: viewCoupons, ensemble: viewEnsemble, tlogs: viewTlogs, tweek: viewTeacherWeek, tpay: viewTPay, showcase: viewShowcase, promo: viewPromo, tpart: () => el('div', { class: 'panel' }, el('h2', null, (S.tpart || '파트')), el('div', { class: 'muted' }, '아직 이 파트에 넣은 선생님이 없어요. 넣고 싶은 선생님을 알려 주시면 추가해 드려요.')), today: viewToday, chat: () => chatPanel(true), exam: viewExam, calendar: viewCalendar, links: viewLinks, templates: viewTemplates, tasks: viewTasks, checks: viewChecks, students: viewStudents, settings: viewSettings }[S.view] || viewToday;
   if (String(S.view).indexOf('t:') === 0) { m.appendChild(viewTeacher(S.view.slice(2))); return; }
   if (S.view === 'teachers') { m.appendChild(viewTeachers()); return; }
   m.appendChild(v());
@@ -621,52 +621,6 @@ function viewPromo() {
       el('div', { style: 'padding:10px 12px' }, el('div', { style: 'display:flex;gap:6px;align-items:center;justify-content:space-between' }, el('span', { style: 'font-size:13px;letter-spacing:1px' }, promoCats(w).map(c => el('span', { title: c + ((w.posts || {})[c] ? ' · 올림' : ''), style: 'opacity:' + ((w.posts || {})[c] || w.state !== '올리기' ? '1' : '.45') }, PROMO_ICON[c] || '·'))), promoBadge(w.state, w)),
         el('div', { style: 'font-weight:700;margin-top:4px' }, w.title), promoDday(w) || promoExtPending(w) ? el('div', { style: 'margin-top:4px;display:flex;gap:4px;flex-wrap:wrap' }, promoDday(w), promoExtPending(w) ? el('span', { style: 'background:#fff8e6;color:#8a5a00;border-radius:6px;padding:1px 7px;font-size:12px;font-weight:700' }, '⏳ 미루기 요청') : null) : null, needFix ? el('div', { style: 'margin-top:4px;font-size:12px;font-weight:700;color:#b42318;background:#fef3f2;border-radius:6px;padding:3px 7px;display:inline-block' }, '✏️ 수정 요청 · ' + lastC.text.replace(/^\[[^\]]*\]\s*/, '').slice(0, 18)) : null, el('div', { style: 'font-size:12.5px;margin-top:4px;font-weight:600;color:' + (w.owner ? '#1d4e89' : '#b42318') }, '👤 ' + (w.owner || '담당자 없음'), promoAppr(w) !== '원장' ? el('span', { style: 'font-weight:400;color:#6b675f;margin-left:6px' }, '🔑 ' + promoAppr(w) + ' 확인') : null), el('div', { class: 'muted', style: 'font-size:12px;margin-top:2px' }, (w.state === '올리기' || w.state === '완료' ? '올림 ' + promoCats(w).filter(c => (w.posts || {})[c]).length + '/' + promoCats(w).length + ' · ' : '') + '파일 ' + fl.length + ' · 의견 ' + nc + '')));
   })));
-  return wrap;
-}
-/* ---------- 비품 목록 (원장·직원): 정상 / 수량 부족 / 수리 필요 + 상황 메모 ---------- */
-const STOCK_ICON = { '악기': '🎸', '음향·장비': '🎚️', '소모품': '🥁', '사무용품': '🖊️', '청소·위생': '🧽', '가구': '🪑', '그 외': '📦' };
-const STOCK_BTN = [['정상', '정상', '#1e7a3c', '#dff3e4'], ['수량 부족', '수량 부족', '#a15c00', '#fff1d6'], ['수리 필요', '수리', '#b42318', '#fde2e1']];
-const stockBad = x => x.state && x.state !== '정상';
-function stockEdit(x) {
-  const P = S.stock; x = x || { cat: S.stockCat && P.cats.indexOf(S.stockCat) >= 0 ? S.stockCat : '소모품' };
-  const cat = el('select', null, P.cats.map(c => el('option', { value: c, selected: c === x.cat ? 'selected' : null }, (STOCK_ICON[c] || '') + ' ' + c)));
-  const name = el('input', { value: x.name || '', placeholder: '예: 드럼 스틱' }), place = el('input', { value: x.place || '', placeholder: '예: 데스크 서랍, 3번방 (없어도 돼요)' });
-  const save = el('button', { class: 'btn pri', onclick: () => { if (!name.value.trim()) return toast('이름을 적어 주세요.', true); save.disabled = true;
-    api('apiStockSave', Object.assign({}, { id: x.id, qty: x.qty, unit: x.unit, min: x.min == null ? '' : x.min, state: x.state || '정상', memo: x.memo || '', owner: x.owner || '' }, { cat: cat.value, name: name.value, place: place.value })).then(r => { P.items = P.items.filter(i => i.id !== r.id).concat([r]); closeModal(); render(); }).catch(e => { save.disabled = false; fail(e); }); } }, '저장');
-  const del = x.id ? el('button', { class: 'btn ghost danger', onclick: () => { if (!confirm(x.name + '을(를) 목록에서 지울까요?')) return; api('apiStockDelete', x.id).then(() => { P.items = P.items.filter(i => i.id !== x.id); closeModal(); render(); }).catch(fail); } }, '목록에서 빼기') : null;
-  openModal(x.id ? '비품 이름 고치기' : '비품 추가', el('div', null, el('label', null, '분류'), cat, el('label', null, '이름'), name, el('label', null, '장소'), place), [del, el('div', { class: 'sp' }), el('button', { class: 'btn', onclick: closeModal }, '취소'), save]);
-}
-function viewStock() {
-  const wrap = el('div', { class: 'panel' });
-  if (!S.stock) { wrap.append(el('h2', null, '비품 목록'), el('div', { class: 'muted' }, '불러오는 중…')); api('apiStockList').then(r => { S.stock = r; render(); }).catch(e => { wrap.lastChild.textContent = '불러오지 못했어요: ' + ((e && e.message) || ''); }); return wrap; }
-  const P = S.stock, cat = S.stockCat || 'all';
-  wrap.appendChild(el('div', { class: 'toolbar', style: 'flex-wrap:wrap;gap:8px;margin-bottom:6px' }, el('h2', { style: 'margin:0' }, '비품 목록'), el('div', { class: 'sp' }),
-    el('button', { class: 'btn', onclick: () => api('apiStockList').then(r => { S.stock = r; render(); toast('새로 불러왔어요'); }).catch(fail) }, '새로고침'),
-    el('button', { class: 'btn pri', onclick: () => stockEdit() }, '+ 추가')));
-  wrap.appendChild(el('div', { class: 'muted', style: 'font-size:12.5px;margin-bottom:10px' }, '문제가 있으면 "수량 부족"이나 "수리"를 누르고 메모를 남겨 주세요. 원장·직원에게 알림이 가요. 해결되면 "정상"을 누르면 돼요.'));
-  const nLow = P.items.filter(x => x.state === '수량 부족').length, nFix = P.items.filter(x => x.state !== '정상' && x.state !== '수량 부족').length;
-  wrap.appendChild(el('div', { style: 'display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px' },
-    [['all', '전체 ' + P.items.length], ['bad', '⚠️ 챙길 것 ' + (nLow + nFix)], ['low', '수량 부족 ' + nLow], ['fix', '수리 ' + nFix]].concat(P.cats.filter(c => P.items.some(x => x.cat === c)).map(c => [c, (STOCK_ICON[c] || '') + ' ' + c])).map(([k, l]) => el('button', { class: 'chip' + (k === cat ? ' on' : ''), onclick: () => { S.stockCat = k; render(); } }, l))));
-  const list = P.items.filter(x => cat === 'all' || (cat === 'bad' ? stockBad(x) : cat === 'low' ? x.state === '수량 부족' : cat === 'fix' ? (stockBad(x) && x.state !== '수량 부족') : x.cat === cat));
-  if (!P.items.length) { wrap.appendChild(el('div', { class: 'empty' }, '비품이 없어요. "+ 추가"로 넣어 주세요.')); return wrap; }
-  if (!list.length) { wrap.appendChild(el('div', { class: 'muted', style: 'padding:16px' }, cat === 'bad' || cat === 'low' || cat === 'fix' ? '챙길 비품이 없어요. 모두 정상이에요 👍' : '이 분류에 비품이 없어요.')); return wrap; }
-  const mark = (x, st, memo) => api('apiStockMark', x.id, st, memo).then(r => { Object.assign(x, r); render(); if (st && st !== '정상') toast(x.name + ' → ' + st + ' (알림 보냈어요)'); }).catch(fail);
-  P.cats.concat(['그 외']).filter((c, i, a) => a.indexOf(c) === i).forEach(c => {
-    const g = list.filter(x => (x.cat || '그 외') === c).sort((a, b) => (stockBad(b) - stockBad(a)));
-    if (!g.length) return;
-    wrap.appendChild(el('div', { style: 'font-weight:700;margin:14px 0 6px' }, (STOCK_ICON[c] || '') + ' ' + c));
-    g.forEach(x => {
-      const bad = stockBad(x), col = (STOCK_BTN.find(b => b[0] === x.state) || STOCK_BTN[2]);
-      const memo = el('input', { value: x.memo || '', placeholder: '상황 메모 (예: 2개 남음, 2번방 헤드 찢어짐)', style: 'flex:1;min-width:180px;font-size:13px', onkeydown: e => { if (e.key === 'Enter') e.target.blur(); }, onchange: e => mark(x, null, e.target.value) });
-      wrap.appendChild(el('div', { style: 'border:1px solid ' + (bad ? col[2] + '55' : 'var(--line,#e5e1d8)') + ';background:' + (bad ? col[3] : '#fff') + ';border-radius:10px;padding:8px 12px;margin-bottom:6px' },
-        el('div', { style: 'display:flex;gap:8px;align-items:center;flex-wrap:wrap' },
-          el('div', { style: 'flex:1;min-width:140px;cursor:pointer', title: '이름·장소 고치기', onclick: () => stockEdit(x) }, el('span', { style: 'font-weight:600' }, x.name), x.place ? el('span', { class: 'muted', style: 'font-size:12px;margin-left:6px' }, x.place) : null),
-          !bad && !x.memo ? el('button', { class: 'btn', title: '메모 쓰기', style: 'padding:4px 8px;font-size:12.5px;opacity:.7', onclick: () => { S.stockMemoOpen = Object.assign({}, S.stockMemoOpen, { [x.id]: true }); render(); } }, '📝') : null,
-          el('div', { style: 'display:flex;gap:4px' }, STOCK_BTN.map(([st, label, fg, bg]) => { const on = x.state === st || (st === '수리 필요' && bad && x.state !== '수량 부족'); return el('button', { class: 'btn', style: 'padding:4px 10px;font-size:12.5px;' + (on ? 'background:' + bg + ';color:' + fg + ';border-color:' + fg + ';font-weight:700' : 'opacity:.7'), onclick: () => { if (x.state !== st) mark(x, st, st === '정상' ? '' : null); } }, label); }))),
-        bad || x.memo || (S.stockMemoOpen || {})[x.id] ? el('div', { style: 'display:flex;gap:6px;align-items:center;margin-top:6px;flex-wrap:wrap' }, memo, x.by && bad ? el('span', { class: 'muted', style: 'font-size:11.5px' }, x.by + ' · ' + String(x.at || '').slice(5, 16)) : null) : null));
-    });
-  });
-  wrap.appendChild(el('div', { class: 'muted', style: 'font-size:12px;margin-top:10px' }, '비품 이름을 누르면 이름·장소를 고치거나 목록에서 뺄 수 있어요. "정상"을 누르면 메모도 지워져요.'));
   return wrap;
 }
 /* ---------- 상담 자료 (원장·직원): 상담 온 분께 넘겨 가며 보여 주는 학원 소개 ---------- */
@@ -1004,7 +958,7 @@ function payView(p, name, reload) {
 function renderNav() {
   const open = allAlerts().filter(a => !a.done && a.level === 'high').length + ((isStaff() && S.data.applies) ? S.data.applies.length : 0);
   const staffTabs = [['today', '오늘 챙길 것', open]];
-  if (isStaff()) staffTabs.push(['chat', '채팅', chatUnread()], ['onboard', '신규 등록 체크'], ['consult', '상담'], ['showcase', '상담 자료'], ['reports', '수강생 알림', S.data.reportsOpen || 0], ['lchg', '레슨 변경', S.data.lchgOpen || 0], ['pay', '수강료 납부', S.data.payOpen || 0], ['practice', '입시 연습'], ['ensemble', '앙상블'], ['coupons', '쿠폰'], ['promo', '홍보 작업'], ['stock', '비품 목록']);
+  if (isStaff()) staffTabs.push(['chat', '채팅', chatUnread()], ['onboard', '신규 등록 체크'], ['consult', '상담'], ['showcase', '상담 자료'], ['reports', '수강생 알림', S.data.reportsOpen || 0], ['lchg', '레슨 변경', S.data.lchgOpen || 0], ['pay', '수강료 납부', S.data.payOpen || 0], ['practice', '입시 연습'], ['ensemble', '앙상블'], ['coupons', '쿠폰'], ['promo', '홍보 작업']);
   staffTabs.push(['calendar', '달력'], ['tasks', '업무'], ['checks', '정기 점검'], ['students', '수강생']);
   if (isStaff()) staffTabs.push(['search', '학생 검색'], ['stats', '통계'], ['exam', '입시'], ['templates', '안내문구'], ['links', '바로가기']);
   if (S.data.me.role === '직원') staffTabs.push(['teachers', '강사'], ['tweek', '출강요일표']);
@@ -1020,7 +974,7 @@ function renderNav() {
   const rb = $('rolebar'); rb.textContent = '';
   const sb = $('subbar'); sb.textContent = ''; sb.style.display = 'none';
   // 직원 메뉴 묶음: 위 = 묶음, 아래 = 그 묶음의 메뉴 (선생님은 메뉴가 적어서 그대로)
-  const SCATS = [['c_today', '오늘', ['today', 'chat', 'tasks', 'calendar']], ['c_ops', '학원 운영', ['checks', 'templates', 'links', 'teachers', 'tweek', 'vac', 'stock']], ['c_reply', '수강생 응대', ['onboard', 'consult', 'showcase', 'reports', 'lchg', 'pay']], ['c_manage', '수강생 관리', ['students', 'search', 'exam', 'practice', 'stats']], ['c_event', '혜택·행사', ['coupons', 'ensemble']], ['c_promo', '홍보', ['promo']]];
+  const SCATS = [['c_today', '오늘', ['today', 'chat', 'tasks', 'calendar']], ['c_ops', '학원 운영', ['checks', 'templates', 'links', 'teachers', 'tweek', 'vac']], ['c_reply', '수강생 응대', ['onboard', 'consult', 'showcase', 'reports', 'lchg', 'pay']], ['c_manage', '수강생 관리', ['students', 'search', 'exam', 'practice', 'stats']], ['c_event', '혜택·행사', ['coupons', 'ensemble']], ['c_promo', '홍보', ['promo']]];
   const useCats = S.data.me.role !== '선생님';
   const catOf = k => /^t:/.test(k) ? 'c_today' : ((SCATS.find(c => c[2].indexOf(k) >= 0) || [])[0] || 'c_today');
   const catTabs = id => staffTabs.filter(t => catOf(t[0]) === id).sort((a, b) => { const c = SCATS.find(x => x[0] === id)[2]; const ia = /^t:/.test(a[0]) ? -1 : c.indexOf(a[0]), ib = /^t:/.test(b[0]) ? -1 : c.indexOf(b[0]); return ia - ib; });
@@ -2688,7 +2642,6 @@ function roomBox(name) {
   return box;
 }
 const MOCK_PH = {};
-let MOCK_STOCK = { cats: ['악기', '음향·장비', '소모품', '사무용품', '청소·위생', '가구', '그 외'], states: ['정상', '수량 부족', '수리 필요', '고장', '분실'], owners: ['실장', '매니저', '원장'], items: [{ id: 'k1', cat: '소모품', name: '드럼 스틱', place: '데스크 서랍', qty: 3, unit: '쌍', min: 4, state: '수량 부족', memo: '2쌍 남음', owner: '매니저', by: '공용 직원', at: '2026-12-27 21:50' }, { id: 'k2', cat: '소모품', name: '기타 줄 (010)', place: '데스크', qty: 6, unit: '세트', min: 2, state: '정상' }, { id: 'k3', cat: '악기', name: '스네어 드럼', place: '2번방', qty: 1, unit: '대', min: null, state: '수리 필요', memo: '헤드 찢어짐' }, { id: 'k4', cat: '음향·장비', name: '마이크 케이블 5m', place: '1번방', qty: 4, unit: '개', min: 2, state: '정상' }] };
 let MOCK_PROMO = { owners: ['실장', '매니저', '원장'], cats: ['유튜브', '인스타', '블로그', '카카오톡', '카카오 채널', '학원 포스터'], states: ['작업 중', '원장 확인', '올리기', '완료'], works: [{ id: 'w1', cats: ['인스타', '카카오 채널', '카카오톡'], title: '1월 신규생 모집 포스터', owner: '매니저', state: '원장 확인', link: 'https://www.canva.com/', memo: '복도·데스크용 A3', due: '2027-01-05', by: '공용 직원', at: '2026-12-26 15:00', up: '2026-12-26 18:00' }, { id: 'w2', cats: ['블로그'], title: '겨울방학 특강 안내 글', state: '작업 중', link: '', memo: '', due: '', by: '원장', at: '2026-12-27 09:00' }], files: [], comments: [{ id: 'c1', work: 'w1', text: '전화번호 글씨 조금 더 크게 해 주세요', by: '원장', at: '2026-12-26 19:00' }] };
 let MOCK_SHOW = [{ id: 's1', sec: 'history', year: '2025', title: '정기 공연 "태성 라이브"', text: '수강생 20팀이 무대에 섰어요', order: 0, photo: 'p1' }, { id: 's2', sec: 'results', year: '2026', title: '서울예대 실용음악과', text: '보컬 1명 합격', order: 0, photo: '' }];
 let MOCK_ROOM = null, MOCK_MEMO = null, MOCK_LCHG = null, MOCK_LB = null, MOCK_SR = null, MOCK_VAC = null;
@@ -4181,11 +4134,6 @@ const Mock = {
   apiPracticeFile() { return { mime: 'image/svg+xml', data: MOCK_QR.split(',')[1] }; },
   apiShowList() { return MOCK_SHOW; },
   apiPromoList() { return MOCK_PROMO; },
-  apiStockList() { return MOCK_STOCK; },
-  apiStockSave(o) { const r = Object.assign({ id: o.id || 's' + Date.now() }, o, { qty: +o.qty || 0, min: o.min === '' ? null : +o.min }); MOCK_STOCK.items = MOCK_STOCK.items.filter(x => x.id !== r.id).concat([r]); return r; },
-  apiStockQty(id, d) { const x = MOCK_STOCK.items.find(i => i.id === id); x.qty = Math.max(0, x.qty + d); return Object.assign({}, x); },
-  apiStockMark(id, st, memo) { const x = MOCK_STOCK.items.find(i => i.id === id); if (st != null) x.state = st; if (memo != null) x.memo = memo; x.by = '원장'; x.at = '2026-12-27 22:40'; return Object.assign({}, x); },
-  apiStockDelete(id) { MOCK_STOCK.items = MOCK_STOCK.items.filter(x => x.id !== id); return true; },
   apiPromoSave(o) { const r = Object.assign({}, MOCK_PROMO.works.find(x => x.id === o.id) || { id: 'w' + Date.now(), by: '원장', at: '2026-12-27 10:30' }, o, { up: '2026-12-27 10:31' }); MOCK_PROMO.works = MOCK_PROMO.works.filter(x => x.id !== r.id).concat([r]); return r; },
   apiPromoPost(id, c, done, url) { const w = MOCK_PROMO.works.find(x => x.id === id); w.posts = w.posts || {}; if (done) w.posts[c] = { by: '원장', at: '2026-12-27 10:40', url }; else delete w.posts[c]; const all = w.cats.every(k => w.posts[k]); if (all) w.state = '완료'; else if (w.state === '완료') w.state = '올리기'; return Object.assign({}, w); },
   apiPromoDelegate(id, a) { const w = MOCK_PROMO.works.find(x => x.id === id); w.approver = a; return Object.assign({}, w); },
