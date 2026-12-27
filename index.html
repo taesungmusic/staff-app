@@ -454,8 +454,9 @@ function teacherPart(name) {
 }
 // 정보 시트 '강사파트'에 적은 선생님은 그 파트(여러 개 가능)로 보임
 /* ---------- 상담 자료 (원장·직원): 상담 온 분께 넘겨 가며 보여 주는 학원 소개 ---------- */
-const SHOW_TABS = [['intro', '학원 소개'], ['teachers', '선생님'], ['history', '활동·연혁'], ['results', '입시 실적'], ['facility', '시설·수강 안내']];
-const SHOW_LABEL = { intro: ['소개 글', '제목', '내용'], history: ['활동·연혁', '활동 이름 (예: 정기 공연, 앙상블 발표회)', '설명'], results: ['입시 실적', '학교·학과 (예: 서울예대 실용음악과)', '내용 (예: 보컬 2명 합격)'], facility: ['시설 사진', '이름 (예: 드럼 레슨실)', '설명'] };
+const SHOW_TABS = [['intro', '학원 소개'], ['teachers', '선생님'], ['history', '활동·연혁'], ['results', '입시 실적'], ['facility', '시설·수강료']];
+const SHOW_LABEL = { intro: ['소개 글', '제목', '내용'], history: ['활동·연혁', '활동 이름 (예: 정기 공연, 앙상블 발표회)', '설명'], results: ['입시 실적', '학교·학과 (예: 서울예대 실용음악과)', '내용 (예: 보컬 2명 합격)'], facility: ['시설 사진', '이름 (예: 드럼 레슨실)', '설명'], fees: ['수강료', '반 이름 (예: 취미반 50분)', '금액 (예: 180,000원)'] };
+const SHOW_FEES_DEF = [['취미반 (50분)', '180,000원'], ['전문반 (50분)', '250,000원'], ['입시반 (50분)', '320,000원'], ['그룹레슨 (60분)', '100,000원'], ['미디 그룹레슨 (60분)', '150,000원']];
 const ROLE_KO = { vocal: '보컬', guitar: '기타', bass: '베이스', drum: '드럼', piano: '피아노', midi: '미디·작곡', musical: '뮤지컬', rap: '랩' };
 function showShrink(f) { return new Promise((ok, no) => { const img = new Image(); img.onload = () => { let w = img.width, h = img.height, m = 1280; if (w > m || h > m) { const k = m / Math.max(w, h); w = Math.round(w * k); h = Math.round(h * k); } const cv = document.createElement('canvas'); cv.width = w; cv.height = h; cv.getContext('2d').drawImage(img, 0, 0, w, h); ok(cv.toDataURL('image/jpeg', 0.8)); }; img.onerror = () => no(new Error('사진을 열 수 없어요.')); img.src = URL.createObjectURL(f); }); }
 function showImg(id, st) {
@@ -470,8 +471,9 @@ function showEdit(sec, it) {
   const year = el('input', { value: it.year || '', placeholder: sec === 'facility' || sec === 'intro' ? '(비워도 돼요)' : '예: 2025' });
   const title = el('input', { value: it.title || '' }), text = el('textarea', { rows: 4 }, it.text || ''), order = el('input', { type: 'number', value: it.order || 0, style: 'width:90px' });
   const file = el('input', { type: 'file', accept: 'image/*' }); let rm = false;
-  const body = el('div', null, el('label', null, '연도'), year, el('label', null, L[1]), title, el('label', null, L[2]), text,
-    el('label', null, '사진' + (it.photo ? ' (새로 고르면 바뀌어요)' : '')), file,
+  const nf = sec !== 'fees';
+  const body = el('div', null, nf ? el('label', null, '연도') : null, nf ? year : null, el('label', null, L[1]), title, el('label', null, L[2]), nf ? text : (text.rows = 1, text),
+    nf ? el('label', null, '사진' + (it.photo ? ' (새로 고르면 바뀌어요)' : '')) : null, nf ? file : null,
     it.photo ? el('label', { style: 'display:flex;gap:6px;align-items:center' }, el('input', { type: 'checkbox', onchange: e => rm = e.target.checked }), '지금 사진 빼기') : null,
     el('label', null, '순서 (작은 숫자가 먼저)'), order);
   const save = el('button', { class: 'btn pri', onclick: async () => {
@@ -534,10 +536,18 @@ function showSection(sec, big, edit) {
     if (!items.length) box.appendChild(empty(edit ? '합격한 학교·학과를 추가해 보세요. 학생 이름은 안 적어도 돼요.' : '아직 올린 실적이 없어요.'));
     box.appendChild(grid(big ? 280 : 220, items.map(it => card([it.photo ? showImg(it.photo, 'aspect-ratio:16/9') : null, el('div', { style: 'padding:14px' }, it.year ? el('div', { style: 'display:inline-block;background:#eef4fb;color:#1d4e89;border-radius:20px;padding:2px 10px;font-size:' + (12.5 * fs) + 'px;font-weight:700' }, it.year) : null, el('div', { style: 'font-weight:800;font-size:' + (17 * fs) + 'px;margin-top:6px' }, it.title || ''), it.text ? el('div', { style: 'margin-top:4px;color:#555;font-size:' + (14 * fs) + 'px' }, it.text) : null, editBtn(it))]))));
   } else if (sec === 'facility') {
-    box.appendChild(h('시설·수강 안내'));
+    box.appendChild(h('시설·수강료 안내'));
     if (add) box.appendChild(add);
     if (items.length) box.appendChild(grid(big ? 320 : 240, items.map(it => card([it.photo ? showImg(it.photo, 'aspect-ratio:4/3') : null, el('div', { style: 'padding:10px 12px' }, el('div', { style: 'font-weight:700;font-size:' + (15 * fs) + 'px' }, it.title || ''), it.text ? el('div', { class: 'muted', style: 'font-size:' + (13 * fs) + 'px' }, it.text) : null, editBtn(it))]))));
     else if (edit) box.appendChild(empty('레슨실·연습실·로비 사진을 추가해 보세요.'));
+    const fees = (S.showItems || []).filter(x => x.sec === 'fees').sort((a, b) => a.order - b.order);
+    const feeRows = fees.length ? fees.map(f => [f.title, f.text, f]) : SHOW_FEES_DEF.map(r => [r[0], r[1], null]);
+    box.appendChild(el('div', { style: 'margin-top:18px;border:1px solid var(--line,#e5e1d8);border-radius:14px;padding:' + (big ? 22 : 16) + 'px;background:#fff' },
+      el('div', { style: 'display:flex;align-items:center;gap:8px;margin-bottom:8px' }, el('div', { style: 'font-weight:800;font-size:' + (18 * fs) + 'px' }, '수강료'), el('div', { class: 'muted', style: 'font-size:' + (12.5 * fs) + 'px' }, '월 4회 · 주 1회'), el('div', { style: 'flex:1' }),
+        edit ? el('button', { class: 'btn', onclick: () => showEdit('fees') }, '+ 추가') : null,
+        edit && !fees.length ? el('button', { class: 'btn', onclick: async () => { try { for (let i = 0; i < SHOW_FEES_DEF.length; i++) { const r = await api('apiShowSave', { sec: 'fees', title: SHOW_FEES_DEF[i][0], text: SHOW_FEES_DEF[i][1], order: i + 1 }); S.showItems = S.showItems.concat([r]); } toast('기본 금액을 넣었어요. 고칠 줄의 "고치기"를 눌러 주세요.'); render(); } catch (e) { fail(e); } } }, '기본 금액으로 시작') : null),
+      feeRows.map(([n, v, it]) => el('div', { style: 'display:flex;align-items:center;gap:10px;padding:' + (big ? 12 : 9) + 'px 0;border-top:1px solid var(--line,#eee);font-size:' + (15 * fs) + 'px' }, el('span', { style: 'flex:1' }, n), el('b', null, v), edit && it ? el('button', { class: 'btn', onclick: () => showEdit('fees', it) }, '고치기') : null)),
+      edit && !fees.length ? el('div', { class: 'muted', style: 'font-size:12px;margin-top:6px' }, '지금은 홈페이지에 적힌 금액이 보여요. 바꾸려면 "기본 금액으로 시작"을 누른 뒤 고쳐 주세요.') : null));
     const G = [['수업', '월 4회 · 주 1회 50분 1:1 개인 레슨'], ['기간', '한 번 등록하면 40일 안에 4회 수업'], ['연기·정지', '등록 1회마다 연기 1번 · 2주 넘게 쉴 땐 정지 1번'], ['연습실', '수강생은 학원 연습실을 앱으로 예약해서 써요'], ['태성 앱', '남은 회차·레슨 기록·연습실 예약·알림을 앱에서 한눈에']];
     box.appendChild(el('div', { style: 'display:flex;gap:16px;flex-wrap:wrap;margin-top:16px;align-items:center' },
       el('div', { style: 'flex:1;min-width:260px' }, G.map(([k, v]) => el('div', { style: 'display:flex;gap:12px;padding:10px 0;border-bottom:1px solid var(--line,#eee);font-size:' + (14.5 * fs) + 'px' }, el('b', { style: 'min-width:80px;color:#1d4e89' }, k), el('span', null, v)))),
