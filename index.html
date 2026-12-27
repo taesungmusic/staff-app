@@ -3348,8 +3348,17 @@ function dismissAlert(a) {
 function undoAlert(a) { api('apiUndoAlert', a.key).then(() => { a.done = null; render(); }).catch(fail); }
 
 /* ---------- 정기 점검 ---------- */
+const CHECK_CATS = [['악기·장비', '🎸'], ['시설·위생', '🧽'], ['홍보·온라인', '📢'], ['서류·행정', '📄']];
+const checkIcon = c => (CHECK_CATS.find(x => x[0] === c['분류']) || [, '📋'])[1];
 function viewChecks() {
-  const items = S.data.checks.slice().sort((a, b) => { const x = checkState(a).left, y = checkState(b).left; return (x == null ? 9999 : x) - (y == null ? 9999 : y); });
+  if (!S.staffNames) withStaffNames(() => render());
+  const cf = S.checkCat || 'all';
+  const all = S.data.checks;
+  const pass = c => { const st = checkState(c); if (cf === 'all') return true; if (cf === 'week') return c['사용'] !== 'FALSE' && st.left != null && st.left <= 7; if (cf.indexOf('o:') === 0) return c['담당'] === cf.slice(2); if (cf === '-') return !c['분류']; return c['분류'] === cf; };
+  const chips = el('div', { style: 'display:flex;gap:6px;flex-wrap:wrap;margin:10px 0 4px' },
+    [['all', '전체 ' + all.length], ['week', '⏰ 이번 주 ' + all.filter(c => { const l = checkState(c).left; return c['사용'] !== 'FALSE' && l != null && l <= 7; }).length]].concat(CHECK_CATS.map(([k, ic]) => [k, ic + ' ' + k + ' ' + all.filter(c => c['분류'] === k).length])).concat(all.some(c => !c['분류']) ? [['-', '분류 없음']] : []).map(([k, l]) => el('button', { class: 'chip' + (k === cf ? ' on' : ''), onclick: () => { S.checkCat = k; render(); } }, l)));
+  const ochips = (S.staffNames || []).length ? el('div', { style: 'display:flex;gap:6px;flex-wrap:wrap;margin:0 0 10px' }, S.staffNames.map(n => el('button', { class: 'chip' + ('o:' + n === cf ? ' on' : ''), style: 'font-size:12px', onclick: () => { S.checkCat = 'o:' + n; render(); } }, '👤 ' + n + ' ' + all.filter(c => c['담당'] === n).length))) : null;
+  const items = S.data.checks.filter(pass).sort((a, b) => { const x = checkState(a).left, y = checkState(b).left; return (x == null ? 9999 : x) - (y == null ? 9999 : y); });
   const bar = el('div', { class: 'toolbar' }, el('h2', { style: 'margin:0' }, '정기 점검'), el('span', { class: 'muted' }, '주기가 돌아오면 "오늘 챙길 것"에 떠요'), el('div', { class: 'sp' }),
     isStaff() ? el('button', { class: 'btn pri', onclick: () => editCheck({}) }, '+ 점검 항목') : null);
   const tb = el('tbody');
@@ -3362,7 +3371,7 @@ function viewChecks() {
     else if (st.left === 0) badge = el('span', { class: 'badge b-mid' }, '오늘');
     else if (st.left <= 3) badge = el('span', { class: 'badge b-mid' }, 'D-' + st.left);
     tb.appendChild(el('tr', null,
-      el('td', null, el('b', null, c['항목']), c['메모'] ? el('div', { class: 'muted' }, c['메모']) : null),
+      el('td', null, el('span', { title: c['분류'] || '분류 없음', style: 'margin-right:4px' }, checkIcon(c)), el('b', null, c['항목']), c['메모'] ? el('div', { class: 'muted' }, c['메모']) : null),
       el('td', null, c['장소']), el('td', null, c['주기일'] + '일마다'),
       el('td', null, md(parseD(c['마지막점검일'])) || '-'), el('td', null, st.due ? md(st.due) : '-'), el('td', null, badge), el('td', null, c['담당'] || '-'),
       el('td', null, el('div', { class: 'acts' },
@@ -3371,7 +3380,7 @@ function viewChecks() {
         isStaff() ? el('button', { class: 'btn', onclick: () => editCheck(c) }, '수정') : null))));
   });
   const table = el('table', null, el('thead', null, el('tr', null, ['항목', '장소', '주기', '마지막', '다음 예정', '상태', '담당', ''].map(h => el('th', null, h)))), tb);
-  return el('div', { class: 'panel' }, bar, items.length ? table : el('div', { class: 'empty' }, '점검 항목이 없어요. "+ 점검 항목"으로 추가하세요.'));
+  return el('div', { class: 'panel' }, bar, chips, ochips, items.length ? table : el('div', { class: 'empty' }, all.length ? (cf === 'week' ? '이번 주에 할 점검이 없어요 👍' : '이 조건에 맞는 점검 항목이 없어요.') : '점검 항목이 없어요. "+ 점검 항목"으로 추가하세요.'));
 }
 function completeCheck(c) {
   const memo = el('textarea', { placeholder: '특이사항이 있으면 적어 주세요. (예: 스네어 헤드 교체 필요) — 적으면 직원 채팅에도 남아요.' });
@@ -3404,8 +3413,10 @@ function editCheck(c) {
     owner: el('select', null, [el('option', { value: '' }, '담당자 고르기')].concat(names.map(n => el('option', { value: n, selected: n === c['담당'] ? 'selected' : null }, n)))),
     memo: el('input', { type: 'text', value: c['메모'] || '' }),
     on: el('input', { type: 'checkbox', checked: c['사용'] !== 'FALSE' }),
+    cat: el('select', null, [el('option', { value: '' }, '분류 없음')].concat(CHECK_CATS.map(([k, ic]) => el('option', { value: k, selected: k === (c['분류'] || (c.id ? '' : (S.checkCat && CHECK_CATS.some(x => x[0] === S.checkCat) ? S.checkCat : ''))) ? 'selected' : null }, ic + ' ' + k)))),
   };
   openModal(c.id ? '점검 항목 수정' : '점검 항목 추가', [
+    el('label', null, '분류'), f.cat,
     el('label', null, '항목'), f.item,
     el('div', { style: 'display:grid;grid-template-columns:1fr 1fr;gap:10px' },
       el('div', null, el('label', null, '장소'), f.place), el('div', null, el('label', null, '주기 (일)'), f.days),
@@ -3416,7 +3427,7 @@ function editCheck(c) {
     c.id ? el('button', { class: 'btn ghost danger', onclick: () => { if (confirm('이 점검 항목을 지울까요?')) api('apiDeleteCheck', c.id).then(() => { S.data.checks = S.data.checks.filter(x => x.id !== c.id); closeModal(); render(); }).catch(fail); } }, '삭제') : null,
     el('div', { class: 'sp' }), el('button', { class: 'btn', onclick: closeModal }, '취소'),
     el('button', { class: 'btn pri', onclick: () => {
-      const obj = Object.assign({}, c, { '항목': f.item.value, '장소': f.place.value, '주기일': f.days.value, '마지막점검일': f.last.value, '담당': f.owner.value, '메모': f.memo.value, '사용': f.on.checked ? 'TRUE' : 'FALSE' });
+      const obj = Object.assign({}, c, { '항목': f.item.value, '장소': f.place.value, '주기일': f.days.value, '마지막점검일': f.last.value, '담당': f.owner.value, '메모': f.memo.value, '사용': f.on.checked ? 'TRUE' : 'FALSE', '분류': f.cat.value });
       api('apiSaveCheck', obj).then(saved => { const i = S.data.checks.findIndex(x => x.id === saved.id); if (i >= 0) S.data.checks[i] = saved; else S.data.checks.push(saved); closeModal(); render(); toast('저장했어요'); }).catch(fail);
     } }, '저장'),
   ]);
@@ -4049,9 +4060,9 @@ const Mock = {
         { id: 't4', '작성일': '11/24', '작성자': '원장', '중요': 'TRUE', '내용': '12월 입시생 모의고사 날짜 잡고 공지', '마감': '', '책임자': '', '상태': '완료', '완료일': '12/5', '메모': '', '학생': '' },
       ],
       checks: [
-        { id: 'c1', '항목': '드럼 튜닝', '장소': '3번방', '주기일': '14', '마지막점검일': '2026-12-01', '담당': '', '메모': '', '사용': 'TRUE' },
+        { id: 'c1', '항목': '드럼 튜닝', '장소': '3번방', '주기일': '14', '마지막점검일': '2026-12-01', '담당': '', '메모': '', '사용': 'TRUE', '분류': '악기·장비' },
         { id: 'c2', '항목': '피아노 조율 확인', '장소': '피아노방', '주기일': '180', '마지막점검일': '2026-09-01', '담당': '', '메모': '', '사용': 'TRUE' },
-        { id: 'c3', '항목': '에어컨 필터 청소', '장소': '전체', '주기일': '30', '마지막점검일': '2026-11-18', '담당': '직원A', '메모': '', '사용': 'TRUE' },
+        { id: 'c3', '항목': '에어컨 필터 청소', '장소': '전체', '주기일': '30', '마지막점검일': '2026-11-18', '담당': '매니저', '메모': '', '사용': 'TRUE', '분류': '시설·위생' },
       ],
       events: [
         { id: 'e1', '시작일': '2026-12-21', '종료일': '2026-12-21', '제목': '입시반 모의고사', '종류': '모의고사', '담당': '원장', '메모': '시창청음·화성학 포함', '작성자': '원장', '작성일시': '12/1 10:00' },
