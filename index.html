@@ -463,6 +463,14 @@ const promoCats = w => (w.cats && w.cats.length) ? w.cats : (w.cat ? [w.cat] : [
 const promoAppr = w => w.approver || '원장';
 const promoCanOk = w => S.data.me.role === '원장' || promoAppr(w) !== '원장';
 const promoStLabel = w => w.state === '원장 확인' ? '확인 대기 · ' + (promoAppr(w) === '원장' ? '원장' : promoAppr(w)) : w.state;
+function promoDday(w) {
+  if (!w.due || w.state === '완료') return null;
+  const t = new Date(); t.setHours(0, 0, 0, 0); const d = new Date(w.due + 'T00:00:00'); if (isNaN(d)) return null;
+  const n = Math.round((d - t) / 86400000);
+  const txt = n === 0 ? '오늘 마감' : n > 0 ? 'D-' + n : (-n) + '일 지남';
+  const col = n < 0 ? ['#fde2e1', '#b42318'] : n <= 2 ? ['#fff1d6', '#a15c00'] : ['#eef1f5', '#4a5565'];
+  return el('span', { style: 'background:' + col[0] + ';color:' + col[1] + ';border-radius:6px;padding:1px 7px;font-size:12px;font-weight:700;white-space:nowrap' }, '⏰ ' + txt + ' (' + w.due.slice(5).replace('-', '/') + ')');
+}
 const promoIsFix = t => /^\[수정 요청/.test(String(t || ''));
 function promoAskFix(id, channel) {
   const w = S.promo.works.find(x => x.id === id); if (!w) return;
@@ -495,7 +503,7 @@ function promoEdit(w) {
   const catBox = el('div', { style: 'display:flex;gap:6px;flex-wrap:wrap' });
   const drawCats = () => { catBox.textContent = ''; P.cats.forEach(c => catBox.appendChild(el('button', { type: 'button', class: 'chip' + (picked.indexOf(c) >= 0 ? ' on' : ''), onclick: () => { const i = picked.indexOf(c); if (i >= 0) picked.splice(i, 1); else picked.push(c); drawCats(); } }, (picked.indexOf(c) >= 0 ? '✓ ' : '') + (PROMO_ICON[c] || '') + ' ' + c))); };
   drawCats();
-  const title = el('input', { value: w.title || '', placeholder: '예: 1월 신규생 모집 포스터' });
+  const title = el('input', { value: w.title || '', placeholder: '예: 1월 모의고사 포스터 만들기' });
   const state = el('select', null, P.states.map(s => el('option', { value: s, selected: s === w.state ? 'selected' : null }, s)));
   const due = el('input', { type: 'date', value: w.due || '' });
   const owners = P.owners || [];
@@ -503,13 +511,12 @@ function promoEdit(w) {
   const link = el('input', { value: w.link || '', placeholder: '캔바·미리캔버스·구글 문서·블로그 주소 (있으면)' });
   const memo = el('textarea', { rows: 4, placeholder: '할 일, 참고할 점' }, w.memo || '');
   const file = w.id ? null : el('input', { type: 'file' });
-  const body = el('div', null, el('label', null, '어디에 올릴 건가요? (여러 개 고를 수 있어요)'), catBox, el('label', null, '제목'), title, el('label', null, '담당자 (작업하는 사람)'), owner, el('div', { style: 'display:flex;gap:10px' }, el('div', { style: 'flex:1' }, el('label', null, '상태'), state), el('div', { style: 'flex:1' }, el('label', null, '마감일 (없어도 돼요)'), due)),
+  const body = el('div', null, el('label', null, '어디에 올릴 건가요? (여러 개 · 나중에 정해도 돼요)'), catBox, el('label', null, '제목'), title, el('label', null, '담당자 (작업하는 사람)'), owner, el('div', { style: 'display:flex;gap:10px' }, el('div', { style: 'flex:1' }, el('label', null, '상태'), state), el('div', { style: 'flex:1' }, el('label', null, '마감일'), due)),
     el('label', null, '작업 링크'), link, el('label', null, '메모'), memo, file ? el('label', null, '첫 파일 (사진·문서, 없어도 돼요)') : null, file);
   const save = el('button', { class: 'btn pri', onclick: async () => {
     save.disabled = true; save.textContent = '저장 중…';
     try {
       if (!owner.value && !confirm('담당자를 고르지 않았어요. 그래도 저장할까요?')) { save.disabled = false; save.textContent = '저장'; return; }
-      if (!picked.length) { toast('어디에 올릴지 하나 이상 골라 주세요.', true); save.disabled = false; save.textContent = '저장'; return; }
       const r = await api('apiPromoSave', { id: w.id, cats: P.cats.filter(c => picked.indexOf(c) >= 0), title: title.value, owner: owner.value, state: state.value, due: due.value, link: link.value.trim(), memo: memo.value });
       P.works = P.works.filter(x => x.id !== r.id).concat([r]);
       if (file && file.files[0]) { save.textContent = '파일 올리는 중…'; await promoUpload(r.id, file.files[0]); }
@@ -526,7 +533,7 @@ function promoDetail(id) {
   const up = el('input', { type: 'file', style: 'display:none', onchange: async e => { const f = e.target.files[0]; if (!f) return; const note = prompt('무엇을 고쳤는지 한 줄로 적어 주세요 (비워도 돼요)', '') || ''; toast('올리는 중…'); try { await promoUpload(id, f, note); toast('올렸어요'); promoDetail(id); render(); } catch (er) { fail(er); } } });
   const txt = el('textarea', { rows: 2, placeholder: '의견 남기기 (예: 제목 글씨 더 크게)' });
   const body = el('div', null,
-    el('div', { style: 'display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:8px' }, el('span', null, promoCats(w).map(c => (PROMO_ICON[c] || '') + ' ' + c).join('  ')), promoBadge(w.state, w), el('span', { style: 'font-size:12.5px;font-weight:700;color:' + (w.owner ? '#1d4e89' : '#b42318') }, '👤 ' + (w.owner ? '담당 ' + w.owner : '담당자 없음')), w.due ? el('span', { class: 'muted', style: 'font-size:12.5px' }, '마감 ' + w.due) : null, el('span', { class: 'muted', style: 'font-size:12.5px' }, w.by + ' · ' + String(w.at || '').slice(0, 16))),
+    el('div', { style: 'display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:8px' }, el('span', null, promoCats(w).map(c => (PROMO_ICON[c] || '') + ' ' + c).join('  ')), promoBadge(w.state, w), el('span', { style: 'font-size:12.5px;font-weight:700;color:' + (w.owner ? '#1d4e89' : '#b42318') }, '👤 ' + (w.owner ? '담당 ' + w.owner : '담당자 없음')), promoDday(w) || (w.due ? el('span', { class: 'muted', style: 'font-size:12.5px' }, '마감 ' + w.due) : null), el('span', { class: 'muted', style: 'font-size:12.5px' }, w.by + ' · ' + String(w.at || '').slice(0, 16))),
     w.memo ? el('div', { style: 'white-space:pre-wrap;background:#f7f6f2;border-radius:8px;padding:10px;font-size:13.5px;margin-bottom:8px' }, w.memo) : null,
     safeLink(w.link) ? el('a', { class: 'btn', href: w.link, target: '_blank', rel: 'noopener', style: 'margin-bottom:10px;display:inline-block' }, '🔗 작업 링크 열기') : null,
     el('div', { style: 'display:flex;gap:6px;flex-wrap:wrap;margin:6px 0 10px' }, P.states.filter(s => promoCanOk(w) || s === '작업 중' || s === '원장 확인' || s === w.state).map(s => el('button', { class: 'btn' + (s === w.state ? ' pri' : ''), onclick: () => api('apiPromoSave', Object.assign({}, w, { state: s })).then(r => { Object.assign(w, r); promoDetail(id); render(); }).catch(fail) }, s === '원장 확인' ? '확인 요청' : s))),
@@ -539,6 +546,7 @@ function promoDetail(id) {
     (() => { const cs = promoCats(w), po = w.posts || {}, ready = w.state === '올리기' || w.state === '완료' || cs.some(c => po[c]);
       return el('div', { style: 'border:1px solid var(--line,#e5e1d8);border-radius:10px;padding:10px 12px;margin:4px 0 8px;background:' + (w.state === '올리기' ? '#f3f8fe' : '#fff') },
         el('div', { style: 'font-weight:700;margin-bottom:6px' }, '올리기 (' + cs.filter(c => po[c]).length + '/' + cs.length + ')'),
+        !cs.length ? el('div', { class: 'muted', style: 'font-size:12.5px' }, '아직 올릴 곳을 안 정했어요. 아래 "고치기"에서 인스타·블로그 등을 골라 주세요.') :
         ready ? cs.map(c => el('div', { style: 'display:flex;gap:8px;align-items:center;padding:6px 0;border-top:1px solid var(--line,#eee);flex-wrap:wrap' },
           el('span', { style: 'min-width:110px;font-weight:600' }, (PROMO_ICON[c] || '') + ' ' + c),
           po[c] ? el('span', { style: 'flex:1;font-size:12.5px;color:#1e7a3c' }, '✓ 올림 · ' + po[c].by + ' · ' + String(po[c].at || '').slice(5, 16), safeLink(po[c].url) ? el('a', { href: po[c].url, target: '_blank', rel: 'noopener', style: 'margin-left:6px' }, '게시물 보기') : null) : el('span', { class: 'muted', style: 'flex:1;font-size:12.5px' }, '아직 안 올림'),
@@ -570,7 +578,7 @@ function viewPromo() {
   const ow = S.promoOwner || '';
   if ((P.owners || []).length) wrap.appendChild(el('div', { style: 'display:flex;gap:6px;flex-wrap:wrap;margin:-6px 0 14px' }, [['', '담당 전체']].concat(P.owners.map(o => [o, '👤 ' + o])).concat([['-', '담당자 없음']]).map(([k, l]) => el('button', { class: 'chip' + (k === ow ? ' on' : ''), style: 'font-size:12px', onclick: () => { S.promoOwner = k; render(); } }, l))));
   const fs = { open: w => w.state !== '완료', check: w => w.state === '원장 확인', mine: w => w.state === '원장 확인' && promoAppr(w) === '원장', post: w => w.state === '올리기', done: w => w.state === '완료', every: () => true }[stf];
-  const list = P.works.filter(w => (cat === 'all' || promoCats(w).indexOf(cat) >= 0) && fs(w) && (!ow || (ow === '-' ? !w.owner : w.owner === ow))).sort((a, b) => ({ '원장 확인': 0, '올리기': 1 }[a.state] ?? 2) - ({ '원장 확인': 0, '올리기': 1 }[b.state] ?? 2) || String(b.up || b.at).localeCompare(String(a.up || a.at)));
+  const list = P.works.filter(w => (cat === 'all' || promoCats(w).indexOf(cat) >= 0) && fs(w) && (!ow || (ow === '-' ? !w.owner : w.owner === ow))).sort((a, b) => ({ '원장 확인': 0, '올리기': 1 }[a.state] ?? 2) - ({ '원장 확인': 0, '올리기': 1 }[b.state] ?? 2) || String(a.state === '완료' ? '9' : a.due || '8').localeCompare(String(b.state === '완료' ? '9' : b.due || '8')) || String(b.up || b.at).localeCompare(String(a.up || a.at)));
   if (!list.length) { wrap.appendChild(el('div', { class: 'muted', style: 'padding:24px;border:1px dashed #ccc;border-radius:12px;text-align:center' }, P.works.length ? '이 조건에 맞는 작업이 없어요.' : '아직 작업이 없어요. "+ 새 작업"으로 첫 작업을 만들어 보세요.')); return wrap; }
   wrap.appendChild(el('div', { style: 'display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:12px' }, list.map(w => {
     const fl = P.files.filter(f => f.work === w.id).sort((a, b) => String(b.at).localeCompare(String(a.at))), th = (fl.find(f => f.thumb) || {}).thumb, wc = P.comments.filter(c => c.work === w.id), nc = wc.length;
@@ -578,7 +586,7 @@ function viewPromo() {
     return el('div', { style: 'border:1px solid var(--line,#e5e1d8);border-radius:14px;overflow:hidden;background:#fff;cursor:pointer', onclick: () => promoDetail(w.id) },
       th ? el('img', { src: th, style: 'width:100%;aspect-ratio:4/3;object-fit:cover;display:block;background:#f2f0ea', alt: '' }) : el('div', { style: 'aspect-ratio:4/3;background:#f2f0ea;display:flex;align-items:center;justify-content:center;font-size:40px' }, PROMO_ICON[promoCats(w)[0]] || '📁'),
       el('div', { style: 'padding:10px 12px' }, el('div', { style: 'display:flex;gap:6px;align-items:center;justify-content:space-between' }, el('span', { style: 'font-size:13px;letter-spacing:1px' }, promoCats(w).map(c => el('span', { title: c + ((w.posts || {})[c] ? ' · 올림' : ''), style: 'opacity:' + ((w.posts || {})[c] || w.state !== '올리기' ? '1' : '.45') }, PROMO_ICON[c] || '·'))), promoBadge(w.state, w)),
-        el('div', { style: 'font-weight:700;margin-top:4px' }, w.title), needFix ? el('div', { style: 'margin-top:4px;font-size:12px;font-weight:700;color:#b42318;background:#fef3f2;border-radius:6px;padding:3px 7px;display:inline-block' }, '✏️ 수정 요청 · ' + lastC.text.replace(/^\[[^\]]*\]\s*/, '').slice(0, 18)) : null, el('div', { style: 'font-size:12.5px;margin-top:4px;font-weight:600;color:' + (w.owner ? '#1d4e89' : '#b42318') }, '👤 ' + (w.owner || '담당자 없음'), promoAppr(w) !== '원장' ? el('span', { style: 'font-weight:400;color:#6b675f;margin-left:6px' }, '🔑 ' + promoAppr(w) + ' 확인') : null), el('div', { class: 'muted', style: 'font-size:12px;margin-top:2px' }, (w.state === '올리기' || w.state === '완료' ? '올림 ' + promoCats(w).filter(c => (w.posts || {})[c]).length + '/' + promoCats(w).length + ' · ' : '') + '파일 ' + fl.length + ' · 의견 ' + nc + (w.due ? ' · 마감 ' + w.due.slice(5).replace('-', '/') : ''))));
+        el('div', { style: 'font-weight:700;margin-top:4px' }, w.title), promoDday(w) ? el('div', { style: 'margin-top:4px' }, promoDday(w)) : null, needFix ? el('div', { style: 'margin-top:4px;font-size:12px;font-weight:700;color:#b42318;background:#fef3f2;border-radius:6px;padding:3px 7px;display:inline-block' }, '✏️ 수정 요청 · ' + lastC.text.replace(/^\[[^\]]*\]\s*/, '').slice(0, 18)) : null, el('div', { style: 'font-size:12.5px;margin-top:4px;font-weight:600;color:' + (w.owner ? '#1d4e89' : '#b42318') }, '👤 ' + (w.owner || '담당자 없음'), promoAppr(w) !== '원장' ? el('span', { style: 'font-weight:400;color:#6b675f;margin-left:6px' }, '🔑 ' + promoAppr(w) + ' 확인') : null), el('div', { class: 'muted', style: 'font-size:12px;margin-top:2px' }, (w.state === '올리기' || w.state === '완료' ? '올림 ' + promoCats(w).filter(c => (w.posts || {})[c]).length + '/' + promoCats(w).length + ' · ' : '') + '파일 ' + fl.length + ' · 의견 ' + nc + '')));
   })));
   return wrap;
 }
