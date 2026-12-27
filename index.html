@@ -3387,13 +3387,21 @@ function showCheckLog(c) {
     rows.forEach(r => body.appendChild(el('div', { class: 'note' }, el('div', { class: 'm-meta' }, r['일시'] + ' · ' + r['처리자']), r['메모'] ? el('div', null, r['메모']) : null)));
   }).catch(fail);
 }
+// 담당자 3명 (김하나린 실장 · 박재연 매니저 · 원장) — 이름은 엔진(홍보 작업 담당자 목록)에서 받아와요
+function withStaffNames(cb) {
+  if (S.staffNames) return cb(S.staffNames);
+  if (S.promo && S.promo.owners) { S.staffNames = S.promo.owners; return cb(S.staffNames); }
+  api('apiPromoList').then(r => { S.promo = S.promo || r; S.staffNames = r.owners || []; cb(S.staffNames); }).catch(() => cb([]));
+}
 function editCheck(c) {
+  if (!S.staffNames) return withStaffNames(() => editCheck(c));
+  const names = S.staffNames.concat(c['담당'] && S.staffNames.indexOf(c['담당']) < 0 ? [c['담당']] : []);
   const f = {
     item: el('input', { type: 'text', value: c['항목'] || '', placeholder: '예: 드럼 튜닝' }),
     place: el('input', { type: 'text', value: c['장소'] || '', placeholder: '예: 3번방' }),
     days: el('input', { type: 'number', min: 1, value: c['주기일'] || 14 }),
     last: el('input', { type: 'date', value: c['마지막점검일'] || S.data.today }),
-    owner: el('input', { type: 'text', value: c['담당'] || '', placeholder: '담당자 (선택)' }),
+    owner: el('select', null, [el('option', { value: '' }, '담당자 고르기')].concat(names.map(n => el('option', { value: n, selected: n === c['담당'] ? 'selected' : null }, n)))),
     memo: el('input', { type: 'text', value: c['메모'] || '' }),
     on: el('input', { type: 'checkbox', checked: c['사용'] !== 'FALSE' }),
   };
