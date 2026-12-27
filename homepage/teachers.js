@@ -301,8 +301,7 @@ window.TEACHERS = [
 - 싱어게인4 17호 가수 4라운드 드럼 녹음 참여
 - 가수 LJ 밴드 마스터 및 드럼 세션 참여
 - "RAPPED (feat. NSW yoon)" 발매
-- "맡겨몸에 (with KimHan)" 발매
-- Instagram : @oomo_ope_`},
+- "맡겨몸에 (with KimHan)" 발매`},
 {cat:"piano midi", img:"na_seonae", name:"나선애", note:"(특강)", role:"Piano / Midi / Compose", body:`
 - 현) Monotree / Prosima music / Uniquemusic 소속
 ## 작/편곡 활동
