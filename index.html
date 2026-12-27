@@ -443,7 +443,9 @@ function teacherList() {
   return String(S.data.meta['강사목록'] || '').split(',').map(x => x.trim().replace(/\s*선생님$/, '')).filter(Boolean);
 }
 // 선생님 파트: 담당 수강생 과목 중 가장 많은 것 → 없으면 홈페이지 강사 분류
-const PARTS = ['보컬', '랩', '뮤지컬', '기타', '베이스', '드럼', '피아노', '미디/작곡', '시창청음', '화성학', '앙상블', '그 외'];
+const PARTS = ['보컬', '랩', '뮤지컬', '기타', '베이스', '드럼', '피아노', '미디/작곡', '시창청음', '화성학', '앙상블', '그 외', '특강'];
+// 특강 강사: 홈페이지 강사소개에 '(특강)'이 붙은 선생님, 또는 정보 시트 '강사파트'에 '특강'으로 적은 선생님
+function isSpecialT(name) { const h = (window.TEACHERS || []).find(t => sameT(String(t.name || '').replace(/\s*\(.*\)\s*$/, ''), name)); return !!(h && /특강/.test(h.note || '')) || teacherParts(name).indexOf('특강') >= 0; }
 const PARTS_ALWAYS = ['시창청음', '화성학', '앙상블'];   // 선생님이 없어도 칸은 보이게
 function partOfSubject(x) { x = String(x || ''); if (/보컬|노래/.test(x)) return '보컬'; if (/랩|힙합/.test(x)) return '랩'; if (/뮤지컬/.test(x)) return '뮤지컬'; if (/베이스/.test(x)) return '베이스'; if (/기타|일렉|어쿠스틱/.test(x)) return '기타'; if (/드럼/.test(x)) return '드럼'; if (/피아노|건반/.test(x)) return '피아노'; if (/미디|작곡|편곡/.test(x)) return '미디/작곡'; return ''; }
 function teacherPart(name) {
@@ -685,10 +687,10 @@ function showSection(sec, big, edit) {
     items.forEach(it => box.appendChild(card([it.photo ? showImg(it.photo, 'max-height:' + (big ? 460 : 300) + 'px') : null, el('div', { style: 'padding:14px' }, it.title ? el('div', { style: 'font-weight:700;font-size:' + (17 * fs) + 'px' }, it.title) : null, it.text ? el('div', { style: 'white-space:pre-wrap;margin-top:6px;font-size:' + (14.5 * fs) + 'px;line-height:1.7' }, it.text) : null, editBtn(it))], 'margin-bottom:12px')));
     if (!items.length && edit) box.appendChild(empty('학원 소개 글이나 대표 사진(외관·로비)을 추가해 보세요.'));
   } else if (sec === 'teachers') {
-    const T = (window.TEACHERS || []).map(t => Object.assign({}, t, { name: String(t.name || '').replace(/\s*\(.*\)\s*$/, ''), roleKo: String(t.cat || '').split(/\s+/).map(c => ROLE_KO[c] || c).join(' · ') || t.role }));
+    const T = (window.TEACHERS || []).map(t => Object.assign({}, t, { name: String(t.name || '').replace(/\s*\(.*\)\s*$/, ''), roleKo: (/특강/.test(t.note || '') ? '특강 · ' : '') + (String(t.cat || '').split(/\s+/).map(c => ROLE_KO[c] || c).join(' · ') || t.role) }));
     box.appendChild(h('선생님 소개', '사진을 누르면 경력이 보여요'));
-    const groups = {}; T.forEach(t => { const k = ROLE_KO[String(t.cat || '').split(/\s+/)[0]] || '그 외'; (groups[k] = groups[k] || []).push(t); });
-    Object.keys(groups).forEach(g => { box.appendChild(el('div', { style: 'font-weight:700;margin:14px 0 8px;font-size:' + (16 * fs) + 'px' }, g));
+    const groups = {}; T.forEach(t => { const k = /특강/.test(t.note || '') ? '특강 선생님' : (ROLE_KO[String(t.cat || '').split(/\s+/)[0]] || '그 외'); (groups[k] = groups[k] || []).push(t); });
+    Object.keys(groups).sort((a, b) => (a === '특강 선생님') - (b === '특강 선생님')).forEach(g => { box.appendChild(el('div', { style: 'font-weight:700;margin:14px 0 8px;font-size:' + (16 * fs) + 'px' }, g));
       box.appendChild(grid(big ? 180 : 130, groups[g].map(t => el('div', { style: 'cursor:pointer;text-align:center', onclick: () => showTeacher(t) },
         t.img ? el('img', { src: 'homepage/img/teachers/' + t.img + '.jpg', style: 'width:100%;aspect-ratio:1/1;object-fit:cover;border-radius:50%', alt: '' }) : el('div', { style: 'aspect-ratio:1/1;border-radius:50%;background:#eee' }),
         el('div', { style: 'font-weight:700;margin-top:6px;font-size:' + (15 * fs) + 'px' }, t.name), el('div', { class: 'muted', style: 'font-size:' + (12.5 * fs) + 'px' }, t.roleKo))))); });
@@ -797,6 +799,7 @@ function viewTeacherWeek() {
   const D = ['월', '화', '수', '목', '금', '토'];
   const find = n => S.tweek.find(x => sameT(x.name, n));
   const names = teacherList().slice(); S.tweek.forEach(x => { if (!names.some(n => sameT(n, x.name))) names.push(x.name); });
+  for (let i = names.length - 1; i >= 0; i--) if (isSpecialT(names[i])) names.splice(i, 1);   // 특강 강사는 고정 요일이 없어서 빼요
   wrap.appendChild(el('div', { class: 'muted', style: 'font-size:12.5px;margin-bottom:8px' }, '선생님 폴더의 시간표(고정 시간표)에서 레슨이 있는 요일이에요. 숫자는 그 요일 고정 레슨 칸 수, 아래 작은 글씨는 첫 레슨~마지막 레슨 시작 시간이에요. 학생 이름은 보이지 않아요.'));
   const tbl = el('table', { class: 'tweek' });
   tbl.appendChild(el('tr', null, el('th', null, '선생님'), D.map(d => el('th', null, d))));
@@ -818,7 +821,7 @@ function teacherParts(name) {
   try { const fix = JSON.parse((S.data.meta || {})['강사파트'] || '{}'); const k = Object.keys(fix).find(x => sameT(x, name)); if (k) return [].concat(fix[k]).filter(p => PARTS.indexOf(p) >= 0); } catch (e) {}
   return [];
 }
-function teacherPartsAll(name) { const ps = teacherParts(name); return ps.length ? ps : [teacherPart(name)]; }
+function teacherPartsAll(name) { if (isSpecialT(name)) return ['특강']; const ps = teacherParts(name); return ps.length ? ps : [teacherPart(name)]; }
 function teachersByPart(list) { const g = {}; list.forEach(n => teacherPartsAll(n).forEach(p => { (g[p] = g[p] || []).push(n); })); return PARTS.filter(p => g[p] || PARTS_ALWAYS.indexOf(p) >= 0).map(p => [p, g[p] || []]); }
 function sameT(a, b) { const f = x => String(x || '').replace(/\s+/g, '').replace(/선생님$|T$/, ''); return !!f(a) && f(a) === f(b); }
 function viewTeachers() {
