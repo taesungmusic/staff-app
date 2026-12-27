@@ -458,7 +458,8 @@ function teacherPart(name) {
 // 정보 시트 '강사파트'에 적은 선생님은 그 파트(여러 개 가능)로 보임
 /* ---------- 홍보 작업함 (원장·직원): 유튜브·인스타·블로그·카톡·포스터 작업을 같이 올리고 고치기 ---------- */
 const PROMO_ICON = { '유튜브': '▶️', '인스타': '📸', '블로그': '📝', '카카오톡': '💬', '카카오 채널': '📢', '학원 포스터': '🖼️' };
-const PROMO_STC = { '작업 중': ['#fff4d6', '#8a5a00'], '원장 확인': ['#fde2e1', '#b42318'], '완료': ['#dff3e4', '#1e7a3c'] };
+const PROMO_STC = { '작업 중': ['#fff4d6', '#8a5a00'], '원장 확인': ['#fde2e1', '#b42318'], '올리기': ['#e3eefc', '#1d4e89'], '완료': ['#dff3e4', '#1e7a3c'] };
+const promoCats = w => (w.cats && w.cats.length) ? w.cats : (w.cat ? [w.cat] : []);
 function promoThumb(f) { return new Promise(ok => { if (!/^image\//.test(f.type)) return ok(''); const img = new Image(); img.onload = () => { let w = img.width, h = img.height, m = 360; const k = Math.min(1, m / Math.max(w, h)); w = Math.round(w * k); h = Math.round(h * k); const cv = document.createElement('canvas'); cv.width = w; cv.height = h; cv.getContext('2d').drawImage(img, 0, 0, w, h); ok(cv.toDataURL('image/jpeg', 0.7)); }; img.onerror = () => ok(''); img.src = URL.createObjectURL(f); }); }
 function promoBadge(st) { const c = PROMO_STC[st] || PROMO_STC['작업 중']; return el('span', { style: 'background:' + c[0] + ';color:' + c[1] + ';border-radius:20px;padding:2px 9px;font-size:12px;font-weight:700;white-space:nowrap' }, st); }
 async function promoUpload(workId, file, note) {
@@ -478,9 +479,12 @@ function promoOpenFile(f) {
   }).catch(fail);
 }
 function promoEdit(w) {
-  w = w || { cat: S.promoCat && S.promoCat !== 'all' ? S.promoCat : '', state: '작업 중' };
+  w = w || { cats: S.promoCat && S.promoCat !== 'all' ? [S.promoCat] : [], state: '작업 중' };
   const P = S.promo;
-  const cat = el('select', null, [el('option', { value: '' }, '분류 고르기')].concat(P.cats.map(c => el('option', { value: c, selected: c === w.cat ? 'selected' : null }, (PROMO_ICON[c] || '') + ' ' + c))));
+  const picked = promoCats(w).slice();
+  const catBox = el('div', { style: 'display:flex;gap:6px;flex-wrap:wrap' });
+  const drawCats = () => { catBox.textContent = ''; P.cats.forEach(c => catBox.appendChild(el('button', { type: 'button', class: 'chip' + (picked.indexOf(c) >= 0 ? ' on' : ''), onclick: () => { const i = picked.indexOf(c); if (i >= 0) picked.splice(i, 1); else picked.push(c); drawCats(); } }, (picked.indexOf(c) >= 0 ? '✓ ' : '') + (PROMO_ICON[c] || '') + ' ' + c))); };
+  drawCats();
   const title = el('input', { value: w.title || '', placeholder: '예: 1월 신규생 모집 포스터' });
   const state = el('select', null, P.states.map(s => el('option', { value: s, selected: s === w.state ? 'selected' : null }, s)));
   const due = el('input', { type: 'date', value: w.due || '' });
@@ -489,13 +493,14 @@ function promoEdit(w) {
   const link = el('input', { value: w.link || '', placeholder: '캔바·미리캔버스·구글 문서·블로그 주소 (있으면)' });
   const memo = el('textarea', { rows: 4, placeholder: '할 일, 참고할 점' }, w.memo || '');
   const file = w.id ? null : el('input', { type: 'file' });
-  const body = el('div', null, el('label', null, '분류'), cat, el('label', null, '제목'), title, el('label', null, '담당자 (작업하는 사람)'), owner, el('div', { style: 'display:flex;gap:10px' }, el('div', { style: 'flex:1' }, el('label', null, '상태'), state), el('div', { style: 'flex:1' }, el('label', null, '마감일 (없어도 돼요)'), due)),
+  const body = el('div', null, el('label', null, '어디에 올릴 건가요? (여러 개 고를 수 있어요)'), catBox, el('label', null, '제목'), title, el('label', null, '담당자 (작업하는 사람)'), owner, el('div', { style: 'display:flex;gap:10px' }, el('div', { style: 'flex:1' }, el('label', null, '상태'), state), el('div', { style: 'flex:1' }, el('label', null, '마감일 (없어도 돼요)'), due)),
     el('label', null, '작업 링크'), link, el('label', null, '메모'), memo, file ? el('label', null, '첫 파일 (사진·문서, 없어도 돼요)') : null, file);
   const save = el('button', { class: 'btn pri', onclick: async () => {
     save.disabled = true; save.textContent = '저장 중…';
     try {
       if (!owner.value && !confirm('담당자를 고르지 않았어요. 그래도 저장할까요?')) { save.disabled = false; save.textContent = '저장'; return; }
-      const r = await api('apiPromoSave', { id: w.id, cat: cat.value, title: title.value, owner: owner.value, state: state.value, due: due.value, link: link.value.trim(), memo: memo.value });
+      if (!picked.length) { toast('어디에 올릴지 하나 이상 골라 주세요.', true); save.disabled = false; save.textContent = '저장'; return; }
+      const r = await api('apiPromoSave', { id: w.id, cats: P.cats.filter(c => picked.indexOf(c) >= 0), title: title.value, owner: owner.value, state: state.value, due: due.value, link: link.value.trim(), memo: memo.value });
       P.works = P.works.filter(x => x.id !== r.id).concat([r]);
       if (file && file.files[0]) { save.textContent = '파일 올리는 중…'; await promoUpload(r.id, file.files[0]); }
       closeModal(); toast('저장했어요'); render();
@@ -511,10 +516,19 @@ function promoDetail(id) {
   const up = el('input', { type: 'file', style: 'display:none', onchange: async e => { const f = e.target.files[0]; if (!f) return; const note = prompt('무엇을 고쳤는지 한 줄로 적어 주세요 (비워도 돼요)', '') || ''; toast('올리는 중…'); try { await promoUpload(id, f, note); toast('올렸어요'); promoDetail(id); render(); } catch (er) { fail(er); } } });
   const txt = el('textarea', { rows: 2, placeholder: '의견 남기기 (예: 제목 글씨 더 크게)' });
   const body = el('div', null,
-    el('div', { style: 'display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:8px' }, el('span', null, (PROMO_ICON[w.cat] || '') + ' ' + w.cat), promoBadge(w.state), el('span', { style: 'font-size:12.5px;font-weight:700;color:' + (w.owner ? '#1d4e89' : '#b42318') }, '👤 ' + (w.owner ? '담당 ' + w.owner : '담당자 없음')), w.due ? el('span', { class: 'muted', style: 'font-size:12.5px' }, '마감 ' + w.due) : null, el('span', { class: 'muted', style: 'font-size:12.5px' }, w.by + ' · ' + String(w.at || '').slice(0, 16))),
+    el('div', { style: 'display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:8px' }, el('span', null, promoCats(w).map(c => (PROMO_ICON[c] || '') + ' ' + c).join('  ')), promoBadge(w.state), el('span', { style: 'font-size:12.5px;font-weight:700;color:' + (w.owner ? '#1d4e89' : '#b42318') }, '👤 ' + (w.owner ? '담당 ' + w.owner : '담당자 없음')), w.due ? el('span', { class: 'muted', style: 'font-size:12.5px' }, '마감 ' + w.due) : null, el('span', { class: 'muted', style: 'font-size:12.5px' }, w.by + ' · ' + String(w.at || '').slice(0, 16))),
     w.memo ? el('div', { style: 'white-space:pre-wrap;background:#f7f6f2;border-radius:8px;padding:10px;font-size:13.5px;margin-bottom:8px' }, w.memo) : null,
     safeLink(w.link) ? el('a', { class: 'btn', href: w.link, target: '_blank', rel: 'noopener', style: 'margin-bottom:10px;display:inline-block' }, '🔗 작업 링크 열기') : null,
     el('div', { style: 'display:flex;gap:6px;flex-wrap:wrap;margin:6px 0 10px' }, P.states.map(s => el('button', { class: 'btn' + (s === w.state ? ' pri' : ''), onclick: () => api('apiPromoSave', Object.assign({}, w, { state: s })).then(r => { Object.assign(w, r); promoDetail(id); render(); }).catch(fail) }, s))),
+    (() => { const cs = promoCats(w), po = w.posts || {}, ready = w.state === '올리기' || w.state === '완료' || cs.some(c => po[c]);
+      return el('div', { style: 'border:1px solid var(--line,#e5e1d8);border-radius:10px;padding:10px 12px;margin:4px 0 8px;background:' + (w.state === '올리기' ? '#f3f8fe' : '#fff') },
+        el('div', { style: 'font-weight:700;margin-bottom:6px' }, '올리기 (' + cs.filter(c => po[c]).length + '/' + cs.length + ')'),
+        ready ? cs.map(c => el('div', { style: 'display:flex;gap:8px;align-items:center;padding:6px 0;border-top:1px solid var(--line,#eee);flex-wrap:wrap' },
+          el('span', { style: 'min-width:110px;font-weight:600' }, (PROMO_ICON[c] || '') + ' ' + c),
+          po[c] ? el('span', { style: 'flex:1;font-size:12.5px;color:#1e7a3c' }, '✓ 올림 · ' + po[c].by + ' · ' + String(po[c].at || '').slice(5, 16), safeLink(po[c].url) ? el('a', { href: po[c].url, target: '_blank', rel: 'noopener', style: 'margin-left:6px' }, '게시물 보기') : null) : el('span', { class: 'muted', style: 'flex:1;font-size:12.5px' }, '아직 안 올림'),
+          po[c] ? el('button', { class: 'btn', style: 'font-size:12px', onclick: () => { if (!confirm(c + ' 올림 표시를 취소할까요?')) return; api('apiPromoPost', id, c, false, '').then(r => { Object.assign(w, r); promoDetail(id); render(); }).catch(fail); } }, '취소')
+            : el('button', { class: 'btn pri', style: 'font-size:12px', onclick: () => { const u = prompt(c + '에 올렸나요? 게시물 주소가 있으면 붙여 넣어 주세요 (없으면 비워 두세요)', ''); if (u === null) return; api('apiPromoPost', id, c, true, u.trim()).then(r => { Object.assign(w, r); promoDetail(id); render(); toast(r.state === '완료' ? '모두 올렸어요. 완료!' : '올림으로 표시했어요'); }).catch(fail); } }, '올렸어요')))
+          : el('div', { class: 'muted', style: 'font-size:12.5px' }, '원장님이 확인하고 "올리기"로 바꾸면, 여기서 ' + cs.join('·') + '에 올린 걸 하나씩 체크해요.')); })(),
     el('div', { style: 'font-weight:700;margin:12px 0 6px' }, '파일 (' + files.length + ')', el('button', { class: 'btn', style: 'margin-left:8px', onclick: () => up.click() }, '+ 새 버전 올리기'), up),
     files.length ? el('div', { style: 'display:flex;flex-direction:column;gap:8px' }, files.map((f, i) => el('div', { style: 'display:flex;gap:10px;align-items:center;border:1px solid var(--line,#eee);border-radius:10px;padding:8px;cursor:pointer', onclick: () => promoOpenFile(f) },
       f.thumb ? el('img', { src: f.thumb, style: 'width:64px;height:64px;object-fit:cover;border-radius:6px', alt: '' }) : el('div', { style: 'width:64px;height:64px;border-radius:6px;background:#eee;display:flex;align-items:center;justify-content:center;font-size:22px' }, f.kind === 'pdf' ? '📄' : f.kind === 'video' ? '🎬' : '📎'),
@@ -533,20 +547,20 @@ function viewPromo() {
     S.data.me.role === '원장' ? el('button', { class: 'btn', onclick: () => api('apiPromoFolder').then(u => window.open(u, '_blank')).catch(fail) }, '드라이브 폴더') : null,
     el('button', { class: 'btn pri', onclick: () => promoEdit() }, '+ 새 작업')));
   wrap.appendChild(el('div', { class: 'muted', style: 'font-size:12.5px;margin-bottom:10px' }, '포스터·블로그 글 등을 여기 올리고 의견을 주고받아요. 고친 파일은 "새 버전 올리기"로 올리면 예전 것도 남아요.'));
-  const cnt = c => P.works.filter(w => (c === 'all' || w.cat === c) && w.state !== '완료').length;
+  const cnt = c => P.works.filter(w => (c === 'all' || promoCats(w).indexOf(c) >= 0) && w.state !== '완료').length;
   wrap.appendChild(el('div', { style: 'display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px' }, [['all', '전체']].concat(P.cats.map(c => [c, (PROMO_ICON[c] || '') + ' ' + c])).map(([k, l]) => el('button', { class: 'chip' + (k === cat ? ' on' : ''), onclick: () => { S.promoCat = k; render(); } }, l, cnt(k) ? el('span', { style: 'opacity:.6' }, cnt(k)) : null))));
-  wrap.appendChild(el('div', { style: 'display:flex;gap:6px;flex-wrap:wrap;margin-bottom:14px' }, [['open', '진행 중'], ['check', '원장 확인 필요'], ['done', '완료'], ['every', '전체']].map(([k, l]) => el('button', { class: 'chip' + (k === stf ? ' on' : ''), style: 'font-size:12px', onclick: () => { S.promoSt = k; render(); } }, l))));
+  wrap.appendChild(el('div', { style: 'display:flex;gap:6px;flex-wrap:wrap;margin-bottom:14px' }, [['open', '진행 중'], ['check', '원장 확인 필요'], ['post', '올리기 대기'], ['done', '완료'], ['every', '전체']].map(([k, l]) => el('button', { class: 'chip' + (k === stf ? ' on' : ''), style: 'font-size:12px', onclick: () => { S.promoSt = k; render(); } }, l))));
   const ow = S.promoOwner || '';
   if ((P.owners || []).length) wrap.appendChild(el('div', { style: 'display:flex;gap:6px;flex-wrap:wrap;margin:-6px 0 14px' }, [['', '담당 전체']].concat(P.owners.map(o => [o, '👤 ' + o])).concat([['-', '담당자 없음']]).map(([k, l]) => el('button', { class: 'chip' + (k === ow ? ' on' : ''), style: 'font-size:12px', onclick: () => { S.promoOwner = k; render(); } }, l))));
-  const fs = { open: w => w.state !== '완료', check: w => w.state === '원장 확인', done: w => w.state === '완료', every: () => true }[stf];
-  const list = P.works.filter(w => (cat === 'all' || w.cat === cat) && fs(w) && (!ow || (ow === '-' ? !w.owner : w.owner === ow))).sort((a, b) => (a.state === '원장 확인' ? 0 : 1) - (b.state === '원장 확인' ? 0 : 1) || String(b.up || b.at).localeCompare(String(a.up || a.at)));
+  const fs = { open: w => w.state !== '완료', check: w => w.state === '원장 확인', post: w => w.state === '올리기', done: w => w.state === '완료', every: () => true }[stf];
+  const list = P.works.filter(w => (cat === 'all' || promoCats(w).indexOf(cat) >= 0) && fs(w) && (!ow || (ow === '-' ? !w.owner : w.owner === ow))).sort((a, b) => ({ '원장 확인': 0, '올리기': 1 }[a.state] ?? 2) - ({ '원장 확인': 0, '올리기': 1 }[b.state] ?? 2) || String(b.up || b.at).localeCompare(String(a.up || a.at)));
   if (!list.length) { wrap.appendChild(el('div', { class: 'muted', style: 'padding:24px;border:1px dashed #ccc;border-radius:12px;text-align:center' }, P.works.length ? '이 조건에 맞는 작업이 없어요.' : '아직 작업이 없어요. "+ 새 작업"으로 첫 작업을 만들어 보세요.')); return wrap; }
   wrap.appendChild(el('div', { style: 'display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:12px' }, list.map(w => {
     const fl = P.files.filter(f => f.work === w.id).sort((a, b) => String(b.at).localeCompare(String(a.at))), th = (fl.find(f => f.thumb) || {}).thumb, nc = P.comments.filter(c => c.work === w.id).length;
     return el('div', { style: 'border:1px solid var(--line,#e5e1d8);border-radius:14px;overflow:hidden;background:#fff;cursor:pointer', onclick: () => promoDetail(w.id) },
-      th ? el('img', { src: th, style: 'width:100%;aspect-ratio:4/3;object-fit:cover;display:block;background:#f2f0ea', alt: '' }) : el('div', { style: 'aspect-ratio:4/3;background:#f2f0ea;display:flex;align-items:center;justify-content:center;font-size:40px' }, PROMO_ICON[w.cat] || '📁'),
-      el('div', { style: 'padding:10px 12px' }, el('div', { style: 'display:flex;gap:6px;align-items:center;justify-content:space-between' }, el('span', { class: 'muted', style: 'font-size:12px' }, w.cat), promoBadge(w.state)),
-        el('div', { style: 'font-weight:700;margin-top:4px' }, w.title), el('div', { style: 'font-size:12.5px;margin-top:4px;font-weight:600;color:' + (w.owner ? '#1d4e89' : '#b42318') }, '👤 ' + (w.owner || '담당자 없음')), el('div', { class: 'muted', style: 'font-size:12px;margin-top:2px' }, '파일 ' + fl.length + ' · 의견 ' + nc + (w.due ? ' · 마감 ' + w.due.slice(5).replace('-', '/') : ''))));
+      th ? el('img', { src: th, style: 'width:100%;aspect-ratio:4/3;object-fit:cover;display:block;background:#f2f0ea', alt: '' }) : el('div', { style: 'aspect-ratio:4/3;background:#f2f0ea;display:flex;align-items:center;justify-content:center;font-size:40px' }, PROMO_ICON[promoCats(w)[0]] || '📁'),
+      el('div', { style: 'padding:10px 12px' }, el('div', { style: 'display:flex;gap:6px;align-items:center;justify-content:space-between' }, el('span', { style: 'font-size:13px;letter-spacing:1px' }, promoCats(w).map(c => el('span', { title: c + ((w.posts || {})[c] ? ' · 올림' : ''), style: 'opacity:' + ((w.posts || {})[c] || w.state !== '올리기' ? '1' : '.45') }, PROMO_ICON[c] || '·'))), promoBadge(w.state)),
+        el('div', { style: 'font-weight:700;margin-top:4px' }, w.title), el('div', { style: 'font-size:12.5px;margin-top:4px;font-weight:600;color:' + (w.owner ? '#1d4e89' : '#b42318') }, '👤 ' + (w.owner || '담당자 없음')), el('div', { class: 'muted', style: 'font-size:12px;margin-top:2px' }, (w.state === '올리기' || w.state === '완료' ? '올림 ' + promoCats(w).filter(c => (w.posts || {})[c]).length + '/' + promoCats(w).length + ' · ' : '') + '파일 ' + fl.length + ' · 의견 ' + nc + (w.due ? ' · 마감 ' + w.due.slice(5).replace('-', '/') : ''))));
   })));
   return wrap;
 }
@@ -2568,7 +2582,7 @@ function roomBox(name) {
   return box;
 }
 const MOCK_PH = {};
-let MOCK_PROMO = { owners: ['실장', '매니저', '원장'], cats: ['유튜브', '인스타', '블로그', '카카오톡', '카카오 채널', '학원 포스터'], states: ['작업 중', '원장 확인', '완료'], works: [{ id: 'w1', cat: '학원 포스터', title: '1월 신규생 모집 포스터', owner: '매니저', state: '원장 확인', link: 'https://www.canva.com/', memo: '복도·데스크용 A3', due: '2027-01-05', by: '공용 직원', at: '2026-12-26 15:00', up: '2026-12-26 18:00' }, { id: 'w2', cat: '블로그', title: '겨울방학 특강 안내 글', state: '작업 중', link: '', memo: '', due: '', by: '원장', at: '2026-12-27 09:00' }], files: [], comments: [{ id: 'c1', work: 'w1', text: '전화번호 글씨 조금 더 크게 해 주세요', by: '원장', at: '2026-12-26 19:00' }] };
+let MOCK_PROMO = { owners: ['실장', '매니저', '원장'], cats: ['유튜브', '인스타', '블로그', '카카오톡', '카카오 채널', '학원 포스터'], states: ['작업 중', '원장 확인', '올리기', '완료'], works: [{ id: 'w1', cats: ['인스타', '카카오 채널', '카카오톡'], title: '1월 신규생 모집 포스터', owner: '매니저', state: '원장 확인', link: 'https://www.canva.com/', memo: '복도·데스크용 A3', due: '2027-01-05', by: '공용 직원', at: '2026-12-26 15:00', up: '2026-12-26 18:00' }, { id: 'w2', cats: ['블로그'], title: '겨울방학 특강 안내 글', state: '작업 중', link: '', memo: '', due: '', by: '원장', at: '2026-12-27 09:00' }], files: [], comments: [{ id: 'c1', work: 'w1', text: '전화번호 글씨 조금 더 크게 해 주세요', by: '원장', at: '2026-12-26 19:00' }] };
 let MOCK_SHOW = [{ id: 's1', sec: 'history', year: '2025', title: '정기 공연 "태성 라이브"', text: '수강생 20팀이 무대에 섰어요', order: 0, photo: 'p1' }, { id: 's2', sec: 'results', year: '2026', title: '서울예대 실용음악과', text: '보컬 1명 합격', order: 0, photo: '' }];
 let MOCK_ROOM = null, MOCK_MEMO = null, MOCK_LCHG = null, MOCK_LB = null, MOCK_SR = null, MOCK_VAC = null;
 function roomBookForm(name, d, ti, ri, c) {
@@ -4053,6 +4067,7 @@ const Mock = {
   apiShowList() { return MOCK_SHOW; },
   apiPromoList() { return MOCK_PROMO; },
   apiPromoSave(o) { const r = Object.assign({}, MOCK_PROMO.works.find(x => x.id === o.id) || { id: 'w' + Date.now(), by: '원장', at: '2026-12-27 10:30' }, o, { up: '2026-12-27 10:31' }); MOCK_PROMO.works = MOCK_PROMO.works.filter(x => x.id !== r.id).concat([r]); return r; },
+  apiPromoPost(id, c, done, url) { const w = MOCK_PROMO.works.find(x => x.id === id); w.posts = w.posts || {}; if (done) w.posts[c] = { by: '원장', at: '2026-12-27 10:40', url }; else delete w.posts[c]; const all = w.cats.every(k => w.posts[k]); if (all) w.state = '완료'; else if (w.state === '완료') w.state = '올리기'; return Object.assign({}, w); },
   apiPromoDelete(id) { MOCK_PROMO.works = MOCK_PROMO.works.filter(x => x.id !== id); return true; },
   apiPromoUpload(w, f) { return { id: 'f' + Date.now(), work: w, name: f.name, kind: /image/.test(f.mime) ? 'image' : 'file', thumb: f.thumb, note: f.note, by: '원장', at: '2026-12-27 10:32' }; },
   apiPromoFile() { return { name: 'x.svg', mime: 'image/svg+xml', data: MOCK_QR.split(',')[1] }; },
