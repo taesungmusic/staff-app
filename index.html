@@ -427,7 +427,7 @@ function render() {
   if (S.data && S.data.kind === 'student') return renderStudent();
   renderNav();
   const m = $('main'); m.textContent = '';
-  const v = { ownerhome: viewOwnerHome, memos: viewMemos, studentedit: viewStudentEdit, teacheredit: viewTeacherEdit,
+  const v = { ownerhome: viewOwnerHome, bizcard: viewBizCard, memos: viewMemos, studentedit: viewStudentEdit, teacheredit: viewTeacherEdit,
     spreview: viewStudentPreview,
     tpreview: () => viewPlaceholder('강사 화면', '강사 목록에 선생님을 넣으면 여기에 선생님별 화면이 나와요.', ['원장 → 강사 목록에서 선생님 추가']),
     formedit: viewFormEdit, consult: viewConsult, reports: viewReports, lchg: viewLchg, onboard: viewOnboard, pay: viewPay, practice: viewPractice, vac: viewVac, search: viewSearch, stats: viewStats, coupons: viewCoupons, ensemble: viewEnsemble, tlogs: viewTlogs, tweek: viewTeacherWeek, tpay: viewTPay, showcase: viewShowcase, tpart: () => el('div', { class: 'panel' }, el('h2', null, (S.tpart || '파트')), el('div', { class: 'muted' }, '아직 이 파트에 넣은 선생님이 없어요. 넣고 싶은 선생님을 알려 주시면 추가해 드려요.')), today: viewToday, chat: () => chatPanel(true), exam: viewExam, calendar: viewCalendar, links: viewLinks, templates: viewTemplates, tasks: viewTasks, checks: viewChecks, students: viewStudents, settings: viewSettings }[S.view] || viewToday;
@@ -801,7 +801,7 @@ function renderNav() {
     if (!S.tFirst) { S.tFirst = true; if (S.view === 'today') S.view = 't:' + S.data.me.teacher; }
   }
   // 원장만: 위쪽 큰 묶음(원장·직원·강사·수강생). 직원·강사는 자기 메뉴만 보임
-  const GROUPS = { owner: ['원장', [['ownerhome', '원장 공간'], ['tpay', '강사 급여'], ['memos', '메모'], ['formedit', '가입 신청서'], ['studentedit', '수강생 화면'], ['teacheredit', '강사 목록'], ['templates', '안내문구'], ['links', '바로가기'], ['settings', '설정']]], staff: ['학원', staffTabs],
+  const GROUPS = { owner: ['원장', [['ownerhome', '원장 공간'], ['tpay', '강사 급여'], ['memos', '메모'], ['formedit', '가입 신청서'], ['studentedit', '수강생 화면'], ['teacheredit', '강사 목록'], ['templates', '안내문구'], ['links', '바로가기'], ['bizcard', '명함 큐알'], ['settings', '설정']]], staff: ['학원', staffTabs],
     teacher: ['강사', [['tlogs', '근태 기록'], ['tweek', '출강요일표'], ['tpart', '파트']].concat(teacherList().length ? teacherList().map(n => ['t:' + n, n + ' 선생님']) : [['tpreview', '강사 화면']])], student: ['수강생', [['spreview', '수강생 화면 미리보기']]] };
   const rb = $('rolebar'); rb.textContent = '';
   const sb = $('subbar'); sb.textContent = ''; sb.style.display = 'none';
@@ -1656,6 +1656,25 @@ function viewStudentPreview() {
   if (narrow() && (S.spv.sel || S.spv.tab === 'apply')) return el('div', null, el('button', { class: 'btn ghost', style: 'margin-bottom:10px', onclick: () => { S.spv.sel = null; S.spv.data = null; if (S.spv.tab === 'apply') S.spv.tab = 'mylesson'; render(); toTop(); } }, '← 학생 고르기'), right);
   return el('div', { class: 'split' }, left, right);
 }
+/* ---------- 명함 큐알 (원장) ---------- */
+const CARD_URL = 'https://taesungmusic.github.io/staff-app/card/';
+function viewBizCard() {
+  const k = S.cardK || 'black', pic = (s, alt) => el('img', { src: 'card/card-' + k + '-' + s + '.png', alt, style: 'width:100%;display:block;aspect-ratio:9/5;border-radius:4px;box-shadow:0 2px 10px rgba(0,0,0,.18)' });
+  const dl = (href, name, label, cls) => el('a', { class: 'btn' + (cls || ''), href, download: name }, label);
+  return el('div', { class: 'stack' },
+    el('div', { class: 'panel' }, el('h2', null, '명함 디자인'),
+      el('div', { class: 'chips' }, [['black', '검정 앞면'], ['white', '흰색 앞면']].map(([v, l]) => el('button', { class: 'chip' + (v === k ? ' on' : ''), onclick: () => { S.cardK = v; render(); } }, l))),
+      el('div', { style: 'display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:18px;max-width:860px;background:#e9e7e1;padding:18px;border-radius:10px' }, pic('front', '명함 앞면'), pic('back', '명함 뒷면')),
+      el('div', { style: 'display:flex;gap:8px;flex-wrap:wrap;margin-top:14px' }, dl('card/card-' + k + '.pdf', '태성 명함 ' + (k === 'black' ? '검정' : '흰색') + '.pdf', '인쇄용 PDF 받기', ' pri')),
+      el('div', { class: 'muted', style: 'margin-top:8px' }, '완성 크기 90×50mm, 사방 여백 1mm 포함. 인쇄소에 맡기기 전에 QR 주소를 확정해 주세요. 인쇄한 QR은 바꿀 수 없어요.')),
+    el('div', { class: 'panel' }, el('h2', null, 'QR과 학원 안내 페이지'),
+      el('div', { style: 'display:flex;gap:18px;flex-wrap:wrap;align-items:center' }, el('img', { src: 'card/qr.png', alt: '학원 안내 QR', style: 'width:160px;height:160px;border:1px solid var(--line);border-radius:8px' }),
+        el('div', { style: 'flex:1;min-width:220px' }, el('div', null, 'QR을 찍으면 처음 오신 분을 위한 학원 안내가 열려요.'),
+          el('div', { class: 'muted', style: 'margin:6px 0 12px;word-break:break-all' }, CARD_URL),
+          el('div', { style: 'display:flex;gap:8px;flex-wrap:wrap' }, el('a', { class: 'btn pri', href: 'card/', target: '_blank', rel: 'noopener' }, '안내 페이지 열기'), dl('card/qr.png', '태성 안내 QR.png', 'QR 그림 받기'),
+            el('button', { class: 'btn', onclick: () => navigator.clipboard.writeText(CARD_URL).then(() => toast('주소를 복사했어요')).catch(() => toast('복사하지 못했어요. 주소를 길게 눌러 복사해 주세요.', true)) }, '주소 복사')))),
+      el('div', { class: 'muted', style: 'margin-top:12px' }, '선생님 소개, 자주 묻는 질문, 시설 사진, 합격 실적은 홈페이지 관리자에서 고치면 안내 페이지도 같이 바뀌어요.')));
+}
 function viewOwnerHome() {
   const card = (view, title, desc) => el('div', { class: 'panel', style: 'cursor:pointer', onclick: () => { S.view = view; render(); } },
     el('h2', { style: 'font-size:16px' }, title), el('div', { class: 'muted', style: 'font-size:13px' }, desc));
@@ -1668,6 +1687,7 @@ function viewOwnerHome() {
       card('teacheredit', '강사 목록', '강사 묶음에 보일 선생님 추가·빼기'),
       card('templates', '안내문구', '안내 보내기에 쓰는 문구 (수강료 안내, 마감 임박 안내 등)'),
       card('links', '바로가기', '결제선생, 구글 시트 등 자주 가는 사이트'),
+      card('bizcard', '명함 큐알', '명함 디자인 2가지, 인쇄용 파일, QR을 찍으면 나오는 학원 안내 페이지'),
       card('spreview', '수강생 화면 미리보기', '학생을 골라 그 학생이 보는 화면을 그대로 확인 (가입 신청서 화면도)'),
       card('settings', '설정', '사용자(직원·선생님·수강생) 등록과 역할, 시트 점검 결과')),
     el('div', { class: 'muted', style: 'font-size:12.5px;margin-top:16px' }, '레슨확인서 안내문(필독 공지)과 학원 전화번호는 구글 드라이브 "레슨확인서 원본"에서 고치면 앱에도 바뀌어요.'));
