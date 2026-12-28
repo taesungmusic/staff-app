@@ -430,7 +430,7 @@ function render() {
   const v = { ownerhome: viewOwnerHome, bizcard: viewBizCard, instaad: viewInstaAd, memos: viewMemos, studentedit: viewStudentEdit, teacheredit: viewTeacherEdit,
     spreview: viewStudentPreview,
     tpreview: () => viewPlaceholder('강사 화면', '강사 목록에 선생님을 넣으면 여기에 선생님별 화면이 나와요.', ['원장 → 강사 목록에서 선생님 추가']),
-    formedit: viewFormEdit, consult: viewConsult, reports: viewReports, lchg: viewLchg, onboard: viewOnboard, pay: viewPay, practice: viewPractice, vac: viewVac, search: viewSearch, stats: viewStats, coupons: viewCoupons, ensemble: viewEnsemble, tlogs: viewTlogs, tweek: viewTeacherWeek, tpay: viewTPay, showcase: viewShowcase, promo: viewPromo, tpart: () => el('div', { class: 'panel' }, el('h2', null, (S.tpart || '파트')), el('div', { class: 'muted' }, '아직 이 파트에 넣은 선생님이 없어요. 넣고 싶은 선생님을 알려 주시면 추가해 드려요.')), today: viewToday, chat: () => chatPanel(true), exam: viewExam, calendar: viewCalendar, links: viewLinks, templates: viewTemplates, tasks: viewTasks, checks: viewChecks, students: viewStudents, settings: viewSettings }[S.view] || viewToday;
+    formedit: viewFormEdit, consult: viewConsult, reports: viewReports, lchg: viewLchg, onboard: viewOnboard, pay: viewPay, practice: viewPractice, vac: viewVac, search: viewSearch, stats: viewStats, coupons: viewCoupons, ensemble: viewEnsemble, tlogs: viewTlogs, tweek: viewTeacherWeek, tpay: viewTPay, calc: viewCalc, showcase: viewShowcase, promo: viewPromo, tpart: () => el('div', { class: 'panel' }, el('h2', null, (S.tpart || '파트')), el('div', { class: 'muted' }, '아직 이 파트에 넣은 선생님이 없어요. 넣고 싶은 선생님을 알려 주시면 추가해 드려요.')), today: viewToday, chat: () => chatPanel(true), exam: viewExam, calendar: viewCalendar, links: viewLinks, templates: viewTemplates, tasks: viewTasks, checks: viewChecks, students: viewStudents, settings: viewSettings }[S.view] || viewToday;
   if (String(S.view).indexOf('t:') === 0) { m.appendChild(viewTeacher(S.view.slice(2))); return; }
   if (S.view === 'teachers') { m.appendChild(viewTeachers()); return; }
   m.appendChild(v());
@@ -750,6 +750,134 @@ function viewShowcase() {
   return wrap;
 }
 /* 강사 급여 한눈에 (원장만) — 각 선생님 급여내역서에서 고른 달 금액만 모음 */
+function viewCalc() {
+  const wrap = el('div', { class: 'panel' });
+  if (S.data.me.role !== '원장') { wrap.appendChild(el('div', { class: 'muted' }, '원장님만 볼 수 있어요.')); return wrap; }
+  S.calc = S.calc || { tab: 'basic', v: {} };
+  const C = S.calc, V = C.v;
+  const won = n => (isFinite(n) ? Math.round(n) : 0).toLocaleString('ko-KR') + '원';
+  const num = s => { const n = parseFloat(String(s == null ? '' : s).replace(/[^0-9.\-]/g, '')); return isFinite(n) ? n : 0; };
+  wrap.appendChild(el('h2', null, '계산기', el('span', { class: 'muted', style: 'font-size:13px;font-weight:400;margin-left:8px' }, '원장님만 보여요 · 숫자는 저장되지 않아요')));
+  const tabs = [['basic', '🧮 일반'], ['fee', '💳 수강료'], ['pay', '👩‍🏫 강사 급여'], ['tax', '🧾 부가세·수수료']];
+  wrap.appendChild(el('div', { style: 'display:flex;gap:6px;flex-wrap:wrap;margin-bottom:14px' }, tabs.map(([k, t]) => el('button', { class: 'btn' + (C.tab === k ? ' primary' : ''), onclick: () => { C.tab = k; render(); } }, t))));
+  const box = el('div', { style: 'max-width:520px' });
+  wrap.appendChild(box);
+  const out = el('div', { style: 'margin-top:14px;border:1px solid var(--line,#e5e1d8);border-radius:12px;padding:12px 14px;background:#f7f9fc' });
+  const line = (label, val, strong) => el('div', { style: 'display:flex;justify-content:space-between;gap:10px;padding:5px 0;' + (strong ? 'font-size:18px;font-weight:700;border-top:1px solid var(--line,#e5e1d8);margin-top:4px;padding-top:9px' : '') }, el('span', { class: strong ? '' : 'muted' }, label), el('span', { style: 'white-space:nowrap' }, val));
+  const field = (key, label, def, opt) => {
+    opt = opt || {};
+    if (V[key] == null) V[key] = def;
+    const inp = opt.options
+      ? el('select', { onchange: e => { V[key] = e.target.value; upd(); }, style: 'width:100%' }, opt.options.map(o => el('option', { value: o[0], selected: String(V[key]) === String(o[0]) ? 'selected' : null }, o[1])))
+      : el('input', { type: 'text', inputmode: 'decimal', value: V[key], style: 'width:100%', oninput: e => { V[key] = e.target.value; upd(); } });
+    return el('label', { style: 'display:block;margin-bottom:10px' }, el('div', { style: 'font-size:13px;margin-bottom:4px' }, label, opt.unit ? el('span', { class: 'muted' }, ' (' + opt.unit + ')') : null), inp);
+  };
+  const rc = (...xs) => out.replaceChildren(...xs.filter(Boolean));
+  let upd = () => {};
+  if (C.tab === 'basic') {
+    if (C.expr == null) C.expr = '';
+    const disp = el('div', { style: 'font-size:28px;font-weight:700;text-align:right;padding:14px;border:1px solid var(--line,#e5e1d8);border-radius:12px;min-height:44px;word-break:break-all;background:#fff' });
+    const sub = el('div', { class: 'muted', style: 'text-align:right;min-height:18px;font-size:13px;margin:4px 2px 10px' });
+    const show = n => { const r = Math.round(n * 1e8) / 1e8; return r.toLocaleString('ko-KR', { maximumFractionDigits: 8 }); };
+    const calc = s => { const t = s.replace(/×/g, '*').replace(/÷/g, '/').replace(/[+\-*/.]+$/, ''); if (!t || !/^[0-9+\-*/.() ]+$/.test(t)) return null; try { const r = Function('"use strict";return (' + t + ')')(); return isFinite(r) ? r : null; } catch (e) { return null; } };
+    const fmtExpr = s => s.replace(/\d+(\.\d*)?/g, m => { const [a, b] = m.split('.'); return (+a).toLocaleString('ko-KR') + (b != null ? '.' + b : ''); });
+    const paint = () => { disp.textContent = C.expr ? fmtExpr(C.expr) : '0'; const r = calc(C.expr); sub.textContent = r != null && /[+\-×÷]/.test(C.expr.replace(/^-/, '')) ? '= ' + show(r) : ''; };
+    const press = k => {
+      if (k === 'C') C.expr = '';
+      else if (k === '⌫') C.expr = C.expr.slice(0, -1);
+      else if (k === '=') { const r = calc(C.expr); if (r != null) C.expr = String(Math.round(r * 1e8) / 1e8); }
+      else if (k === '%') { const m = C.expr.match(/(\d+\.?\d*)$/); if (m) { const pre = C.expr.slice(0, -m[1].length); const op = pre.slice(-1); const base = calc(pre.slice(0, -1)); const p = +m[1] / 100; C.expr = pre + String((op === '+' || op === '-') && base != null ? Math.round(base * p * 1e8) / 1e8 : p); } }
+      else if ('+-×÷'.includes(k)) { if (!C.expr && k !== '-') return; C.expr = C.expr.replace(/[+\-×÷]$/, '') + k; }
+      else if (k === '.') { const last = C.expr.split(/[+\-×÷]/).pop(); if (!last.includes('.')) C.expr += last ? '.' : '0.'; }
+      else C.expr += k;
+      paint();
+    };
+    const keys = ['C', '⌫', '%', '÷', '7', '8', '9', '×', '4', '5', '6', '-', '1', '2', '3', '+', '00', '0', '.', '='];
+    box.append(disp, sub, el('div', { style: 'display:grid;grid-template-columns:repeat(4,1fr);gap:8px' }, keys.map(k => el('button', { class: 'btn' + (k === '=' ? ' primary' : ''), style: 'font-size:20px;padding:14px 0;' + ('+-×÷%'.includes(k) ? 'background:#eef4fb;' : '') + (k === 'C' ? 'color:#c0392b;' : ''), onclick: () => press(k) }, k))));
+    box.appendChild(el('div', { class: 'muted', style: 'font-size:12px;margin-top:8px' }, '키보드로도 입력돼요. 예) 180000 + 10% → 198,000'));
+    paint();
+    if (!C.keyBound) { C.keyBound = true; document.addEventListener('keydown', e => { if (S.view !== 'calc' || !S.calc || S.calc.tab !== 'basic') return; if (e.target && /INPUT|TEXTAREA|SELECT/.test(e.target.tagName)) return; const m = { '*': '×', '/': '÷', Enter: '=', Backspace: '⌫', Escape: 'C', Delete: 'C' }; const k = m[e.key] || e.key; if (/^[0-9.+\-×÷=%⌫C]$/.test(k) || k === '⌫') { e.preventDefault(); const b = [...document.querySelectorAll('#app button, button')].find(x => x.textContent === k && x.closest('.panel')); if (b) b.click(); } }); }
+    return wrap;
+  }
+  if (C.tab === 'fee') {
+    const items = (S.showItems || []).filter(x => x.sec === 'fees').sort((a, b) => a.order - b.order);
+    const list = items.length ? items.map(f => [f.title, f.text]) : SHOW_FEES_DEF;
+    const opts = list.map((r, i) => [String(num(r[1])), r[0] + ' · ' + r[1]]).concat([['', '직접 입력']]);
+    box.append(
+      field('fcls', '반 고르기', opts[0][0], { options: opts }),
+      field('fprice', '1회 등록 금액 (레슨 4회)', '', { unit: '원 · 직접 입력일 때만' }),
+      field('fcnt', '몇 번 등록?', '1', { unit: '1번 = 레슨 4회' }),
+      field('fdisc', '할인', '0', { unit: '% 또는 원 · 예) 10 또는 20000' }),
+      field('fsib', '형제·가족 할인', '0', { unit: '%' }),
+      field('fcard', '카드 결제 수수료', '0', { unit: '% · 현금이면 0' }));
+    box.appendChild(out);
+    upd = () => {
+      const unit = V.fcls === '' ? num(V.fprice) : num(V.fcls);
+      const cnt = Math.max(0, num(V.fcnt));
+      const base = unit * cnt;
+      const dv = num(V.fdisc); const disc = dv > 0 && dv <= 100 ? base * dv / 100 : dv;
+      const after = Math.max(0, base - disc);
+      const sib = after * num(V.fsib) / 100;
+      const pay = Math.max(0, after - sib);
+      const card = pay * num(V.fcard) / 100;
+      rc(
+        line('기본 금액 (' + won(unit) + ' × ' + cnt + '번)', won(base)),
+        disc ? line('할인', '- ' + won(disc)) : null,
+        sib ? line('형제·가족 할인', '- ' + won(sib)) : null,
+        line('수강생이 낼 금액', won(pay), true),
+        card ? line('카드 수수료 빼고 학원에 들어오는 돈', won(pay - card)) : null,
+        cnt ? line('레슨 1회당', won(pay / (cnt * 4))) : null);
+    };
+  }
+  if (C.tab === 'pay') {
+    box.append(...[
+      field('pmode', '계산 방식', 'per', { options: [['per', '레슨 1회당 금액으로'], ['rate', '수강료의 몇 %로']] }),
+      field('pcnt', '이번 달 레슨 횟수', '0', { unit: '회' }),
+      field('punit', V.pmode === 'rate' ? '해당 수강료 합계' : '레슨 1회당 금액', '0', { unit: '원' }),
+      V.pmode === 'rate' ? field('prate', '선생님 몫', '50', { unit: '%' }) : null,
+      field('pextra', '추가 수당 (특강·입시 등)', '0', { unit: '원' }),
+      field('ptax', '공제', '3.3', { options: [['3.3', '3.3% (사업소득)'], ['8.8', '8.8% (기타소득)'], ['0', '공제 없음']] })].filter(Boolean));
+    box.querySelector('select').addEventListener('change', () => render());
+    box.appendChild(out);
+    upd = () => {
+      const cnt = num(V.pcnt);
+      const g0 = V.pmode === 'rate' ? num(V.punit) * num(V.prate) / 100 : cnt * num(V.punit);
+      const gross = g0 + num(V.pextra);
+      const r = num(V.ptax);
+      const tax = r === 3.3 ? Math.floor(gross * 0.03 / 10) * 10 + Math.floor(gross * 0.003 / 10) * 10 : Math.floor(gross * r / 100 / 10) * 10;
+      rc(
+        line(V.pmode === 'rate' ? '수강료 × ' + num(V.prate) + '%' : '레슨 ' + cnt + '회 × ' + won(num(V.punit)), won(g0)),
+        num(V.pextra) ? line('추가 수당', '+ ' + won(num(V.pextra))) : null,
+        line('강의비 합계', won(gross)),
+        r ? line('공제 ' + r + '%' + (r === 3.3 ? ' (소득세 3% + 지방세 0.3%)' : ''), '- ' + won(tax)) : null,
+        line('실제 보낼 돈', won(gross - tax), true));
+    };
+  }
+  if (C.tab === 'tax') {
+    box.append(
+      field('tamt', '금액', '0', { unit: '원' }),
+      field('tvat', '부가세', 'in', { options: [['in', '이 금액에 부가세 포함돼 있음'], ['out', '이 금액에 부가세 따로 더하기'], ['none', '부가세 없음']] }),
+      field('tcard', '카드·결제 수수료', '0', { unit: '%' }));
+    box.appendChild(out);
+    upd = () => {
+      const a = num(V.tamt);
+      let supply, vat, total;
+      if (V.tvat === 'in') { supply = Math.round(a / 1.1); vat = a - supply; total = a; }
+      else if (V.tvat === 'out') { supply = a; vat = Math.round(a * 0.1); total = a + vat; }
+      else { supply = a; vat = 0; total = a; }
+      const fee = total * num(V.tcard) / 100;
+      rc(
+        line('공급가액', won(supply)),
+        line('부가세 (10%)', won(vat)),
+        line('합계', won(total), !fee),
+        fee ? line('수수료 ' + num(V.tcard) + '%', '- ' + won(fee)) : null,
+        fee ? line('수수료 빼고 들어오는 돈', won(total - fee), true) : null);
+    };
+    box.appendChild(el('div', { class: 'muted', style: 'font-size:12px;margin-top:8px' }, '교습비는 보통 부가세 면세예요. 장비 구입·외주 비용 등 확인할 때 쓰세요.'));
+  }
+  upd();
+  return wrap;
+}
 function viewTPay() {
   const wrap = el('div', { class: 'panel' });
   if (S.data.me.role !== '원장') { wrap.appendChild(el('div', { class: 'muted' }, '원장님만 볼 수 있어요.')); return wrap; }
@@ -969,7 +1097,7 @@ function renderNav() {
     if (!S.tFirst) { S.tFirst = true; if (S.view === 'today') S.view = 't:' + S.data.me.teacher; }
   }
   // 원장만: 위쪽 큰 묶음(원장·직원·강사·수강생). 직원·강사는 자기 메뉴만 보임
-  const GROUPS = { owner: ['원장', [['ownerhome', '원장 공간'], ['tpay', '강사 급여'], ['memos', '메모'], ['formedit', '가입 신청서'], ['studentedit', '수강생 화면'], ['teacheredit', '강사 목록'], ['templates', '안내문구'], ['links', '바로가기'], ['bizcard', '명함 큐알'], ['instaad', '인스타 광고'], ['settings', '설정']]], staff: ['학원', staffTabs],
+  const GROUPS = { owner: ['원장', [['ownerhome', '원장 공간'], ['tpay', '강사 급여'], ['calc', '계산기'], ['memos', '메모'], ['formedit', '가입 신청서'], ['studentedit', '수강생 화면'], ['teacheredit', '강사 목록'], ['templates', '안내문구'], ['links', '바로가기'], ['bizcard', '명함 큐알'], ['instaad', '인스타 광고'], ['settings', '설정']]], staff: ['학원', staffTabs],
     teacher: ['강사', [['tlogs', '근태 기록'], ['tweek', '출강요일표'], ['tpart', '파트']].concat(teacherList().length ? teacherList().map(n => ['t:' + n, n + ' 선생님']) : [['tpreview', '강사 화면']])], student: ['수강생', [['spreview', '수강생 화면 미리보기']]] };
   const rb = $('rolebar'); rb.textContent = '';
   const sb = $('subbar'); sb.textContent = ''; sb.style.display = 'none';
