@@ -999,7 +999,7 @@ function viewTeacher(name) {
     if (!tabs.some(t => t[0] === S.tTab)) S.tTab = 'home';
     right.appendChild(el('div', { class: 'chips' }, tabs.map(([k, l]) => el('button', { class: 'chip' + (S.tTab === k ? ' on' : ''), onclick: () => { S.tTab = k; render(); } }, l))));
     if (S.tTab === 'tlog') { right.appendChild(tlogBox(name)); return el('div', { class: 'split' }, left, right); }
-    if (S.tTab === 'rec') { right.appendChild(lessonRecBox(name)); return el('div', { class: 'split' }, left, right); }
+    if (S.tTab === 'rec') { right.appendChild(lessonRecBox(name)); return (S.lrec && S.lrec[name] && S.lrec[name].sel) ? el('div', null, right) : el('div', { class: 'split' }, left, right); }
     if (S.tTab === 'chg') { right.appendChild(lchgBox(name)); return el('div', { class: 'split' }, left, right); }
     if (S.tTab === 'room') { right.appendChild(roomBox(name)); return el('div', { class: 'split' }, left, right); }
     if (S.tTab === 'pay') { right.appendChild(paySheetView(name)); return el('div', null, right); }
@@ -1066,6 +1066,37 @@ function schedView(s, reload) {
   }
   return box;
 }
+/* 시트 모양 그대로 그리기 (값·색·굵기·글자 크기·정렬·합친 칸·칸 너비). opt.rows: 보여 줄 마지막 줄, opt.cell(r, c, td): 칸마다 추가 처리 */
+function sheetGrid(D, opt) {
+  opt = opt || {};
+  let lastR = 0, lastC = 0;
+  for (let r = 0; r < D.nr; r++) for (let c = 0; c < D.nc; c++) { const bg = String(D.bg[r][c] || '#ffffff').toLowerCase(); if ((D.v[r][c] || '').trim() || bg !== '#ffffff') { lastR = Math.max(lastR, r); lastC = Math.max(lastC, c); } }
+  D.merges.forEach(([r, c, h, w]) => { if (r <= lastR) { lastR = Math.max(lastR, r + h - 1); lastC = Math.max(lastC, c + w - 1); } });
+  if (opt.rows != null) lastR = Math.min(lastR, opt.rows);
+  lastR = Math.min(lastR, D.nr - 1); lastC = Math.min(lastC, D.nc - 1);
+  const cover = {}, span = {};
+  D.merges.forEach(([r, c, h, w]) => { span[r + ':' + c] = [Math.min(h, lastR - r + 1), w]; for (let i = 0; i < h; i++) for (let j = 0; j < w; j++) if (i || j) cover[(r + i) + ':' + (c + j)] = 1; });
+  const tbl = el('table', { class: 'psx' });
+  tbl.appendChild(el('colgroup', null, D.colW.slice(0, lastC + 1).map(w => el('col', { style: 'width:' + Math.max(24, Math.round(w)) + 'px' }))));
+  const tb = el('tbody');
+  for (let r = 0; r <= lastR; r++) {
+    const tr = el('tr');
+    for (let c = 0; c <= lastC; c++) {
+      if (cover[r + ':' + c]) continue;
+      const sp = span[r + ':' + c]; let val = D.v[r][c] || ''; const ha = String(D.ha[r][c] || '').toLowerCase();
+      const box = val === 'TRUE' || val === 'FALSE';
+      if (box) val = val === 'TRUE' ? '☑' : '☐';
+      const align = box || /center/.test(ha) ? 'center' : /right/.test(ha) ? 'right' : /left/.test(ha) ? 'left' : (/^[-\d,.₩\s원%]+$/.test(val.trim()) && val.trim() ? 'right' : 'left');
+      const td = el('td', { rowspan: sp && sp[0] > 1 ? sp[0] : null, colspan: sp && sp[1] > 1 ? sp[1] : null,
+        style: 'background:' + String(D.bg[r][c] || '#ffffff') + ';color:' + (box && val === '☑' ? '#1a73e8' : (D.fc[r][c] || '#000')) + ';font-weight:' + (D.fw[r][c] === 'bold' ? 700 : 400) + ';font-size:' + (box ? 17 : Math.max(9, Math.min(22, (+D.fs[r][c] || 10) * 1.25))) + 'px;text-align:' + align }, val);
+      if (opt.cell) opt.cell(r, c, td);
+      tr.appendChild(td);
+    }
+    tb.appendChild(tr);
+  }
+  tbl.appendChild(tb);
+  return tbl;
+}
 /* 급여내역서: 시트 모양 그대로 (원장·본인 선생님만, 주민번호는 엔진에서 가림) */
 function paySheetView(name) {
   S.paySheet = S.paySheet || {};
@@ -1084,28 +1115,7 @@ function paySheetView(name) {
     safeLink(D.url) ? el('a', { class: 'btn', href: D.url, target: '_blank', rel: 'noopener' }, '시트에서 열기 ↗') : null].filter(Boolean));
   if (st.err) wrap.appendChild(el('div', { class: 'muted', style: 'margin-bottom:8px' }, st.err));
   if (D.sections && D.sections.length > 1) wrap.appendChild(el('div', { style: 'display:flex;gap:6px;margin-bottom:10px' }, D.sections.map((l, i) => el('button', { class: 'btn' + (i === D.sec ? ' pri' : ''), style: 'padding:4px 10px;font-size:13px', onclick: () => load('', i) }, l))));
-  // 빈 끝줄·끝칸 잘라내기
-  let lastR = 0, lastC = 0;
-  for (let r = 0; r < D.nr; r++) for (let c = 0; c < D.nc; c++) { const bg = String(D.bg[r][c] || '#ffffff').toLowerCase(); if ((D.v[r][c] || '').trim() || bg !== '#ffffff') { lastR = Math.max(lastR, r); lastC = Math.max(lastC, c); } }
-  D.merges.forEach(([r, c, h, w]) => { if (r <= lastR) { lastR = Math.max(lastR, r + h - 1); lastC = Math.max(lastC, c + w - 1); } });
-  const cover = {}, span = {};
-  D.merges.forEach(([r, c, h, w]) => { span[r + ':' + c] = [h, w]; for (let i = 0; i < h; i++) for (let j = 0; j < w; j++) if (i || j) cover[(r + i) + ':' + (c + j)] = 1; });
-  const tbl = el('table', { class: 'psx' });
-  tbl.appendChild(el('colgroup', null, D.colW.slice(0, lastC + 1).map(w => el('col', { style: 'width:' + Math.max(24, Math.round(w)) + 'px' }))));
-  const tb = el('tbody');
-  for (let r = 0; r <= lastR; r++) {
-    const tr = el('tr');
-    for (let c = 0; c <= lastC; c++) {
-      if (cover[r + ':' + c]) continue;
-      const sp = span[r + ':' + c], val = D.v[r][c] || '', ha = String(D.ha[r][c] || '').toLowerCase();
-      const align = /center/.test(ha) ? 'center' : /right/.test(ha) ? 'right' : /left/.test(ha) ? 'left' : (/^[-\d,.₩\s원%]+$/.test(val.trim()) && val.trim() ? 'right' : 'left');
-      const bg = String(D.bg[r][c] || '#ffffff');
-      tr.appendChild(el('td', { rowspan: sp && sp[0] > 1 ? sp[0] : null, colspan: sp && sp[1] > 1 ? sp[1] : null,
-        style: 'background:' + bg + ';color:' + (D.fc[r][c] || '#000') + ';font-weight:' + (D.fw[r][c] === 'bold' ? 700 : 400) + ';font-size:' + Math.max(9, Math.min(22, (+D.fs[r][c] || 10) * 1.25)) + 'px;text-align:' + align }, val));
-    }
-    tb.appendChild(tr);
-  }
-  tbl.appendChild(tb);
+  const tbl = sheetGrid(D);
   wrap.appendChild(el('div', { class: 'psx-paper' }, tbl));
   wrap.appendChild(el('div', { class: 'muted', style: 'margin-top:10px;font-size:12px' }, '시트 모양 그대로 보여 줘요 (보기 전용) · 원장님과 본인 선생님만 볼 수 있어요 · 주민등록번호는 가려져요 · ' + (D.at || '') + ' 기준'));
   return wrap;
@@ -2443,6 +2453,54 @@ function studentNotice() {
   return p;
 }
 /* ---------- 선생님 레슨 기록 (앱 → 레슨확인서) ---------- */
+/* 선생님 레슨 기록: 레슨확인서를 시트 모양 그대로 (맨 위 안내문 빼고 '수강생 정보'부터). 1회~4회·추가 레슨 줄을 누르면 바로 적기 */
+function lessonSheetView(teacher, st, box) {
+  const load = tab => { st.gridBusy = true; st.grid = null; st.gridErr = ''; render(); api('apiLessonSheet', st.sel, teacher, tab || '').then(r => { st.gridBusy = false; st.grid = r; render(); }).catch(e => { st.gridBusy = false; st.gridErr = (e && e.message) || '불러오지 못했어요'; render(); }); };
+  const D = st.grid && st.grid.name === st.sel ? st.grid : null;
+  box.appendChild(el('div', { class: 'toolbar', style: 'margin-bottom:8px;flex-wrap:wrap;gap:6px' }, ...[
+    el('button', { class: 'btn ghost', onclick: () => { st.sel = null; st.grid = null; st.gridErr = ''; render(); } }, '← 학생 목록'),
+    el('div', { class: 'sp' }),
+    D ? el('button', { class: 'btn', onclick: () => load(D.tab) }, '↻ 새로고침') : null,
+    D && safeLink(D.url) ? el('a', { class: 'btn', href: D.url, target: '_blank', rel: 'noopener' }, '시트에서 열기 ↗') : null].filter(Boolean)));
+  if (!D) {
+    if (st.gridErr) box.appendChild(el('div', { class: 'muted' }, st.gridErr));
+    else { box.appendChild(el('div', { class: 'muted' }, st.sel + ' 레슨확인서를 읽는 중… (몇 초 걸려요)')); if (!st.gridBusy) { st.gridBusy = true; setTimeout(() => load(''), 0); } }
+    return box;
+  }
+  box.appendChild(el('div', { style: 'display:flex;gap:10px;align-items:center;margin:2px 0 8px' }, avatar(stuKey(D.name, teacher), D.name, 40, true), el('h2', { style: 'margin:0' }, D.name, ' ', el('span', { class: 'muted', style: 'font-size:14px;font-weight:500' }, D.subject || ''))));
+  if (D.tabs.length > 1) box.appendChild(el('div', { style: 'display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px' }, D.tabs.map(t => el('button', { class: 'btn' + (t === D.tab ? ' pri' : ''), style: 'padding:4px 10px;font-size:12.5px', onclick: () => load(t) }, t.replace(/레슨\s*확인서\s*/, '확인서 ')))));
+  // 블록(레슨 확인서 ( n / 4회 진행 ))마다: 등록일이 적힌 마지막 블록까지만 보여 줘요
+  const v = D.v, A = r => String((v[r] || [])[0] || '').replace(/\s+/g, '');
+  const heads = []; for (let r = 0; r < v.length; r++) if (/^레슨확인서\(/.test(A(r))) heads.push(r);
+  let upto = heads.length ? heads[0] : v.length - 1;
+  heads.forEach((h, i) => { if (((v[h + 1] || [])[3] || '').trim()) upto = h; });
+  const endRow = heads.length ? (heads[heads.indexOf(upto) + 1] != null ? heads[heads.indexOf(upto) + 1] - 1 : v.length - 1) : v.length - 1;
+  const isLesson = r => /^[1-4]회$/.test(A(r)) || A(r).indexOf('추가레슨') === 0;
+  let next = -1; for (let r = upto; r <= endRow; r++) if (isLesson(r) && /^[1-4]회$/.test(A(r)) && !(v[r][1] || '').trim()) { next = r; break; }
+  const tbl = sheetGrid(D, { rows: endRow, cell: (r, c, td) => {
+    if (!isLesson(r) || c > 8) return;
+    td.style.cursor = 'pointer'; td.title = '눌러서 레슨 기록 적기';
+    if (r === next) td.style.boxShadow = 'inset 0 0 0 2px #3a5f8a';
+    td.addEventListener('click', () => lessonCellEdit(D, r, teacher, () => load(D.tab)));
+  } });
+  box.appendChild(el('div', { class: 'psx-paper' }, tbl));
+  box.appendChild(el('div', { class: 'muted', style: 'font-size:12px;margin-top:8px' }, '1회~4회·추가 레슨 줄을 누르면 레슨날짜·출결 변동·수업내용을 적을 수 있어요 → 레슨확인서에 바로 들어가요' + (next >= 0 ? ' · 파란 테두리 = 다음에 적을 줄' : '') + ' · 수강생 확인란은 학생이 눌러요 · ' + (D.at || '') + ' 기준'));
+  return box;
+}
+function lessonCellEdit(D, r, teacher, reload) {
+  const v = D.v[r], label = (v[0] || '').replace(/\s+/g, ' ').trim(), md = d => (d.getMonth() + 1) + '/' + d.getDate();
+  const date = el('input', { type: 'text', value: (v[1] || '').trim() || md(todayD()), placeholder: '예) 12/29' });
+  const attend = el('input', { type: 'text', value: (v[2] || '').trim(), placeholder: '예) 10분 지각, 보강' });
+  const content = el('textarea', { rows: 4, style: 'width:100%;font:inherit', placeholder: '오늘 수업 내용' }, (v[3] || '').trim());
+  const save = el('button', { class: 'btn pri', onclick: () => {
+    save.disabled = true; save.textContent = '기록 중…';
+    api('apiTeacherLessonRecord', { name: D.name, teacher: D.teacher || teacher, tab: D.tab, row: D.start + r + 1, prevDate: (v[1] || '').trim(), date: date.value.trim(), attend: attend.value, content: content.value })
+      .then(() => { closeModal(); toast('레슨확인서에 적었어요.'); const S2 = S.lrec && S.lrec[teacher]; if (S2) S2.list = null; reload(); })
+      .catch(e => { save.disabled = false; save.textContent = '레슨확인서에 기록'; fail(e); });
+  } }, '레슨확인서에 기록');
+  openModal(D.name + ' · ' + D.tab.replace(/레슨\s*확인서\s*/, '확인서 ') + ' · ' + label, [el('label', null, '레슨날짜'), date, el('label', null, '출결 변동'), attend, el('label', null, '수업내용'), content],
+    [el('div', { class: 'sp' }), el('button', { class: 'btn', onclick: closeModal }, '취소'), save]);
+}
 function lessonRecBox(teacher) {
   S.lrec = S.lrec || {};
   const box = el('div');
@@ -2453,46 +2511,7 @@ function lessonRecBox(teacher) {
     return box;
   }
   const md = d => (d.getMonth() + 1) + '/' + d.getDate();
-  if (st.sel) {
-    box.appendChild(el('div', { class: 'toolbar', style: 'margin-bottom:6px' }, el('button', { class: 'btn ghost', onclick: () => { st.sel = null; st.block = null; render(); } }, '← 학생 목록'), el('div', { class: 'sp' }),
-      st.block && st.block.url ? el('a', { href: st.block.url, target: '_blank', rel: 'noopener', style: 'font-size:12.5px' }, '레슨확인서 열기') : null));
-    if (!st.block) {
-      box.appendChild(el('div', { class: 'muted' }, st.sel + ' 레슨확인서를 읽는 중… (몇 초 걸려요)'));
-      api('apiTeacherLessonBlock', st.sel, teacher).then(r => { st.block = r; render(); }).catch(e => { st.sel = null; render(); fail(e); });
-      return box;
-    }
-    const b = st.block, blk = (b.blocks || [])[0];
-    box.appendChild(el('div', { style: 'display:flex;gap:10px;align-items:center;margin:4px 0 2px' }, avatar(stuKey(b.name, teacher), b.name, 48, true), el('h2', { style: 'margin:0' }, b.name, ' ', el('span', { class: 'muted', style: 'font-size:14px;font-weight:400' }, b.subject))));
-    if (!blk) { box.appendChild(el('div', { class: 'empty' }, '레슨확인서에 회차 칸을 찾지 못했어요. 레슨확인서를 직접 열어 확인해 주세요.')); return box; }
-    box.appendChild(el('div', { class: 'muted', style: 'font-size:13px;margin-bottom:8px' }, [blk.round ? blk.round + ' 등록' : '', blk.regDate ? '등록일 ' + blk.regDate : '', blk.deadline ? '마감일 ' + blk.deadline : '', blk.tab].filter(Boolean).join(' · ')));
-    const next = blk.lessons.find(l => !l.date);
-    blk.lessons.forEach(l => {
-      const editing = st.edit === l.row || (!st.edit && next && l.row === next.row);
-      if (!editing) {
-        box.appendChild(el('div', { class: 'srow', style: 'cursor:default;align-items:center' },
-          el('span', null, el('b', null, l.label), ' ', l.date ? l.date : el('span', { class: 'muted' }, '—'), l.attend ? el('span', { class: 'st go', style: 'margin-left:6px' }, l.attend) : null,
-            l.content ? el('div', { class: 'muted', style: 'font-size:13px' }, l.content) : null),
-          el('button', { class: 'btn ghost', onclick: () => { st.edit = l.row; render(); } }, l.date ? '고치기' : '적기')));
-        return;
-      }
-      const date = el('input', { type: 'text', value: l.date || md(todayD()), style: 'width:90px' });
-      const attend = el('input', { type: 'text', value: l.attend || '', placeholder: '출결 변동 (예: 10분 지각, 보강)', style: 'flex:1;min-width:140px' });
-      const content = el('textarea', { rows: 3, style: 'width:100%', placeholder: '오늘 수업 내용 (예: 8비트 필인 연습, 다음 시간 곡 정하기)' }, l.content || '');
-      const save = el('button', { class: 'btn pri', onclick: () => {
-        save.disabled = true;
-        api('apiTeacherLessonRecord', { name: b.name, teacher, tab: blk.tab, row: l.row, prevDate: l.date || '', date: date.value.trim(), attend: attend.value, content: content.value })
-          .then(r => { st.block = r; st.edit = null; st.list = null; toast('레슨확인서에 적었어요.'); render(); })
-          .catch(e => { save.disabled = false; fail(e); });
-      } }, l.date ? '고친 내용 저장' : '오늘 레슨 했음 · 저장');
-      box.appendChild(el('div', { class: 'panel', style: 'margin:8px 0;border:2px solid #3a5f8a' },
-        el('div', { style: 'display:flex;gap:8px;align-items:center;flex-wrap:wrap' }, el('b', { style: 'font-size:15px' }, l.label), date, attend),
-        el('div', { style: 'height:8px' }), content,
-        el('div', { class: 'acts', style: 'justify-content:flex-start;margin-top:8px' }, save, st.edit ? el('button', { class: 'btn ghost', onclick: () => { st.edit = null; render(); } }, '취소') : null),
-        el('div', { class: 'muted', style: 'font-size:12px;margin-top:6px' }, '저장하면 레슨확인서 ' + blk.tab + '의 ' + l.label + ' 줄(레슨날짜·출결 변동·수업내용)에 바로 들어가요. 수강생 확인란은 학생이 눌러요.')));
-    });
-    if (!next) box.appendChild(el('div', { class: 'muted', style: 'font-size:13px;margin-top:8px' }, '이번 등록의 4회가 모두 적혀 있어요. 새 등록 칸은 학원에서 만들어요.'));
-    return box;
-  }
+  if (st.sel) return lessonSheetView(teacher, st, box);
   const q = (st.q || '').trim();
   const inp = el('input', { type: 'search', value: st.q || '', placeholder: '학생 이름 찾기', style: 'width:100%;margin-bottom:8px' });
   inp.addEventListener('input', () => { st.q = inp.value; const pos = inp.selectionStart; render(); const n = document.querySelector('#main input[placeholder="학생 이름 찾기"]'); if (n) { n.focus(); try { n.setSelectionRange(pos, pos); } catch (e) {} } });
@@ -2500,7 +2519,7 @@ function lessonRecBox(teacher) {
   box.appendChild(inp);
   const list = st.list.filter(r => !q || r.name.indexOf(q) >= 0);
   if (!list.length) box.appendChild(el('div', { class: 'empty' }, '학생이 없어요.'));
-  list.forEach(r => box.appendChild(el('div', { class: 'srow', onclick: () => { st.sel = r.name; st.block = null; st.edit = null; render(); } },
+  list.forEach(r => box.appendChild(el('div', { class: 'srow', onclick: () => { st.sel = r.name; st.block = null; st.edit = null; st.grid = null; st.gridErr = ''; render(); } },
     el('span', { style: 'display:flex;gap:8px;align-items:center' }, avatar(stuKey(r.name, teacher), r.name, 30, false), el('b', null, r.name), ' ', el('span', { class: 'muted' }, r.subject + (r.cls ? ' · ' + r.cls : ''))),
     el('small', null, [r.progress ? '진행 ' + r.progress : '', r.last ? '최근 ' + r.last : '', r.status].filter(Boolean).join(' · ')))));
   return box;
@@ -4867,6 +4886,13 @@ const Mock = {
     ['수강생A', '수강생B', '수강생C'].forEach((x, i) => { v[3 + i][5] = x; v[3 + i][6] = '200,000'; v[3 + i][7] = '4'; v[3 + i][8] = '50%'; v[3 + i][9] = '100,000'; }); v[6][5] = '합계'; v[6][9] = '300,000'; fw[6][5] = 'bold'; bg[6][5] = '#fff2cc';
     for (let r = 2; r <= 6; r++) { bg[r][0] = '#f3f3f3'; fw[r][0] = 'bold'; }
     return { name: n, sec: 0, sections: [n], url: '#', months: ['2026년 11월', '2026년 12월'], month: m || '2026년 12월', nr: H, nc: W, v, bg, fc: A().map(r => r.map(() => '#000000')), fw, fs: A().map(r => r.map(() => 10)), ha: A().map(r => r.map(() => 'general')), merges: [[0, 0, 1, 4]], colW: [110, 130, 20, 20, 20, 100, 90, 60, 60, 90, 40, 40], at: '12/29 18:30' }; },
+  apiLessonSheet(n, t, tab) { const W = 10, rows = [['수강생 정보'], ['이름', n, '수강료', '18', '과목', '드럼', '취미/전문/입시', '취미', '수강 상태', '수강중'], ['생년월일/나이', '2013년생', '학년 (자동)', '중1 (14세)', '성별', '여', '담당 선생님', '선생님A', '특이사항', ''], ['수강생 연락처', '010-0000-0000', '보호자 연락처', '010-0000-0000', '선생님 연락처', '010-0000-0000', '학원 연락처', '010-0000-0000', '목표', '밴드부 목표'],
+      ['레슨 확인서   ( 1 / 4회 진행 )'], ['지급 여부', '', '등록일', '12/28', '회차', '1회', '마감일\n(등록일 기준 40일)', '2/6', '정지 재개일', ''], ['연기 날짜\n(등록당 1회)', '', '연기 사유', '', '', '정지 날짜\n(2주 이상 시 1회)', '', '정지 사유', '', ''], ['레슨 진행', '레슨날짜', '출결 변동', '수업내용', '', '', '', '', '보강·변경 날짜', '수강생 확인란'],
+      ['1회', '12/28', '', '오디션 준비', '', '', '', '', '', 'FALSE'], ['2회', '', '', '', '', '', '', '', '', 'FALSE'], ['3회', '', '', '', '', '', '', '', '', 'FALSE'], ['4회', '', '', '', '', '', '', '', '', 'FALSE'], ['추가 레슨\n· 메모', '', '', '', '', '', '', '', '', 'FALSE'], ['[4회차 안내] 영상 촬영 · 녹음 · 피드백은 되도록 남겨 주세요.'], ['피드백'], [], ['레슨 확인서   ( 0 / 4회 진행 )'], ['지급 여부', '', '등록일', '', '회차', '', '마감일', '', '정지 재개일', '']];
+    const v = rows.map(r => Array.from({ length: W }, (_, i) => r[i] || '')), A = f => v.map((r, i) => r.map((x, c) => f(i, c)));
+    const bg = A((r, c) => r === 0 || r === 4 || r === 16 ? '#1f3864' : (r >= 1 && r <= 3 && c % 2 === 0) || r === 5 || r === 6 || r === 7 ? '#dbe5f1' : r >= 8 && r <= 12 && c === 0 ? '#f2f2f2' : '#ffffff');
+    return { name: n, teacher: t, subject: '드럼', url: '#', tabs: ['레슨확인서 1', '레슨확인서 2'], tab: tab || '레슨확인서 1', start: 12, nr: v.length, nc: W, v, bg, fc: A((r) => r === 0 || r === 4 || r === 16 ? '#ffffff' : '#000000'), fw: A((r, c) => r === 0 || r === 4 || r === 7 || c === 0 ? 'bold' : 'normal'), fs: A(() => 10), ha: A((r, c) => c === 0 || r === 7 ? 'center' : 'general'),
+      merges: [[0, 0, 1, 10], [4, 0, 1, 10], [6, 3, 1, 2], [7, 3, 1, 5], [8, 3, 1, 5], [9, 3, 1, 5], [10, 3, 1, 5], [11, 3, 1, 5], [12, 3, 1, 5], [13, 0, 1, 10], [14, 0, 2, 2], [16, 0, 1, 10]], colW: [100, 90, 90, 90, 70, 90, 110, 90, 100, 90], at: '12/29 18:40' }; },
   apiSchedNote(o) { const S2 = window.__SCHED_MOCK; if (S2) (o.cells || []).forEach(x => { S2.v[o.r][x.c] = x.v; }); return { ok: true }; },
   apiSchedSheet(n) { if (window.__SCHED_MOCK) return Object.assign({}, window.__SCHED_MOCK, { name: n }); const T = ['9:00~10:00', '10:00~11:00', '11:00~12:00', '12:00~1:00', '1:00~2:00'], W = ['월요일', '화요일', '수요일', '목요일', '금요일', '토요일'];
     const v = [['조정 시간표', '', '', '', '', '', '', '', '고정 시간표'], ['안내', '매주 날짜 업데이트', '', '', '', '', '', '', '안내', '고정 시간표는 바뀔 때만'], ['날짜', '1/4', '1/5', '1/6', '1/7', '1/8', '1/9'], ['시간/요일'].concat(W, [''], ['시간/요일'], W)].concat(T.map((t, i) => [t, i === 2 ? '학생A' : '', '', '', i === 3 ? '학생B' : '', '', '', '', t, i === 2 ? '학생A' : '', '', i === 3 ? '학생B' : '', '', '', '']));
@@ -4898,7 +4924,7 @@ const Mock = {
   apiPayChoose(key, m, act) { return { method: m || 'spay', status: act === 'paid' ? '확인필요' : m === 'pss' || act === 'qr' ? '요청' : '선택' }; },
   apiTeacherLessonStudents(t) { return [{ name: '학생B', subject: '드럼', cls: '취미', status: '수강중', progress: '2/4', last: '12/15' }, { name: '학생F', subject: '드럼', cls: '입시', status: '수강중', progress: '0/4', last: '12/11' }]; },
   apiTeacherLessonBlock(name) { MOCK_LB = MOCK_LB || { name, subject: '드럼', url: 'https://docs.google.com/x', blocks: [{ tab: '레슨확인서 3', round: '3회', regDate: '12/1', deadline: '1/10', lessons: [{ label: '1회', row: 20, date: '12/8', attend: '', content: '8비트 복습' }, { label: '2회', row: 21, date: '12/15', attend: '', content: '필인 연습' }, { label: '3회', row: 22, date: '', attend: '', content: '' }, { label: '4회', row: 23, date: '', attend: '', content: '' }, { label: '추가', row: 24, date: '', content: '' }] }] }; return JSON.parse(JSON.stringify(MOCK_LB)); },
-  apiTeacherLessonRecord(x) { const l = MOCK_LB.blocks[0].lessons.find(y => y.row === x.row); Object.assign(l, { date: x.date, attend: x.attend, content: x.content }); return JSON.parse(JSON.stringify(MOCK_LB)); },
+  apiTeacherLessonRecord(x) { const l = MOCK_LB.blocks[0].lessons.find(y => y.row === x.row) || {}; Object.assign(l, { date: x.date, attend: x.attend, content: x.content }); return JSON.parse(JSON.stringify(MOCK_LB)); },
   apiSearchAll(q) { return { q, students: [{ '이름': '학생B', '선생님': '선생님A', '과목': '드럼', '클래스': '취미', '상태': '수강중', '연락처': '010-0000-1111', '현재회차': '3회', '진행': '2/4', '등록일': '12/1', '마감일': '1/10', '최근레슨': '12/15', '링크': 'https://docs.google.com/x' }],
     consults: [{ '이름': '학생B', '문의날짜': '11/28 (금)', '상태': '등록확정', '연락처': '010-0000-1111', '수강과목': '드럼', '클래스': '취미', '담당선생님': '선생님A', '상담온경로': '전화', '기타내용': '11/28 원장: 주말반 희망' }],
     users: [{ name: '학부모A (학부모)', role: '수강생', email: 'parent@example.com', links: '학생B/선생님A' }], applies: [], reports: [], changes: [{ date: '20261223', kind: '날짜·시간 변경', status: '요청', want: '목요일', at: '12/18 09:00' }], coupons: [], ensembles: [],
