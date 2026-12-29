@@ -4611,25 +4611,43 @@ function viewSched(only) {
   if (A) grid.appendChild(card(A, '📅', '조정 시간표', '이번 주 실제 수업', true));
   if (F) grid.appendChild(card(F, '📌', '고정 시간표', '기본 수업 시간', false));
   wrap.appendChild(grid);
-  // 오른쪽 메모 칸 (특이사항 · 정지/대기 · 스케줄 조정 · 결석)
-  const notes = [], stops = [];
+  // 오른쪽 메모 칸 (특이사항 · 정지/대기 · 스케줄 조정 · 결석) — 앱에서 바로 쓰기
+  const T = (r, c) => ((v[r] || [])[c] || '').trim();
   const sr = v.findIndex(r => /정지\s*\/\s*대기/.test(r[16] || ''));
-  for (let r = 3; r < v.length; r++) {
-    if (sr >= 0 && r > sr + 1) { const n = (v[r][16] || '').trim(); if (n && n !== '이름') stops.push([n, (v[r][17] || '').trim(), (v[r][18] || '').trim()]); continue; }
-    if (r === sr || r === sr + 1) continue;
-    const t = [v[r][16], v[r][17]].map(x => (x || '').trim()).filter(Boolean).join(' ');
-    if (t && t !== '날짜 내용') notes.push(t);
+  const nh = v.findIndex(r => (r[16] || '').trim() === '날짜');
+  const secs = [];
+  if (nh >= 0) { const rows = []; for (let r = nh + 1; r < (sr >= 0 ? sr : v.length); r++) rows.push(r); secs.push({ emo: '📝', title: '수강생 특이사항', rows, cols: [[16, '날짜', '예) 12/29'], [17, '내용', '전달할 내용']], show: r => [T(r, 16) ? el('span', { class: 'muted' }, T(r, 16) + ' · ') : null, T(r, 17)] }); }
+  if (sr >= 0) { const rows = []; for (let r = sr + 2; r < v.length; r++) rows.push(r); secs.push({ emo: '⏸️', title: '정지 · 대기 수강생', rows, cols: [[16, '이름', '수강생 이름'], [17, '정지날짜', '예) 12/29'], [18, '사유 / 내용', '예) 2월말쯤 복귀']], show: r => [el('b', null, T(r, 16)), T(r, 17) ? el('span', { class: 'muted' }, ' · ' + T(r, 17)) : null, T(r, 18) ? ' — ' + T(r, 18) : null] }); }
+  const ah = v.findIndex(r => /스케줄\s*조정/.test(r[20] || '')), bh = v.findIndex(r => /^선생님\s*결석/.test((r[20] || '').trim()));
+  if (ah >= 0) { const rows = []; for (let r = Math.max(ah + 1, 2); r < (bh > ah ? bh : v.length); r++) rows.push(r); secs.push({ emo: '🗓️', title: '선생님 스케줄 조정', rows, cols: [[20, '내용', '예) 1/5 휴강, 1/12 보강']], show: r => [T(r, 20)] }); }
+  if (bh >= 0) { const rows = []; for (let r = bh + 1; r < v.length; r++) rows.push(r); secs.push({ emo: '🚫', title: '선생님 결석', rows, cols: [[20, '내용', '예) 1/3 결석 (병원)']], show: r => [T(r, 20)] }); }
+  if (secs.length) {
+    const nbox = el('div', { class: 'schedgrid', style: 'margin-top:16px' });
+    secs.forEach(sc => {
+      const used = sc.rows.filter(r => sc.cols.some(([c]) => T(r, c))), empty = sc.rows.filter(r => !sc.cols.some(([c]) => T(r, c)));
+      const card = el('section', { class: 'rsx-card', style: 'padding:12px 14px;margin:0' });
+      card.appendChild(el('div', { style: 'display:flex;align-items:center;gap:8px;margin-bottom:6px' }, el('div', { class: 'rsx-title', style: 'font-size:14px;flex:1' }, sc.emo + ' ' + sc.title),
+        empty.length ? el('button', { class: 'btn', style: 'padding:3px 10px;font-size:12.5px', onclick: () => schedNoteEdit(D, empty[0], sc, load, true) }, '+ 추가') : el('span', { class: 'muted', style: 'font-size:11.5px' }, '빈 줄 없음 (시트에서 줄 추가)')));
+      if (!used.length) card.appendChild(el('div', { class: 'muted', style: 'font-size:13px' }, '아직 없어요.'));
+      used.forEach(r => card.appendChild(el('div', { class: 'srow', style: 'cursor:pointer;font-size:13px;line-height:1.5;padding:6px 8px;border-radius:8px', title: '눌러서 고치기', onclick: () => schedNoteEdit(D, r, sc, load, false) }, el('span', { style: 'flex:1' }, ...sc.show(r).filter(Boolean)), el('span', { class: 'muted', style: 'font-size:12px' }, '✏️'))));
+      nbox.appendChild(card);
+    });
+    wrap.appendChild(nbox);
   }
-  const extra = []; for (let r = 2; r < v.length; r++) { const t = (v[r][20] || '').trim(); if (t && !/^선생님\s*(스케줄 조정|결석)$/.test(t)) extra.push(t); }
-  if (notes.length || stops.length || extra.length) {
-    const box = el('section', { class: 'rsx-card', style: 'padding:12px 14px;margin-top:16px' });
-    if (notes.length) box.append(el('div', { class: 'rsx-title', style: 'font-size:14px;margin-bottom:4px' }, '📝 수강생 특이사항'), el('ul', { style: 'margin:0 0 10px;padding-left:18px;font-size:13px;line-height:1.6' }, notes.map(t => el('li', null, t))));
-    if (stops.length) box.append(el('div', { class: 'rsx-title', style: 'font-size:14px;margin-bottom:4px' }, '⏸️ 정지 · 대기 수강생'), el('div', { style: 'display:flex;flex-direction:column;gap:4px;font-size:13px;margin-bottom:10px' }, stops.map(([n, d, w]) => el('div', null, el('b', null, n), d ? el('span', { class: 'muted' }, ' · ' + d) : null, w ? ' — ' + w : null))));
-    if (extra.length) box.append(el('div', { class: 'rsx-title', style: 'font-size:14px;margin-bottom:4px' }, '🗓️ 선생님 스케줄 · 결석'), el('ul', { style: 'margin:0;padding-left:18px;font-size:13px;line-height:1.6' }, extra.map(t => el('li', null, t))));
-    wrap.appendChild(box);
-  }
-  wrap.appendChild(el('div', { class: 'muted', style: 'font-size:12px;margin-top:6px' }, (D.canFixed ? '칸을 누르면 이름·색·메모를 고칠 수 있어요 → 선생님 시간표 시트에 바로 기록돼요' : '📅 조정 시간표 칸을 누르면 이름·색·메모를 고칠 수 있어요 → 내 시간표 시트에 바로 기록돼요 · 📌 고정 시간표는 학원에서 바꿔요') + ' · 조정 시간표 날짜를 누르면 날짜를 바꿀 수 있어요 · ' + (D.at || '') + ' 기준'));
+  wrap.appendChild(el('div', { class: 'muted', style: 'font-size:12px;margin-top:6px' }, (D.canFixed ? '칸을 누르면 이름·색·메모를 고칠 수 있어요 → 선생님 시간표 시트에 바로 기록돼요' : '📅 조정 시간표 칸을 누르면 이름·색·메모를 고칠 수 있어요 → 내 시간표 시트에 바로 기록돼요 · 📌 고정 시간표는 학원에서 바꿔요') + ' · 조정 시간표 날짜를 누르면 날짜를 바꿀 수 있어요 · 특이사항·정지/대기·스케줄 메모도 누르거나 + 추가로 바로 써요 · ' + (D.at || '') + ' 기준'));
   return wrap;
+}
+function schedNoteEdit(D, r, sc, load, isNew) {
+  const ins = sc.cols.map(([c, l, ph]) => [c, l, (D.v[r][c] || ''), c === 17 && sc.cols.length === 2 || c === 18 || c === 20 ? el('textarea', { rows: 3, style: 'width:100%;font:inherit', placeholder: ph }, (D.v[r][c] || '').trim()) : el('input', { type: 'text', value: (D.v[r][c] || '').trim(), placeholder: ph })]);
+  const go = clear => {
+    save.disabled = true; if (del) del.disabled = true;
+    api('apiSchedNote', { name: D.name, sec: D.sec, r, cells: ins.map(([c, , old, i]) => ({ c, old, v: clear ? '' : i.value.trim() })) })
+      .then(x => { closeModal(); toast(x && x.same ? '바뀐 게 없어요' : clear ? '지웠어요' : '시트에 기록했어요'); load(true, D.sec); })
+      .catch(e => { save.disabled = false; if (del) del.disabled = false; fail(e); });
+  };
+  const save = el('button', { class: 'btn pri', onclick: () => go(false) }, '시트에 기록');
+  const del = isNew ? null : el('button', { class: 'btn', style: 'color:#c0392b', onclick: () => { if (confirm('이 줄을 지울까요?')) go(true); } }, '지우기');
+  openModal(D.name + ' 선생님 · ' + sc.title + (isNew ? ' 추가' : ''), ins.flatMap(([, l, , i]) => [el('label', null, l), i]), [del, el('div', { class: 'sp' }), el('button', { class: 'btn', onclick: closeModal }, '취소'), save].filter(Boolean));
 }
 function schedEdit(D, r, c, isDate, load, label) {
   const curV = (D.v[r][c] || ''), curN = D.note[r][c] || '';
@@ -4798,6 +4816,7 @@ const Mock = {
       v: A((r, c) => r === 0 ? (c ? '' : '1월4일 월요일') : r === 1 ? ['', '1번/보컬', '2번/기타', '7번/드럼', '12번/합주실'][c] : c === 0 ? (10 + r) + ':00~' + (11 + r) + ':00' : (r === 3 && c === 2 ? '학생A' : '')),
       bg: A((r, c) => r < 2 ? '#ffe599' : c === 0 ? '#fff2cc' : (r === 4 && c === 3 ? '#d9ead3' : r === 5 && c === 1 ? '#c9daf8' : '#ffffff')), fc: A(() => '#000000'), fw: A((r) => r < 2 ? 'bold' : 'normal'), fs: A((r) => r === 0 ? 24 : 14),
       ha: A(() => 'center'), va: A(() => 'middle'), note: A((r, c) => r === 4 && c === 3 ? '학생B 드럼 선생님A T' : '') }; },
+  apiSchedNote(o) { const S2 = window.__SCHED_MOCK; if (S2) (o.cells || []).forEach(x => { S2.v[o.r][x.c] = x.v; }); return { ok: true }; },
   apiSchedSheet(n) { if (window.__SCHED_MOCK) return Object.assign({}, window.__SCHED_MOCK, { name: n }); const T = ['9:00~10:00', '10:00~11:00', '11:00~12:00', '12:00~1:00', '1:00~2:00'], W = ['월요일', '화요일', '수요일', '목요일', '금요일', '토요일'];
     const v = [['조정 시간표', '', '', '', '', '', '', '', '고정 시간표'], ['안내', '매주 날짜 업데이트', '', '', '', '', '', '', '안내', '고정 시간표는 바뀔 때만'], ['날짜', '1/4', '1/5', '1/6', '1/7', '1/8', '1/9'], ['시간/요일'].concat(W, [''], ['시간/요일'], W)].concat(T.map((t, i) => [t, i === 2 ? '학생A' : '', '', '', i === 3 ? '학생B' : '', '', '', '', t, i === 2 ? '학생A' : '', '', i === 3 ? '학생B' : '', '', '', '']));
     v.forEach(r => { while (r.length < 21) r.push(''); });
