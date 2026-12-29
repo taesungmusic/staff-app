@@ -4638,7 +4638,7 @@ const Mock = {
 };
 
 /* ---------- 푸시 알림 (이 기기) ---------- */
-const ATT_ON = false, RS_ON = PREVIEW;
+const ATT_ON = true, RS_ON = true;
 let ATT_KEY = (() => { try { const k = new URLSearchParams(location.search).get('att'); if (k) { localStorage.setItem('attKey', JSON.stringify({ k: k, t: Date.now() })); history.replaceState(null, '', location.pathname); } const j = JSON.parse(localStorage.getItem('attKey') || 'null'); return j && Date.now() - j.t < 15 * 60000 ? j.k : null; } catch (e) { return null; } })();
 let PUSH_V = (() => { try { const v = new URLSearchParams(location.search).get('v'); if (v != null) history.replaceState(null, '', location.pathname); return v; } catch (e) { return null; } })();
 function goView(v) {
