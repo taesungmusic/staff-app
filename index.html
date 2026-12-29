@@ -4347,6 +4347,27 @@ function viewAtt() {
 }
 
 /* ---------- 원장: 연습실예약 시트 그대로 보기 (색·병합·메모, 읽기 전용) ---------- */
+function rsEdit(R, r, c, hr, load) {
+  const time = (R.v[r][0] || '').trim(), room = (R.v[hr][c] || '').split('\n')[0].trim();
+  const curV = R.v[r][c] || '', curN = R.note[r][c] || '';
+  const name = el('input', { type: 'text', value: curV, placeholder: '이름 (비우면 지워져요)' });
+  const memo = el('textarea', { rows: 4, placeholder: '메모 (예: 김00 드럼 이세진T / 12/30x)', style: 'width:100%;font:inherit' }, curN);
+  const COLORS = [['', '그대로', R.bg[r][c] || '#fff'], ['reset', '원래 색', R.bg[r][0] || '#fff'], ['#d9ead3', '고정 (초록)'], ['#b6d7a8', '임시 (진한 초록)'], ['#c9daf8', '미확정·신규 (연한 파랑)'], ['#f4cccc', '빨강']];
+  let pick = '';
+  const chips = el('div', { style: 'display:flex;gap:6px;flex-wrap:wrap' });
+  const draw = () => chips.replaceChildren(...COLORS.map(([k, t, sw]) => el('button', { class: 'btn' + (pick === k ? ' pri' : ''), style: 'padding:4px 10px;font-size:13px;display:inline-flex;align-items:center;gap:6px', onclick: () => { pick = k; draw(); } },
+    el('span', { style: 'width:14px;height:14px;border-radius:4px;border:1px solid #bbb;background:' + (sw || k) }), t)));
+  draw();
+  const save = el('button', { class: 'btn pri', onclick: () => {
+    save.disabled = true; save.textContent = '기록 중…';
+    api('apiRoomSheetEdit', { tab: R.tab, r, c, value: name.value.trim(), note: memo.value, bg: pick, expect: { v: curV, n: curN } })
+      .then(x => { closeModal(); toast(x && x.same ? '바뀐 게 없어요' : '시트에 기록했어요'); load(R.tab, true); })
+      .catch(e => { save.disabled = false; save.textContent = '시트에 기록'; fail(e); });
+  } }, '시트에 기록');
+  openModal(R.tab.trim() + ' · ' + time + ' · ' + room, [el('label', null, '이름'), name, el('label', null, '칸 색'), chips, el('label', null, '메모'), memo,
+    el('div', { class: 'muted', style: 'font-size:12px;margin-top:8px' }, '저장하면 연습실예약 시트에 바로 들어가고, 직원 채팅에 누가 고쳤는지 남아요.')],
+    [el('div', { class: 'sp' }), el('button', { class: 'btn', onclick: closeModal }, '취소'), save]);
+}
 function viewRoomSheet() {
   const wrap = el('div', { class: 'panel', style: 'padding:12px' });
   if (!isStaff()) { wrap.appendChild(el('div', { class: 'muted' }, '원장·직원만 볼 수 있어요.')); return wrap; }
@@ -4392,9 +4413,12 @@ function viewRoomSheet() {
       if (r < fro && c === 0) st += ';left:0';
       const td = el('td', { style: st }, val);
       if (sp) { if (sp[0] > 1) td.rowSpan = sp[0]; if (sp[1] > 1) td.colSpan = sp[1]; }
-      if (note) {
-        td.appendChild(el('span', { style: 'position:absolute;top:0;right:0;width:0;height:0;border-top:' + Math.max(5, px(8)) + 'px solid #f29900;border-left:' + Math.max(5, px(8)) + 'px solid transparent' }));
-        td.style.cursor = 'pointer'; td.title = note;
+      const editable = r > hr && hr >= 0 && c >= 1 && !(sp && sp[1] > 1);
+      if (note) td.appendChild(el('span', { style: 'position:absolute;top:0;right:0;width:0;height:0;border-top:' + Math.max(5, px(8)) + 'px solid #f29900;border-left:' + Math.max(5, px(8)) + 'px solid transparent' }));
+      if (note) td.title = note;
+      if (editable) { td.style.cursor = 'pointer'; td.addEventListener('click', () => rsEdit(R, r, c, hr, load)); }
+      else if (note) {
+        td.style.cursor = 'pointer';
         td.addEventListener('click', () => openModal((R.v[r][0] || '') + ' · ' + ((hr >= 0 ? R.v[hr][c] : '') || '').split('\n')[0], [val ? el('div', { style: 'font-weight:700;margin-bottom:6px' }, val) : null, el('div', { style: 'white-space:pre-wrap;line-height:1.5' }, note)].filter(Boolean), [el('div', { class: 'sp' }), el('button', { class: 'btn', onclick: closeModal }, '닫기')]));
       }
       tr.appendChild(td);
@@ -4403,7 +4427,7 @@ function viewRoomSheet() {
   }
   table.appendChild(tb);
   wrap.appendChild(el('div', { style: 'overflow:auto;max-height:calc(100vh - 210px);border-top:1px solid #d0d0d0;border-left:1px solid #d0d0d0;background:#fff;-webkit-overflow-scrolling:touch' }, table));
-  wrap.appendChild(el('div', { class: 'muted', style: 'font-size:12px;margin-top:8px' }, '보기 전용이에요 · 주황 삼각형 칸을 누르면 메모가 보여요 · ' + (R.at || '') + ' 기준 (1분마다 새로 읽어요)'));
+  wrap.appendChild(el('div', { class: 'muted', style: 'font-size:12px;margin-top:8px' }, '칸을 누르면 이름·색·메모를 고칠 수 있어요 → 시트에 바로 기록돼요 · 주황 삼각형 = 메모 있음 · ' + (R.at || '') + ' 기준 (1분마다 새로 읽어요)'));
   return wrap;
 }
 
@@ -4548,7 +4572,7 @@ const Mock = {
   apiShowList() { return MOCK_SHOW; },
   apiAttList(d) { const t = new Date(Date.now() + 9 * 3600000).toISOString().slice(0, 10); return { date: d || t, today: t, days: { [t]: 6 }, list: (d && d !== t) ? [] : [{ id: 'a1', date: t, time: '13:02', name: '선생님A', group: '선생님', kind: '출근', how: 'QR' }, { id: 'a2', date: t, time: '21:40', name: '선생님A', group: '선생님', kind: '퇴근', how: 'QR' }, { id: 'a3', date: t, time: '12:55', name: '실장', group: '직원', kind: '출근', how: 'QR' }, { id: 'a4', date: t, time: '15:10', name: '학생A', group: '수강생', kind: '출석', how: 'QR' }, { id: 'a5', date: t, time: '16:05', name: '학생B', group: '수강생', kind: '출석', how: '데스크' }, { id: 'a6', date: t, time: '14:00', name: '선생님B', group: '선생님', kind: '출근', how: '데스크' }] }; },
   apiAttCheck() { return { name: '선생님A', group: '선생님', kind: '출근', time: '13:02', today: [{ kind: '출근', time: '13:02' }] }; },
-  apiAttDesk(o) { return o; }, apiAttDelete() { return true; }, apiAttKey() { return { key: 'demo1234' }; },
+  apiRoomSheetEdit() { return { ok: true }; }, apiAttDesk(o) { return o; }, apiAttDelete() { return true; }, apiAttKey() { return { key: 'demo1234' }; },
   apiRoomSheet() { if (window.__RS_MOCK) return window.__RS_MOCK; const nr = 8, nc = 5, A = (f) => Array.from({ length: nr }, (_, r) => Array.from({ length: nc }, (_, c) => f(r, c)));
     return { tab: '월요일', tabs: ['월요일', '화요일', '수요일', '목요일', '금요일', '토요일'], at: '12/29 11:40', nr, nc, frozen: 1, cols: [140, 110, 110, 110, 110], rows: [50, 36, 30, 30, 30, 30, 30, 30], merges: [[0, 0, 1, 5]],
       v: A((r, c) => r === 0 ? (c ? '' : '1월4일 월요일') : r === 1 ? ['', '1번/보컬', '2번/기타', '7번/드럼', '12번/합주실'][c] : c === 0 ? (10 + r) + ':00~' + (11 + r) + ':00' : (r === 3 && c === 2 ? '학생A' : '')),
