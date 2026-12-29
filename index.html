@@ -4395,45 +4395,64 @@ function viewRoomSheet() {
   if (R.err) { wrap.appendChild(el('div', { class: 'muted' }, R.err)); return wrap; }
   if (R.loading || !R.v) { wrap.appendChild(el('div', { class: 'muted' }, '불러오는 중…')); return wrap; }
   // 병합 정보
-  const span = {}, hidden = {};
-  (R.merges || []).forEach(([r, c, h, w]) => { span[r + ',' + c] = [h, w]; for (let i = r; i < r + h; i++) for (let j = c; j < c + w; j++) if (i !== r || j !== c) hidden[i + ',' + j] = 1; });
+  const span = {}, cover = {};
+  (R.merges || []).forEach(([r, c, h, w]) => { span[r + ',' + c] = [h, w]; for (let i = r; i < r + h; i++) for (let j = c; j < c + w; j++) if (i !== r || j !== c) cover[i + ',' + j] = [r, c]; });
   const px = n => Math.round(n * zoom);
   const hr = R.v.findIndex(row => row.some(x => /^\s*1번/.test(x)));
   const fro = Math.min(Math.max(R.frozen || 0, hr + 1), R.nr);
-  const tops = []; let acc = 0; for (let i = 0; i < R.nr; i++) { tops.push(acc); acc += px(R.rows[i] || 21); }
-  const table = el('table', { class: 'rsheet', style: 'display:table;border-collapse:separate;border-spacing:0;table-layout:fixed;width:' + R.cols.reduce((a, w) => a + px(w), 0) + 'px' });
-  const cg = el('colgroup'); R.cols.forEach(w => cg.appendChild(el('col', { style: 'width:' + px(w) + 'px' + (w ? '' : ';visibility:collapse') }))); table.appendChild(cg);
-  const tb = el('tbody', { style: 'display:table-row-group' });
-  for (let r = 0; r < R.nr; r++) {
-    const tr = el('tr', { style: 'display:table-row;height:' + px(R.rows[r] || 21) + 'px' + (R.rows[r] === 0 ? ';display:none' : '') });
-    for (let c = 0; c < R.nc; c++) {
-      if (hidden[r + ',' + c] || !R.cols[c]) continue;
-      const sp = span[r + ',' + c];
-      const bg = R.bg[r][c] || '#ffffff', note = R.note[r][c], val = R.v[r][c];
-      const fz = Math.max(8, Math.round((+R.fs[r][c] || 10) * zoom * 1.25));
-      const ha = { left: 'left', right: 'right', center: 'center', general: 'left', 'general-left': 'left', 'general-right': 'right' }[String(R.ha[r][c] || '').toLowerCase()] || 'left';
-      const va = { top: 'top', middle: 'middle', bottom: 'bottom' }[String(R.va[r][c] || '').toLowerCase()] || 'bottom';
-      let st = 'display:table-cell;background:' + bg + ';color:' + (R.fc[r][c] || '#000') + ';font-weight:' + (R.fw[r][c] === 'bold' ? 700 : 400) + ';font-size:' + fz + 'px;text-align:' + ha + ';vertical-align:' + va +
-        ';border-right:1px solid #d0d0d0;border-bottom:1px solid #d0d0d0;padding:1px 3px;white-space:pre-wrap;word-break:break-all;overflow:hidden;line-height:1.15;position:relative';
-      if (r < fro) st += ';position:sticky;top:' + tops[r] + 'px;z-index:' + (c === 0 ? 4 : 3);
-      else if (c === 0) st += ';position:sticky;left:0;z-index:2';
-      if (r < fro && c === 0) st += ';left:0';
-      const td = el('td', { style: st }, val);
-      if (sp) { if (sp[0] > 1) td.rowSpan = sp[0]; if (sp[1] > 1) td.colSpan = sp[1]; }
-      const editable = r > hr && hr >= 0 && c >= 1 && !(sp && sp[1] > 1);
-      if (note) td.appendChild(el('span', { style: 'position:absolute;top:0;right:0;width:0;height:0;border-top:' + Math.max(5, px(8)) + 'px solid #f29900;border-left:' + Math.max(5, px(8)) + 'px solid transparent' }));
-      if (note) td.title = note;
-      if (editable) { td.style.cursor = 'pointer'; td.addEventListener('click', () => rsEdit(R, r, c, hr, load, sp, span)); }
-      else if (note) {
-        td.style.cursor = 'pointer';
-        td.addEventListener('click', () => openModal((R.v[r][0] || '') + ' · ' + ((hr >= 0 ? R.v[hr][c] : '') || '').split('\n')[0], [val ? el('div', { style: 'font-weight:700;margin-bottom:6px' }, val) : null, el('div', { style: 'white-space:pre-wrap;line-height:1.5' }, note)].filter(Boolean), [el('div', { class: 'sp' }), el('button', { class: 'btn', onclick: closeModal }, '닫기')]));
-      }
-      tr.appendChild(td);
-    }
-    tb.appendChild(tr);
-  }
-  table.appendChild(tb);
-  wrap.appendChild(el('div', { style: 'overflow:auto;max-height:calc(100vh - 210px);border-top:1px solid #d0d0d0;border-left:1px solid #d0d0d0;background:#fff;-webkit-overflow-scrolling:touch' }, table));
+  const isTimeCol = c => R.v.some((row, r) => r > hr && /^\s*\d{1,2}:\d{2}\s*~/.test(row[c] || ''));
+  const timeCols = {}; for (let c = 0; c < R.nc; c++) if (isTimeCol(c)) timeCols[c] = 1;
+  // 세 칸 나누기: 아주 좁은 칸(구분선)을 기준으로 메인 / 입시·전문 / 스튜디오 2번방
+  const groups = []; let cur = [];
+  for (let c = 0; c < R.nc; c++) { const w = R.cols[c]; if (w && w < 40) { if (cur.length) groups.push(cur); cur = []; } else if (w) cur.push(c); }
+  if (cur.length) groups.push(cur);
+  let lastT = -1; for (let r = hr + 1; r < R.nr; r++) if (timeCols[0] && /^\s*\d{1,2}:\d{2}/.test(R.v[r][0] || '')) lastT = r + ((span[r + ',0'] || [1])[0]) - 1;
+  const allRows = [...Array(R.nr).keys()], timeRows = lastT > 0 ? allRows.filter(r => r <= lastT) : allRows;
+  const stack = S.rsStack !== false && groups.length > 1;
+  const blocks = stack ? groups.map((g, i) => ({ pre: i > 0 && !timeCols[g[0]] && timeCols[0], cols: i > 0 && !timeCols[g[0]] && timeCols[0] ? [0].concat(g) : g, rows: i === 0 ? allRows : timeRows })) : [{ cols: groups.flat(), rows: allRows }];
+  const drawBlock = (B, bi) => {
+    const cset = {}, rset = {}; B.cols.forEach(c => cset[c] = 1); B.rows.forEach(r => rset[r] = 1);
+    const tops = []; let acc = 0; B.rows.forEach(r => { tops[r] = acc; acc += px(R.rows[r] || 21); });
+    const table = el('table', { class: 'rsheet', style: 'display:table;border-collapse:separate;border-spacing:0;table-layout:fixed;width:' + B.cols.reduce((a, c) => a + px(R.cols[c]), 0) + 'px' });
+    const cg = el('colgroup'); B.cols.forEach(c => cg.appendChild(el('col', { style: 'width:' + px(R.cols[c]) + 'px' }))); table.appendChild(cg);
+    const tb = el('tbody', { style: 'display:table-row-group' });
+    B.rows.forEach(r => {
+      const tr = el('tr', { style: 'display:table-row;height:' + px(R.rows[r] || 21) + 'px' + (R.rows[r] === 0 ? ';display:none' : '') });
+      B.cols.forEach((c, ci) => {
+        const cv = cover[r + ',' + c];
+        if (cv && cset[cv[1]] && rset[cv[0]]) return;           // 같은 블록 안에서 합쳐진 칸
+        const blankCover = !!cv || (B.pre && c === 0 && r <= hr);   // 다른 블록에서 시작한 합친 칸 → 빈칸
+        let sp = blankCover ? null : span[r + ',' + c];
+        if (sp) { const h = B.rows.filter(x => x >= r && x < r + sp[0]).length, w = B.cols.filter(x => x >= c && x < c + sp[1]).length; sp = [h, w]; }
+        const bg = R.bg[r][c] || '#ffffff', note = blankCover ? '' : R.note[r][c], val = blankCover ? '' : R.v[r][c];
+        const fz = Math.max(8, Math.round((+R.fs[r][c] || 10) * zoom * 1.25));
+        const ha = { left: 'left', right: 'right', center: 'center', general: 'left', 'general-left': 'left', 'general-right': 'right' }[String(R.ha[r][c] || '').toLowerCase()] || 'left';
+        const va = { top: 'top', middle: 'middle', bottom: 'bottom' }[String(R.va[r][c] || '').toLowerCase()] || 'bottom';
+        let st = 'display:table-cell;background:' + bg + ';color:' + (R.fc[r][c] || '#000') + ';font-weight:' + (R.fw[r][c] === 'bold' ? 700 : 400) + ';font-size:' + fz + 'px;text-align:' + ha + ';vertical-align:' + va +
+          ';border-right:1px solid #d0d0d0;border-bottom:1px solid #d0d0d0;padding:1px 3px;white-space:pre-wrap;word-break:break-all;overflow:hidden;line-height:1.15;position:relative';
+        if (!stack && r < fro) st += ';position:sticky;top:' + tops[r] + 'px;z-index:' + (ci === 0 ? 4 : 3);
+        else if (ci === 0) st += ';position:sticky;left:0;z-index:2';
+        if (!stack && r < fro && ci === 0) st += ';left:0';
+        const td = el('td', { style: st }, val);
+        if (sp) { if (sp[0] > 1) td.rowSpan = sp[0]; if (sp[1] > 1) td.colSpan = sp[1]; }
+        const osp = span[r + ',' + c];
+        const editable = !blankCover && r > hr && hr >= 0 && !timeCols[c] && c >= 1 && !(osp && osp[1] > 1) && r <= (lastT > 0 ? lastT : R.nr);
+        if (note) td.appendChild(el('span', { style: 'position:absolute;top:0;right:0;width:0;height:0;border-top:' + Math.max(5, px(8)) + 'px solid #f29900;border-left:' + Math.max(5, px(8)) + 'px solid transparent' }));
+        if (note) td.title = note;
+        if (editable) { td.style.cursor = 'pointer'; td.addEventListener('click', () => rsEdit(R, r, c, hr, load, osp, span)); }
+        else if (note) {
+          td.style.cursor = 'pointer';
+          td.addEventListener('click', () => openModal((R.v[r][0] || '') + ' · ' + ((hr >= 0 ? R.v[hr][c] : '') || '').split('\n')[0], [val ? el('div', { style: 'font-weight:700;margin-bottom:6px' }, val) : null, el('div', { style: 'white-space:pre-wrap;line-height:1.5' }, note)].filter(Boolean), [el('div', { class: 'sp' }), el('button', { class: 'btn', onclick: closeModal }, '닫기')]));
+        }
+        tr.appendChild(td);
+      });
+      tb.appendChild(tr);
+    });
+    table.appendChild(tb);
+    return el('div', { style: (stack ? 'overflow-x:auto;' : 'overflow:auto;max-height:calc(100vh - 210px);') + 'border-top:1px solid #d0d0d0;border-left:1px solid #d0d0d0;background:#fff;-webkit-overflow-scrolling:touch' + (stack && bi ? ';margin-top:14px' : '') }, table);
+  };
+  if (groups.length > 1) bar.insertBefore(el('button', { class: 'btn', title: '보는 방식', onclick: () => { S.rsStack = !stack; render(); } }, stack ? '↔ 시트처럼 가로로' : '↕ 3칸 세로로'), bar.querySelector('.sp'));
+  blocks.forEach((B, i) => wrap.appendChild(drawBlock(B, i)));
   wrap.appendChild(el('div', { class: 'muted', style: 'font-size:12px;margin-top:8px' }, '칸을 누르면 이름·색·메모를 고칠 수 있어요 → 시트에 바로 기록돼요 · 주황 삼각형 = 메모 있음 · ' + (R.at || '') + ' 기준 (1분마다 새로 읽어요)'));
   return wrap;
 }
