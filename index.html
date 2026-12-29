@@ -1002,6 +1002,7 @@ function viewTeacher(name) {
     if (S.tTab === 'rec') { right.appendChild(lessonRecBox(name)); return el('div', { class: 'split' }, left, right); }
     if (S.tTab === 'chg') { right.appendChild(lchgBox(name)); return el('div', { class: 'split' }, left, right); }
     if (S.tTab === 'room') { right.appendChild(roomBox(name)); return el('div', { class: 'split' }, left, right); }
+    if (S.tTab === 'sched') { right.appendChild(viewSched(name)); right.classList.add('tsched-full'); return el('div', null, right); }
     if (S.tTab !== 'home') { right.appendChild(teacherDocsPanel(name, S.tTab)); return el('div', { class: 'split' }, left, right); }
     right.appendChild(el('h2', null, '지금 챙길 것', el('span', { class: 'n' }, alerts.length + '개')));
     if (!alerts.length) right.appendChild(el('div', { class: 'muted', style: 'padding:6px 0 10px' }, '지금 챙길 게 없어요.'));
@@ -4547,16 +4548,19 @@ function viewRoomSheet() {
 }
 
 /* ---------- 강사 시간표 (선생님 시간표 시트 → 앱 보기, 고치면 시트에 바로 기록) ---------- */
-function viewSched() {
-  const wrap = el('div', { class: 'panel', style: 'padding:12px' });
-  const names = teacherList().filter(n => !(typeof isSpecialT === 'function' && isSpecialT(n)));
+function viewSched(only) {
+  // only: 선생님 화면 안의 '시간표' 탭 (그 선생님 것만, 선생님 고르는 버튼 없음)
+  only = typeof only === 'string' ? only : '';
+  const mine = !!only && S.data.me.role === '선생님';
+  const wrap = el('div', { class: only ? '' : 'panel', style: only ? 'margin-top:10px' : 'padding:12px' });
+  const names = only ? [only] : teacherList().filter(n => !(typeof isSpecialT === 'function' && isSpecialT(n)));
   if (!names.length) { wrap.appendChild(el('div', { class: 'muted' }, '선생님 목록이 없어요.')); return wrap; }
   if (!S.schedT || names.indexOf(S.schedT) < 0) S.schedT = names[0];
   const D = S.sched && S.sched.name === S.schedT ? S.sched : null;
   const load = (fresh, sec) => { S.sched = { name: S.schedT, loading: true }; render(); api('apiSchedSheet', S.schedT, sec || 0, !!fresh).then(r => { S.sched = r; render(); }).catch(e => { S.sched = { name: S.schedT, err: (e && e.message) || '불러오지 못했어요' }; render(); }); };
-  const bar = el('div', { style: 'display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-bottom:10px' }, el('h2', { style: 'margin:0 8px 0 0' }, '강사 시간표'));
+  const bar = el('div', { style: 'display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-bottom:10px' }, el('h2', { style: 'margin:0 8px 0 0' }, mine ? '내 시간표' : only ? only + ' 선생님 시간표' : '강사 시간표'));
   wrap.appendChild(bar);
-  wrap.appendChild(el('div', { style: 'display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px' }, names.map(n => el('button', { class: 'btn' + (n === S.schedT ? ' pri' : ''), style: 'padding:5px 11px', onclick: () => { S.schedT = n; S.sched = null; render(); } }, n))));
+  if (!only) wrap.appendChild(el('div', { style: 'display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px' }, names.map(n => el('button', { class: 'btn' + (n === S.schedT ? ' pri' : ''), style: 'padding:5px 11px', onclick: () => { S.schedT = n; S.sched = null; render(); } }, n))));
   if (!D) { wrap.appendChild(el('div', { class: 'muted' }, '불러오는 중…')); setTimeout(() => load(false), 0); return wrap; }
   if (D.loading) { wrap.appendChild(el('div', { class: 'muted' }, '불러오는 중…')); return wrap; }
   bar.append(el('div', { class: 'sp' }), el('button', { class: 'btn', onclick: () => load(true, D.sec) }, '↻ 새로고침'), D.url ? el('a', { class: 'btn', href: D.url, target: '_blank', rel: 'noopener' }, '시트에서 열기 ↗') : null);
@@ -4618,13 +4622,13 @@ function viewSched() {
   }
   const extra = []; for (let r = 2; r < v.length; r++) { const t = (v[r][20] || '').trim(); if (t && !/^선생님\s*(스케줄 조정|결석)$/.test(t)) extra.push(t); }
   if (notes.length || stops.length || extra.length) {
-    const box = el('section', { class: 'rsx-card', style: 'padding:12px 14px' });
+    const box = el('section', { class: 'rsx-card', style: 'padding:12px 14px;margin-top:16px' });
     if (notes.length) box.append(el('div', { class: 'rsx-title', style: 'font-size:14px;margin-bottom:4px' }, '📝 수강생 특이사항'), el('ul', { style: 'margin:0 0 10px;padding-left:18px;font-size:13px;line-height:1.6' }, notes.map(t => el('li', null, t))));
     if (stops.length) box.append(el('div', { class: 'rsx-title', style: 'font-size:14px;margin-bottom:4px' }, '⏸️ 정지 · 대기 수강생'), el('div', { style: 'display:flex;flex-direction:column;gap:4px;font-size:13px;margin-bottom:10px' }, stops.map(([n, d, w]) => el('div', null, el('b', null, n), d ? el('span', { class: 'muted' }, ' · ' + d) : null, w ? ' — ' + w : null))));
     if (extra.length) box.append(el('div', { class: 'rsx-title', style: 'font-size:14px;margin-bottom:4px' }, '🗓️ 선생님 스케줄 · 결석'), el('ul', { style: 'margin:0;padding-left:18px;font-size:13px;line-height:1.6' }, extra.map(t => el('li', null, t))));
     wrap.appendChild(box);
   }
-  wrap.appendChild(el('div', { class: 'muted', style: 'font-size:12px;margin-top:6px' }, '칸을 누르면 이름·색·메모를 고칠 수 있어요 → 선생님 시간표 시트에 바로 기록돼요 · 조정 시간표 날짜를 누르면 날짜를 바꿀 수 있어요 · ' + (D.at || '') + ' 기준'));
+  wrap.appendChild(el('div', { class: 'muted', style: 'font-size:12px;margin-top:6px' }, (D.canFixed ? '칸을 누르면 이름·색·메모를 고칠 수 있어요 → 선생님 시간표 시트에 바로 기록돼요' : '📅 조정 시간표 칸을 누르면 이름·색·메모를 고칠 수 있어요 → 내 시간표 시트에 바로 기록돼요 · 📌 고정 시간표는 학원에서 바꿔요') + ' · 조정 시간표 날짜를 누르면 날짜를 바꿀 수 있어요 · ' + (D.at || '') + ' 기준'));
   return wrap;
 }
 function schedEdit(D, r, c, isDate, load, label) {
