@@ -190,7 +190,7 @@
 .exsec{margin-top:18px}.exsec h3{display:flex;align-items:center;gap:8px;font-size:15px;margin:0 0 6px}
 .exsec table td,.exsec table th{padding:8px 6px;font-size:13.5px}
 table.roomt,table.sched{display:table!important;width:auto}table.roomt thead,table.sched thead{display:table-header-group!important}table.roomt tbody,table.sched tbody{display:table-row-group!important}table.roomt tr,table.sched tr{display:table-row!important;padding:0}table.roomt th,table.roomt td,table.sched th,table.sched td{display:table-cell!important}
-.memolayout{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:16px;align-items:start}.memoside{display:flex;flex-direction:column;gap:12px;position:sticky;top:10px}@media(max-width:900px){.memolayout{grid-template-columns:1fr}.memoside{position:static}}table.roomt{border-collapse:collapse}table.roomt th,table.roomt td{border:1px solid var(--line);padding:5px 6px;font-size:12px;text-align:center;min-width:54px;white-space:nowrap}table.roomt td.tm{color:var(--sub);min-width:44px}table.roomt td.mine{background:#cfe8c4;font-weight:600}table.roomt td.busy{background:#e6e4de;color:#8a877f;font-size:11px}table.roomt td.free{background:#fff;cursor:pointer}table.roomt td.free:hover{background:#f3f7ff}.memogrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:12px}.memocard{border:1px solid var(--line);border-radius:12px;padding:12px 14px;cursor:pointer;min-height:90px;display:flex;flex-direction:column}.memocard:hover{box-shadow:0 2px 10px rgba(0,0,0,.07)}.memocard .mt{font-weight:700;font-size:14.5px;margin-bottom:4px;word-break:break-all}.memocard .mb{font-size:13px;color:#444;white-space:pre-wrap;word-break:break-all;display:-webkit-box;-webkit-line-clamp:7;-webkit-box-orient:vertical;overflow:hidden;flex:1}.memocard .md{font-size:11.5px;color:var(--sub);margin-top:8px}.memopaper .memotitle{width:100%;border:none;background:transparent;font-size:19px;font-weight:700;padding:6px 2px;outline:none}.memopaper .memobody{width:100%;min-height:58vh;border:none;background:transparent;font-size:15px;line-height:1.65;padding:6px 2px;outline:none;resize:vertical;font-family:inherit}.memocolor{width:22px;height:22px;border-radius:50%;border:1px solid #ccc;cursor:pointer;padding:0}.memocolor.on{outline:2px solid #333;outline-offset:1px}table.roomt td.book{background:#6d9eeb;color:#000;font-weight:600;cursor:pointer}.rk.book{background:#6d9eeb}table.roomt td.minex{background:#fff;color:#b45309;text-decoration:line-through;cursor:pointer}
+.rsx-card{background:#fff;border:1px solid var(--line,#e7e2d8);border-radius:16px;margin:0 0 16px;overflow:hidden;box-shadow:0 1px 2px rgba(0,0,0,.03)}.rsx-head{display:flex;align-items:center;gap:10px;padding:12px 14px;border-bottom:1px solid var(--line,#eee);background:linear-gradient(180deg,#fffdf6,#fff)}.rsx-emo{font-size:22px}.rsx-title{font-weight:800;font-size:16px}.rsx-sub{font-weight:500;font-size:12px;color:var(--muted,#888);margin-left:8px}.rsx-info{font-size:12px;color:#b45309;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.rsx-count{font-size:12px;color:var(--muted,#888);background:#f4f1ea;border-radius:999px;padding:3px 9px}.rsx-scroll{overflow:auto;max-height:72vh;-webkit-overflow-scrolling:touch}table.rsx{display:table!important}table.rsx thead{display:table-header-group!important}table.rsx tbody{display:table-row-group!important}table.rsx tr{display:table-row!important}table.rsx td,table.rsx th{display:table-cell!important}table.rsx{border-collapse:separate;border-spacing:0;width:100%;min-width:max-content}table.rsx th{position:sticky;top:0;z-index:2;background:#faf7f0;padding:7px 4px;border-bottom:1px solid #ece6d9;min-width:74px;font-weight:700;text-align:center;vertical-align:bottom}.rsx-rn{font-size:13px}.rsx-rd{font-size:10.5px;color:var(--muted,#999);font-weight:500;margin-top:1px;white-space:nowrap}table.rsx td{padding:3px;border-bottom:1px solid #f2eee6;vertical-align:middle;height:44px;min-width:74px;max-width:130px}table.rsx td.rsx-t{max-width:58px}table.rsx .rsx-t{position:sticky;left:0;z-index:1;background:#fff;min-width:58px;width:58px;text-align:right;padding-right:8px;font-size:12.5px;color:#555;border-right:1px solid #f0ebe1}table.rsx th.rsx-t{z-index:3;background:#faf7f0}table.rsx tr.now td{background:#fff8e1}table.rsx tr.now .rsx-t{background:#fff3c4}.rsx-now{display:block;font-size:10px;color:#b45309;font-weight:700}.rsx-c{position:relative;height:38px;border-radius:9px;display:flex;align-items:center;justify-content:center;gap:4px;font-size:13px;cursor:pointer;transition:transform .08s;padding:0 4px;text-align:center;line-height:1.1;box-sizing:border-box}.rsx-c:hover{outline:2px solid #1f4e7933}.rsx-c:active{transform:scale(.97)}.rsx-c:not(.on){background:transparent;border:1px dashed #ece7dc}.rsx-c.on{background:#f6f3ec}.rsx-c b{font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:110px}.rsx-c.cont{color:#999;font-size:11px;cursor:default}td.rsx-split{padding:2px 3px}td.rsx-split .rsx-c{height:18px;font-size:11.5px;border-radius:6px;margin:1px 0}.rsx-h{position:absolute;left:4px;font-size:9px;color:#aaa}.rsx-dot{position:absolute;top:4px;right:4px;width:6px;height:6px;border-radius:50%;background:#f29900}.rsx-foot{font-size:12.5px;color:#7a6a4f;background:#fffaf0;border:1px solid #f1e6cf;border-radius:12px;padding:10px 12px;line-height:1.6}@media(max-width:700px){table.rsx th{min-width:64px}.rsx-c{font-size:12px}table.rsx .rsx-t{min-width:48px;width:48px;font-size:11.5px}.rsx-sub{display:block;margin:0}}.memolayout{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:16px;align-items:start}.memoside{display:flex;flex-direction:column;gap:12px;position:sticky;top:10px}@media(max-width:900px){.memolayout{grid-template-columns:1fr}.memoside{position:static}}table.roomt{border-collapse:collapse}table.roomt th,table.roomt td{border:1px solid var(--line);padding:5px 6px;font-size:12px;text-align:center;min-width:54px;white-space:nowrap}table.roomt td.tm{color:var(--sub);min-width:44px}table.roomt td.mine{background:#cfe8c4;font-weight:600}table.roomt td.busy{background:#e6e4de;color:#8a877f;font-size:11px}table.roomt td.free{background:#fff;cursor:pointer}table.roomt td.free:hover{background:#f3f7ff}.memogrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:12px}.memocard{border:1px solid var(--line);border-radius:12px;padding:12px 14px;cursor:pointer;min-height:90px;display:flex;flex-direction:column}.memocard:hover{box-shadow:0 2px 10px rgba(0,0,0,.07)}.memocard .mt{font-weight:700;font-size:14.5px;margin-bottom:4px;word-break:break-all}.memocard .mb{font-size:13px;color:#444;white-space:pre-wrap;word-break:break-all;display:-webkit-box;-webkit-line-clamp:7;-webkit-box-orient:vertical;overflow:hidden;flex:1}.memocard .md{font-size:11.5px;color:var(--sub);margin-top:8px}.memopaper .memotitle{width:100%;border:none;background:transparent;font-size:19px;font-weight:700;padding:6px 2px;outline:none}.memopaper .memobody{width:100%;min-height:58vh;border:none;background:transparent;font-size:15px;line-height:1.65;padding:6px 2px;outline:none;resize:vertical;font-family:inherit}.memocolor{width:22px;height:22px;border-radius:50%;border:1px solid #ccc;cursor:pointer;padding:0}.memocolor.on{outline:2px solid #333;outline-offset:1px}table.roomt td.book{background:#6d9eeb;color:#000;font-weight:600;cursor:pointer}.rk.book{background:#6d9eeb}table.roomt td.minex{background:#fff;color:#b45309;text-decoration:line-through;cursor:pointer}
 .avatar{position:relative;display:inline-flex;align-items:center;justify-content:center;border-radius:50%;background:#e6e1d6;color:#6b675f;font-weight:700;overflow:visible;flex:none;vertical-align:middle}.avatar img{width:100%;height:100%;object-fit:cover;border-radius:50%}.avatar .cam{position:absolute;right:-4px;bottom:-4px;font-size:11px;background:#fff;border-radius:50%;padding:2px;box-shadow:0 1px 3px rgba(0,0,0,.2);line-height:1}.rk{display:inline-block;width:12px;height:12px;border:1px solid var(--line);vertical-align:-2px;border-radius:3px}.rk.mine{background:#cfe8c4}.rk.busy{background:#e6e4de}.rk.free{background:#fff}.rk.minex{background:#fff;border-color:#b45309}
 label.flab{display:block;font-size:12.5px;color:var(--sub);margin:10px 0 4px}
 .fgrid{display:grid;grid-template-columns:1fr 1fr;gap:4px 12px}.fgrid .w2{grid-column:1/-1}
@@ -4375,6 +4375,61 @@ function rsEdit(R, r, c, hr, load, sp, span) {
     el('div', { class: 'muted', style: 'font-size:12px;margin-top:8px' }, '저장하면 연습실예약 시트에 바로 들어가고, 직원 채팅에 누가 고쳤는지 남아요.')],
     [el('div', { class: 'sp' }), el('button', { class: 'btn', onclick: closeModal }, '취소'), save]);
 }
+/* 연습실예약 '앱 보기': 시트를 메인 / 입시·전문 / 스튜디오 2번방 카드로 다시 그림 (색 의미는 시트 그대로) */
+function rsApp(wrap, R, o) {
+  const { hr, span, cover, timeCols, groups, lastT, load } = o;
+  const PLAIN = { '#ffffff': 1, '#fff2cc': 1, '#fef2cc': 1, '': 1 };
+  const LEG = [['#d9ead3', '고정'], ['#b6d7a8', '임시'], ['#c9daf8', '미확정·신규'], ['#6d9eeb', '선생님 앱예약'], ['#f4cccc', '빨강']];
+  const hours = [];
+  for (let r = hr + 1; r <= (lastT > 0 ? lastT : R.nr - 1); r++) { const t = (R.v[r][0] || '').trim(); if (/^\d{1,2}:\d{2}/.test(t)) hours.push({ r, h: (span[r + ',0'] || [1])[0], label: t.split('~')[0].trim(), full: t }); }
+  const dayIdx = '월화수목금토'.indexOf(String(R.tab).trim()[0]);
+  const now = new Date(Date.now() + 9 * 3600000), isToday = dayIdx >= 0 && now.getUTCDay() === dayIdx + 1, nowH = now.getUTCHours();
+  const hour24 = s => { let h = +s.split(':')[0]; return h < 11 ? h + 12 : h; };
+  const META = [['🎹', '메인 연습실', '1~12번'], ['🎓', '입시 · 전문 연습실', '입시·전문반 전용'], ['💻', '스튜디오 2번방', '컴퓨터 6대 · 미디/이론']];
+  const legend = el('div', { style: 'display:flex;gap:10px;flex-wrap:wrap;align-items:center;font-size:12px;margin:2px 0 12px' }, LEG.map(([c, t]) => el('span', { style: 'display:inline-flex;align-items:center;gap:5px' }, el('i', { style: 'width:12px;height:12px;border-radius:4px;background:' + c + ';display:inline-block;border:1px solid rgba(0,0,0,.08)' }), t)),
+    el('span', { style: 'display:inline-flex;align-items:center;gap:5px' }, el('i', { style: 'width:7px;height:7px;border-radius:50%;background:#f29900;display:inline-block' }), '메모 있음'));
+  wrap.appendChild(legend);
+  const cell = (r, c, half) => {
+    const v = (R.v[r][c] || '').trim(), bg = String(R.bg[r][c] || '').toLowerCase(), note = R.note[r][c] || '', colored = !PLAIN[bg];
+    const box = el('div', { class: 'rsx-c' + (v || colored ? ' on' : '') + (half ? ' half' : ''), style: (colored ? 'background:' + bg + ';' : '') + (R.fc[r][c] && R.fc[r][c] !== '#000000' && v ? 'color:' + R.fc[r][c] + ';' : '') },
+      half ? el('span', { class: 'rsx-h' }, half) : null, v ? el('b', null, v) : null, note ? el('i', { class: 'rsx-dot', title: note }) : null);
+    const osp = span[r + ',' + c];
+    if (!timeCols[c] && c >= 1 && !(osp && osp[1] > 1)) box.addEventListener('click', () => rsEdit(R, r, c, hr, load, osp, span));
+    return box;
+  };
+  groups.forEach((g, gi) => {
+    const rooms = g.filter(c => !timeCols[c]);
+    if (!rooms.length) return;
+    const m = META[gi] || ['🎵', '연습실', ''];
+    const info = [0, 1].map(r => g.map(c => (R.v[r][c] || '').trim()).filter(x => x && !/^\d+월\s*\d+일|WiFi|홈페이지|www\.|연락처|010-|^안내$|공지사항|연습실예약$/.test(x))).flat().filter(x => !/예약$/.test(x) || x.length > 14).slice(0, 2);
+    const card = el('section', { class: 'rsx-card' });
+    card.appendChild(el('div', { class: 'rsx-head' }, el('span', { class: 'rsx-emo' }, m[0]), el('div', { style: 'flex:1;min-width:0' }, el('div', { class: 'rsx-title' }, m[1], el('span', { class: 'rsx-sub' }, m[2])), info.length ? el('div', { class: 'rsx-info' }, info.join(' · ')) : null),
+      el('span', { class: 'rsx-count' }, rooms.length + '칸')));
+    const tbl = el('table', { class: 'rsx' });
+    const thead = el('tr', null, el('th', { class: 'rsx-t' }, ''), rooms.map(c => { const p = (R.v[hr][c] || '').split('\n').map(x => x.trim()).filter(Boolean); return el('th', null, el('div', { class: 'rsx-rn' }, (p[0] || '').replace(/\s*\/\s*$/, '')), p[1] ? el('div', { class: 'rsx-rd' }, p.slice(1).join(' ').replace(/\s*\/\s*/g, '·').replace(/·$/, '')) : null); }));
+    tbl.appendChild(el('thead', null, thead));
+    const tb = el('tbody');
+    hours.forEach(H => {
+      const cur = isToday && hour24(H.label) === nowH;
+      const tr = el('tr', { class: cur ? 'now' : '' }, el('td', { class: 'rsx-t' }, el('b', null, H.label), cur ? el('span', { class: 'rsx-now' }, '지금') : null));
+      rooms.forEach(c => {
+        const td = el('td');
+        const cv = cover[H.r + ',' + c];
+        if (cv && cv[0] < H.r) { td.appendChild(el('div', { class: 'rsx-c on cont', style: PLAIN[String(R.bg[cv[0]][cv[1]]).toLowerCase()] ? '' : 'background:' + R.bg[cv[0]][cv[1]] }, '↑')); }
+        else if (H.h === 2 && !(span[H.r + ',' + c] && span[H.r + ',' + c][0] >= 2)) { td.classList.add('rsx-split'); td.append(cell(H.r, c, ':00'), cell(H.r + 1, c, ':30')); }
+        else td.appendChild(cell(H.r, c));
+        tr.appendChild(td);
+      });
+      tb.appendChild(tr);
+    });
+    tbl.appendChild(tb);
+    card.appendChild(el('div', { class: 'rsx-scroll' }, tbl));
+    wrap.appendChild(card);
+  });
+  const foot = [];
+  for (let r = (lastT > 0 ? lastT + 1 : R.nr); r < R.nr; r++) { const t = R.v[r].map(x => (x || '').trim()).filter(Boolean); if (t.length) foot.push(t.join(' ')); }
+  if (foot.length) wrap.appendChild(el('div', { class: 'rsx-foot' }, foot.map(t => el('div', null, '• ' + t))));
+}
 function viewRoomSheet() {
   const wrap = el('div', { class: 'panel', style: 'padding:12px' });
   if (!isStaff()) { wrap.appendChild(el('div', { class: 'muted' }, '원장·직원만 볼 수 있어요.')); return wrap; }
@@ -4408,7 +4463,19 @@ function viewRoomSheet() {
   if (cur.length) groups.push(cur);
   let lastT = -1; for (let r = hr + 1; r < R.nr; r++) if (timeCols[0] && /^\s*\d{1,2}:\d{2}/.test(R.v[r][0] || '')) lastT = r + ((span[r + ',0'] || [1])[0]) - 1;
   const allRows = [...Array(R.nr).keys()], timeRows = lastT > 0 ? allRows.filter(r => r <= lastT) : allRows;
-  const stack = S.rsStack !== false && groups.length > 1;
+  const stack = false;
+  const appMode = (S.rsMode || 'app') === 'app' && groups.length > 0;
+  bar.insertBefore(el('div', { style: 'display:inline-flex;border:1px solid var(--line,#ddd);border-radius:999px;overflow:hidden' },
+    el('button', { class: 'btn' + (appMode ? ' pri' : ''), style: 'border:0;border-radius:0;padding:5px 12px', onclick: () => { S.rsMode = 'app'; render(); } }, '📱 앱 보기'),
+    el('button', { class: 'btn' + (!appMode ? ' pri' : ''), style: 'border:0;border-radius:0;padding:5px 12px', onclick: () => { S.rsMode = 'sheet'; render(); } }, '📄 시트 보기')), bar.querySelector('.sp'));
+  if (appMode) {
+    bar.querySelectorAll('[title="작게"],[title="크게"]').forEach(b => b.remove());
+    [...bar.querySelectorAll('span.muted')].forEach(x => /%$/.test(x.textContent) && x.remove());
+    rsApp(wrap, R, { hr, span, cover, timeCols, groups, lastT, load });
+    wrap.appendChild(el('div', { class: 'muted', style: 'font-size:12px;margin-top:10px' }, '칸을 누르면 이름·색·메모를 고칠 수 있어요 → 시트에 바로 기록돼요 · ' + (R.at || '') + ' 기준'));
+    return wrap;
+  }
+
   const blocks = stack ? groups.map((g, i) => ({ pre: i > 0 && !timeCols[g[0]] && timeCols[0], cols: i > 0 && !timeCols[g[0]] && timeCols[0] ? [0].concat(g) : g, rows: i === 0 ? allRows : timeRows })) : [{ cols: groups.flat(), rows: allRows }];
   const drawBlock = (B, bi) => {
     const cset = {}, rset = {}; B.cols.forEach(c => cset[c] = 1); B.rows.forEach(r => rset[r] = 1);
@@ -4451,7 +4518,6 @@ function viewRoomSheet() {
     table.appendChild(tb);
     return el('div', { style: (stack ? 'overflow-x:auto;' : 'overflow:auto;max-height:calc(100vh - 210px);') + 'border-top:1px solid #d0d0d0;border-left:1px solid #d0d0d0;background:#fff;-webkit-overflow-scrolling:touch' + (stack && bi ? ';margin-top:14px' : '') }, table);
   };
-  if (groups.length > 1) bar.insertBefore(el('button', { class: 'btn', title: '보는 방식', onclick: () => { S.rsStack = !stack; render(); } }, stack ? '↔ 시트처럼 가로로' : '↕ 3칸 세로로'), bar.querySelector('.sp'));
   blocks.forEach((B, i) => wrap.appendChild(drawBlock(B, i)));
   wrap.appendChild(el('div', { class: 'muted', style: 'font-size:12px;margin-top:8px' }, '칸을 누르면 이름·색·메모를 고칠 수 있어요 → 시트에 바로 기록돼요 · 주황 삼각형 = 메모 있음 · ' + (R.at || '') + ' 기준 (1분마다 새로 읽어요)'));
   return wrap;
