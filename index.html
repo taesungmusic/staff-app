@@ -430,7 +430,7 @@ function render() {
   const v = { ownerhome: viewOwnerHome, bizcard: viewBizCard, instaad: viewInstaAd, memos: viewMemos, studentedit: viewStudentEdit, teacheredit: viewTeacherEdit,
     spreview: viewStudentPreview,
     tpreview: () => viewPlaceholder('강사 화면', '강사 목록에 선생님을 넣으면 여기에 선생님별 화면이 나와요.', ['원장 → 강사 목록에서 선생님 추가']),
-    formedit: viewFormEdit, consult: viewConsult, reports: viewReports, lchg: viewLchg, onboard: viewOnboard, pay: viewPay, practice: viewPractice, vac: viewVac, search: viewSearch, stats: viewStats, coupons: viewCoupons, ensemble: viewEnsemble, tlogs: viewTlogs, tweek: viewTeacherWeek, tpay: viewTPay, calc: viewCalc, att: viewAtt, showcase: viewShowcase, promo: viewPromo, tpart: () => el('div', { class: 'panel' }, el('h2', null, (S.tpart || '파트')), el('div', { class: 'muted' }, '아직 이 파트에 넣은 선생님이 없어요. 넣고 싶은 선생님을 알려 주시면 추가해 드려요.')), today: viewToday, chat: () => chatPanel(true), exam: viewExam, calendar: viewCalendar, links: viewLinks, templates: viewTemplates, tasks: viewTasks, checks: viewChecks, students: viewStudents, settings: viewSettings }[S.view] || viewToday;
+    formedit: viewFormEdit, consult: viewConsult, reports: viewReports, lchg: viewLchg, onboard: viewOnboard, pay: viewPay, practice: viewPractice, vac: viewVac, search: viewSearch, stats: viewStats, coupons: viewCoupons, ensemble: viewEnsemble, tlogs: viewTlogs, tweek: viewTeacherWeek, tpay: viewTPay, calc: viewCalc, roomsheet: viewRoomSheet, att: viewAtt, showcase: viewShowcase, promo: viewPromo, tpart: () => el('div', { class: 'panel' }, el('h2', null, (S.tpart || '파트')), el('div', { class: 'muted' }, '아직 이 파트에 넣은 선생님이 없어요. 넣고 싶은 선생님을 알려 주시면 추가해 드려요.')), today: viewToday, chat: () => chatPanel(true), exam: viewExam, calendar: viewCalendar, links: viewLinks, templates: viewTemplates, tasks: viewTasks, checks: viewChecks, students: viewStudents, settings: viewSettings }[S.view] || viewToday;
   if (String(S.view).indexOf('t:') === 0) { m.appendChild(viewTeacher(S.view.slice(2))); return; }
   if (S.view === 'teachers') { m.appendChild(viewTeachers()); return; }
   m.appendChild(v());
@@ -1097,7 +1097,7 @@ function renderNav() {
     if (!S.tFirst) { S.tFirst = true; if (S.view === 'today') S.view = 't:' + S.data.me.teacher; }
   }
   // 원장만: 위쪽 큰 묶음(원장·직원·강사·수강생). 직원·강사는 자기 메뉴만 보임
-  const GROUPS = { owner: ['원장', [['ownerhome', '원장 공간'], ['tpay', '강사 급여'], ['calc', '계산기'], ['memos', '메모'], ['formedit', '가입 신청서'], ['studentedit', '수강생 화면'], ['teacheredit', '강사 목록'], ['templates', '안내문구'], ['links', '바로가기'], ['bizcard', '명함 큐알'], ['instaad', '인스타 광고'], ['settings', '설정']]], staff: ['학원', staffTabs],
+  const GROUPS = { owner: ['원장', [['ownerhome', '원장 공간']].concat(RS_ON ? [['roomsheet', '연습실예약']] : [], [['tpay', '강사 급여'], ['calc', '계산기'], ['memos', '메모'], ['formedit', '가입 신청서'], ['studentedit', '수강생 화면'], ['teacheredit', '강사 목록'], ['templates', '안내문구'], ['links', '바로가기'], ['bizcard', '명함 큐알'], ['instaad', '인스타 광고'], ['settings', '설정']])], staff: ['학원', staffTabs],
     teacher: ['강사', [['tlogs', '근태 기록'], ['tweek', '출강요일표'], ['tpart', '파트']].concat(teacherList().length ? teacherList().map(n => ['t:' + n, n + ' 선생님']) : [['tpreview', '강사 화면']])], student: ['수강생', [['spreview', '수강생 화면 미리보기']]] };
   const rb = $('rolebar'); rb.textContent = '';
   const sb = $('subbar'); sb.textContent = ''; sb.style.display = 'none';
@@ -4346,6 +4346,67 @@ function viewAtt() {
   return wrap;
 }
 
+/* ---------- 원장: 연습실예약 시트 그대로 보기 (색·병합·메모, 읽기 전용) ---------- */
+function viewRoomSheet() {
+  const wrap = el('div', { class: 'panel', style: 'padding:12px' });
+  if (!isStaff()) { wrap.appendChild(el('div', { class: 'muted' }, '원장·직원만 볼 수 있어요.')); return wrap; }
+  const R = S.rsheet;
+  const zoom = S.rsZoom || (innerWidth < 700 ? 0.55 : 0.75);
+  const load = (tab, fresh) => { S.rsheet = Object.assign({}, R || {}, { loading: true }); render(); api('apiRoomSheet', tab || '', !!fresh).then(r => { S.rsheet = r; render(); }).catch(e => { S.rsheet = { err: (e && e.message) || '불러오지 못했어요', tabs: (R && R.tabs) || [] }; render(); }); };
+  const bar = el('div', { style: 'display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-bottom:10px' }, el('h2', { style: 'margin:0 8px 0 0' }, '연습실예약'));
+  wrap.appendChild(bar);
+  if (!R) { wrap.appendChild(el('div', { class: 'muted' }, '시트를 불러오는 중…')); setTimeout(() => load(''), 0); return wrap; }
+  (R.tabs || []).forEach(t => bar.appendChild(el('button', { class: 'btn' + (t === R.tab ? ' pri' : ''), style: 'padding:5px 11px', onclick: () => load(t) }, t.trim().replace(/요일$/, ''))));
+  bar.appendChild(el('div', { class: 'sp' }));
+  bar.append(
+    el('button', { class: 'btn', title: '작게', onclick: () => { S.rsZoom = Math.max(0.35, +(zoom - 0.1).toFixed(2)); render(); } }, '－'),
+    el('span', { class: 'muted', style: 'font-size:12px;min-width:36px;text-align:center' }, Math.round(zoom * 100) + '%'),
+    el('button', { class: 'btn', title: '크게', onclick: () => { S.rsZoom = Math.min(1.3, +(zoom + 0.1).toFixed(2)); render(); } }, '＋'),
+    el('button', { class: 'btn', onclick: () => load(R.tab, true) }, '↻ 새로고침'),
+    S.data.sheets && S.data.sheets.room ? el('a', { class: 'btn', href: S.data.sheets.room, target: '_blank', rel: 'noopener' }, '시트에서 열기 ↗') : null);
+  if (R.err) { wrap.appendChild(el('div', { class: 'muted' }, R.err)); return wrap; }
+  if (R.loading || !R.v) { wrap.appendChild(el('div', { class: 'muted' }, '불러오는 중…')); return wrap; }
+  // 병합 정보
+  const span = {}, hidden = {};
+  (R.merges || []).forEach(([r, c, h, w]) => { span[r + ',' + c] = [h, w]; for (let i = r; i < r + h; i++) for (let j = c; j < c + w; j++) if (i !== r || j !== c) hidden[i + ',' + j] = 1; });
+  const px = n => Math.round(n * zoom);
+  const hr = R.v.findIndex(row => row.some(x => /^\s*1번/.test(x)));
+  const fro = Math.min(Math.max(R.frozen || 0, hr + 1), R.nr);
+  const tops = []; let acc = 0; for (let i = 0; i < R.nr; i++) { tops.push(acc); acc += px(R.rows[i] || 21); }
+  const table = el('table', { class: 'rsheet', style: 'display:table;border-collapse:separate;border-spacing:0;table-layout:fixed;width:' + R.cols.reduce((a, w) => a + px(w), 0) + 'px' });
+  const cg = el('colgroup'); R.cols.forEach(w => cg.appendChild(el('col', { style: 'width:' + px(w) + 'px' + (w ? '' : ';visibility:collapse') }))); table.appendChild(cg);
+  const tb = el('tbody', { style: 'display:table-row-group' });
+  for (let r = 0; r < R.nr; r++) {
+    const tr = el('tr', { style: 'display:table-row;height:' + px(R.rows[r] || 21) + 'px' + (R.rows[r] === 0 ? ';display:none' : '') });
+    for (let c = 0; c < R.nc; c++) {
+      if (hidden[r + ',' + c] || !R.cols[c]) continue;
+      const sp = span[r + ',' + c];
+      const bg = R.bg[r][c] || '#ffffff', note = R.note[r][c], val = R.v[r][c];
+      const fz = Math.max(8, Math.round((+R.fs[r][c] || 10) * zoom * 1.25));
+      const ha = { left: 'left', right: 'right', center: 'center', general: 'left', 'general-left': 'left', 'general-right': 'right' }[String(R.ha[r][c] || '').toLowerCase()] || 'left';
+      const va = { top: 'top', middle: 'middle', bottom: 'bottom' }[String(R.va[r][c] || '').toLowerCase()] || 'bottom';
+      let st = 'display:table-cell;background:' + bg + ';color:' + (R.fc[r][c] || '#000') + ';font-weight:' + (R.fw[r][c] === 'bold' ? 700 : 400) + ';font-size:' + fz + 'px;text-align:' + ha + ';vertical-align:' + va +
+        ';border-right:1px solid #d0d0d0;border-bottom:1px solid #d0d0d0;padding:1px 3px;white-space:pre-wrap;word-break:break-all;overflow:hidden;line-height:1.15;position:relative';
+      if (r < fro) st += ';position:sticky;top:' + tops[r] + 'px;z-index:' + (c === 0 ? 4 : 3);
+      else if (c === 0) st += ';position:sticky;left:0;z-index:2';
+      if (r < fro && c === 0) st += ';left:0';
+      const td = el('td', { style: st }, val);
+      if (sp) { if (sp[0] > 1) td.rowSpan = sp[0]; if (sp[1] > 1) td.colSpan = sp[1]; }
+      if (note) {
+        td.appendChild(el('span', { style: 'position:absolute;top:0;right:0;width:0;height:0;border-top:' + Math.max(5, px(8)) + 'px solid #f29900;border-left:' + Math.max(5, px(8)) + 'px solid transparent' }));
+        td.style.cursor = 'pointer'; td.title = note;
+        td.addEventListener('click', () => openModal((R.v[r][0] || '') + ' · ' + ((hr >= 0 ? R.v[hr][c] : '') || '').split('\n')[0], [val ? el('div', { style: 'font-weight:700;margin-bottom:6px' }, val) : null, el('div', { style: 'white-space:pre-wrap;line-height:1.5' }, note)].filter(Boolean), [el('div', { class: 'sp' }), el('button', { class: 'btn', onclick: closeModal }, '닫기')]));
+      }
+      tr.appendChild(td);
+    }
+    tb.appendChild(tr);
+  }
+  table.appendChild(tb);
+  wrap.appendChild(el('div', { style: 'overflow:auto;max-height:calc(100vh - 210px);border-top:1px solid #d0d0d0;border-left:1px solid #d0d0d0;background:#fff;-webkit-overflow-scrolling:touch' }, table));
+  wrap.appendChild(el('div', { class: 'muted', style: 'font-size:12px;margin-top:8px' }, '보기 전용이에요 · 주황 삼각형 칸을 누르면 메모가 보여요 · ' + (R.at || '') + ' 기준 (1분마다 새로 읽어요)'));
+  return wrap;
+}
+
 /* ---------- 모달 ---------- */
 function openModal(title, body, foot) {
   const m = $('modal'); m.textContent = '';
@@ -4488,6 +4549,11 @@ const Mock = {
   apiAttList(d) { const t = new Date(Date.now() + 9 * 3600000).toISOString().slice(0, 10); return { date: d || t, today: t, days: { [t]: 6 }, list: (d && d !== t) ? [] : [{ id: 'a1', date: t, time: '13:02', name: '선생님A', group: '선생님', kind: '출근', how: 'QR' }, { id: 'a2', date: t, time: '21:40', name: '선생님A', group: '선생님', kind: '퇴근', how: 'QR' }, { id: 'a3', date: t, time: '12:55', name: '실장', group: '직원', kind: '출근', how: 'QR' }, { id: 'a4', date: t, time: '15:10', name: '학생A', group: '수강생', kind: '출석', how: 'QR' }, { id: 'a5', date: t, time: '16:05', name: '학생B', group: '수강생', kind: '출석', how: '데스크' }, { id: 'a6', date: t, time: '14:00', name: '선생님B', group: '선생님', kind: '출근', how: '데스크' }] }; },
   apiAttCheck() { return { name: '선생님A', group: '선생님', kind: '출근', time: '13:02', today: [{ kind: '출근', time: '13:02' }] }; },
   apiAttDesk(o) { return o; }, apiAttDelete() { return true; }, apiAttKey() { return { key: 'demo1234' }; },
+  apiRoomSheet() { if (window.__RS_MOCK) return window.__RS_MOCK; const nr = 8, nc = 5, A = (f) => Array.from({ length: nr }, (_, r) => Array.from({ length: nc }, (_, c) => f(r, c)));
+    return { tab: '월요일', tabs: ['월요일', '화요일', '수요일', '목요일', '금요일', '토요일'], at: '12/29 11:40', nr, nc, frozen: 1, cols: [140, 110, 110, 110, 110], rows: [50, 36, 30, 30, 30, 30, 30, 30], merges: [[0, 0, 1, 5]],
+      v: A((r, c) => r === 0 ? (c ? '' : '1월4일 월요일') : r === 1 ? ['', '1번/보컬', '2번/기타', '7번/드럼', '12번/합주실'][c] : c === 0 ? (10 + r) + ':00~' + (11 + r) + ':00' : (r === 3 && c === 2 ? '학생A' : '')),
+      bg: A((r, c) => r < 2 ? '#ffe599' : c === 0 ? '#fff2cc' : (r === 4 && c === 3 ? '#d9ead3' : r === 5 && c === 1 ? '#c9daf8' : '#ffffff')), fc: A(() => '#000000'), fw: A((r) => r < 2 ? 'bold' : 'normal'), fs: A((r) => r === 0 ? 24 : 14),
+      ha: A(() => 'center'), va: A(() => 'middle'), note: A((r, c) => r === 4 && c === 3 ? '학생B 드럼 선생님A T' : '') }; },
   apiPromoList() { return MOCK_PROMO; },
   apiPromoSave(o) { const r = Object.assign({}, MOCK_PROMO.works.find(x => x.id === o.id) || { id: 'w' + Date.now(), by: '원장', at: '2026-12-27 10:30' }, o, { up: '2026-12-27 10:31' }); MOCK_PROMO.works = MOCK_PROMO.works.filter(x => x.id !== r.id).concat([r]); return r; },
   apiPromoPost(id, c, done, url) { const w = MOCK_PROMO.works.find(x => x.id === id); w.posts = w.posts || {}; if (done) w.posts[c] = { by: '원장', at: '2026-12-27 10:40', url }; else delete w.posts[c]; const all = w.cats.every(k => w.posts[k]); if (all) w.state = '완료'; else if (w.state === '완료') w.state = '올리기'; return Object.assign({}, w); },
@@ -4572,7 +4638,7 @@ const Mock = {
 };
 
 /* ---------- 푸시 알림 (이 기기) ---------- */
-const ATT_ON = false;
+const ATT_ON = false, RS_ON = PREVIEW;
 let ATT_KEY = (() => { try { const k = new URLSearchParams(location.search).get('att'); if (k) { localStorage.setItem('attKey', JSON.stringify({ k: k, t: Date.now() })); history.replaceState(null, '', location.pathname); } const j = JSON.parse(localStorage.getItem('attKey') || 'null'); return j && Date.now() - j.t < 15 * 60000 ? j.k : null; } catch (e) { return null; } })();
 let PUSH_V = (() => { try { const v = new URLSearchParams(location.search).get('v'); if (v != null) history.replaceState(null, '', location.pathname); return v; } catch (e) { return null; } })();
 function goView(v) {
