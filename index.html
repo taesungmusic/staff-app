@@ -2083,11 +2083,20 @@ function memoSide() {
   const rows = el('div');
   const clearBtn = el('button', { class: 'btn ghost', style: 'padding:3px 9px;font-size:12.5px', onclick: () => { if (!confirm('오늘의 할일을 모두 지울까요?')) return; S.todoDay = { date: today, h: {} }; keep(); render(); } }, '모두 지우기');
   todo.appendChild(el('div', { style: 'display:flex;align-items:center;gap:6px;margin-bottom:6px' }, el('b', { style: 'flex:1;font-size:15px' }, '🕗 오늘의 할일'), clearBtn));
+  S.todoDay.f = S.todoDay.f || {};
+  const lineInp = (val, onv) => {
+    const inp = el('input', { type: 'text', value: val || '', style: 'flex:1;min-width:0;border:none;border-bottom:1px dashed var(--line,#e5e1d8);background:transparent;padding:6px 4px;font:inherit;font-size:14px;outline:none' });
+    inp.addEventListener('input', () => { onv(inp.value); keep(); });
+    inp.addEventListener('keydown', e => { if (e.key === 'Enter') { const all = [...rows.querySelectorAll('input')], n = all[all.indexOf(inp) + 1]; if (n) n.focus(); } });
+    return inp;
+  };
+  for (let i = 0; i < 3; i++) rows.appendChild(el('div', { style: 'display:flex;align-items:center;gap:8px' },
+    el('div', { style: 'width:62px;flex:none;font-size:12.5px;text-align:right;padding-right:2px;color:var(--muted,#888)' }, '✏️'),
+    lineInp(S.todoDay.f[i], v => { if (v) S.todoDay.f[i] = v; else delete S.todoDay.f[i]; })));
+  rows.appendChild(el('div', { style: 'height:6px;border-bottom:1px solid var(--line,#e5e1d8);margin-bottom:4px' }));
   for (let h = 8; h <= 22; h++) {
     const lab = (h < 12 ? '오전 ' + h : '오후 ' + (h === 12 ? 12 : h - 12)) + '시';
-    const inp = el('input', { type: 'text', value: S.todoDay.h[h] || '', placeholder: '', style: 'flex:1;min-width:0;border:none;border-bottom:1px dashed var(--line,#e5e1d8);background:transparent;padding:6px 4px;font:inherit;font-size:14px;outline:none' });
-    inp.addEventListener('input', () => { if (inp.value) S.todoDay.h[h] = inp.value; else delete S.todoDay.h[h]; keep(); });
-    inp.addEventListener('keydown', e => { if (e.key === 'Enter') { const n = rows.querySelectorAll('input')[h - 7]; if (n) n.focus(); } });
+    const inp = lineInp(S.todoDay.h[h], v => { if (v) S.todoDay.h[h] = v; else delete S.todoDay.h[h]; });
     rows.appendChild(el('div', { style: 'display:flex;align-items:center;gap:8px;' + (h === nowH ? 'background:#fff7e0;border-radius:6px;' : '') },
       el('div', { style: 'width:62px;flex:none;font-size:12.5px;text-align:right;padding-right:2px;' + (h === nowH ? 'font-weight:700;color:#b7791f' : 'color:var(--muted,#888)') }, lab), inp));
   }
