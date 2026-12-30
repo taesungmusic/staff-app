@@ -4551,16 +4551,16 @@ function rsEditT(R, r, c, hr, load, stt) {
   const room = (R.v[hr][c] || '').split('\n')[0].trim();
   const time = (R.v[r][0] || '').trim() || ((R.v[r - 1] && R.v[r - 1][0] || '').trim().split('~')[0] + ' 뒤 30분');
   const inp = el('input', { type: 'text', value: stt === 'free' ? '' : v, maxlength: 20, placeholder: '수강생 이름', style: 'width:100%' });
-  const memo = stt === 'mine' || stt === 'mineX' ? el('textarea', { rows: 3, style: 'width:100%;font:inherit' }, note) : null;
+  const memo = el('textarea', { rows: 3, maxlength: 500, placeholder: '메모 (선택) · 예: 합주 연습, 녹음, 보강', style: 'width:100%;font:inherit' }, stt === 'free' ? '' : note);
   const send = (extra, btn, msg) => { btn.disabled = true;
-    api('apiRoomSheetEditT', Object.assign({ teacher: R.teacher, tab: R.tab, r, c, expect: stt, value: inp.value, note: memo ? memo.value : null }, extra))
+    api('apiRoomSheetEditT', Object.assign({ teacher: R.teacher, tab: R.tab, r, c, expect: stt, value: inp.value, note: memo.value }, extra))
       .then(() => { closeModal(); toast(msg); load(R.tab, true); })
       .catch(e => { btn.disabled = false; fail(e); }); };
   const save = el('button', { class: 'btn pri', onclick: () => send({}, save, stt === 'free' ? '예약표에 넣었어요.' : '저장했어요.') }, stt === 'free' ? '예약표에 넣기' : '저장');
   const del = stt === 'book' ? el('button', { class: 'btn ghost', style: 'color:#c0392b', onclick: () => { if (confirm('이 칸의 이름을 지울까요? 칸 색도 원래대로 돌아가요.')) send({ del: true }, del, '지웠어요.'); } }, '지우기') : null;
-  const help = { free: '빈칸이에요. 이름을 넣으면 예약표에 파란색으로 들어가요.', book: '내가 앱으로 넣은 칸이에요. 이름을 바꾸거나 지울 수 있어요.', mine: '내 수강생 레슨 칸이에요. 이름·메모를 고칠 수 있어요 (다른 선생님 수강생 이름은 저장되지 않아요).', mineX: '이날 취소된 내 레슨 칸이에요. 이름·메모를 고칠 수 있어요.' }[stt] || '';
+  const help = { free: '빈칸이에요. 이름을 넣으면 예약표에 파란색으로 들어가요. 메모는 시트 칸의 메모로 들어가요.', book: '내가 앱으로 넣은 칸이에요. 이름·메모를 바꾸거나 지울 수 있어요.', mine: '내 수강생 레슨 칸이에요. 이름·메모를 고칠 수 있어요 (다른 선생님 수강생 이름은 저장되지 않아요).', mineX: '이날 취소된 내 레슨 칸이에요. 이름·메모를 고칠 수 있어요.' }[stt] || '';
   openModal(R.tab.trim() + (R.date ? ' ' + R.date : '') + ' · ' + time.split('~')[0].trim() + ' · ' + room,
-    [el('div', { class: 'muted', style: 'font-size:12.5px;margin-bottom:6px' }, help), el('label', null, '이름'), inp].concat(memo ? [el('label', null, '메모'), memo] : []),
+    [el('div', { class: 'muted', style: 'font-size:12.5px;margin-bottom:6px' }, help), el('label', null, '이름'), inp, el('label', { style: 'margin-top:8px;display:block' }, '메모'), memo],
     [del, el('div', { class: 'sp' }), el('button', { class: 'btn', onclick: closeModal }, '취소'), save].filter(Boolean));
   setTimeout(() => inp.focus(), 50);
 }
