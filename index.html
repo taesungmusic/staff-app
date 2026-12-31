@@ -431,7 +431,7 @@ function render() {
   const v = { ownerhome: viewOwnerHome, bizcard: viewBizCard, instaad: viewInstaAd, memos: viewMemos, studentedit: viewStudentEdit, teacheredit: viewTeacherEdit,
     spreview: viewStudentPreview,
     tpreview: () => viewPlaceholder('강사 화면', '강사 목록에 선생님을 넣으면 여기에 선생님별 화면이 나와요.', ['원장 → 강사 목록에서 선생님 추가']),
-    formedit: viewFormEdit, consult: viewConsult, reports: viewReports, lchg: viewLchg, onboard: viewOnboard, pay: viewPay, practice: viewPractice, vac: viewVac, search: viewSearch, stats: viewStats, coupons: viewCoupons, ensemble: viewEnsemble, tlogs: viewTlogs, tweek: viewTeacherWeek, tpay: viewTPay, calc: viewCalc, roomsheet: viewRoomSheet, sched: viewSched, att: viewAtt, showcase: viewShowcase, promo: viewPromo, tpart: () => el('div', { class: 'panel' }, el('h2', null, (S.tpart || '파트')), el('div', { class: 'muted' }, '아직 이 파트에 넣은 선생님이 없어요. 넣고 싶은 선생님을 알려 주시면 추가해 드려요.')), today: viewToday, chat: () => chatPanel(true), exam: viewExam, calendar: viewCalendar, links: viewLinks, templates: viewTemplates, tasks: viewTasks, checks: viewChecks, students: viewStudents, settings: viewSettings }[S.view] || viewToday;
+    formedit: viewFormEdit, consult: viewConsult, reports: viewReports, lchg: viewLchg, onboard: viewOnboard, pay: viewPay, practice: viewPractice, vac: viewVac, search: viewSearch, stats: viewStats, coupons: viewCoupons, ensemble: viewEnsemble, tlogs: viewTlogs, tweek: viewTeacherWeek, tpay: viewTPay, paycheck: viewPayCheck, calc: viewCalc, roomsheet: viewRoomSheet, sched: viewSched, att: viewAtt, showcase: viewShowcase, promo: viewPromo, tpart: () => el('div', { class: 'panel' }, el('h2', null, (S.tpart || '파트')), el('div', { class: 'muted' }, '아직 이 파트에 넣은 선생님이 없어요. 넣고 싶은 선생님을 알려 주시면 추가해 드려요.')), today: viewToday, chat: () => chatPanel(true), exam: viewExam, calendar: viewCalendar, links: viewLinks, templates: viewTemplates, tasks: viewTasks, checks: viewChecks, students: viewStudents, settings: viewSettings }[S.view] || viewToday;
   if (String(S.view).indexOf('t:') === 0) { m.appendChild(viewTeacher(S.view.slice(2))); return; }
   if (S.view === 'teachers') { m.appendChild(viewTeachers()); return; }
   m.appendChild(v());
@@ -921,6 +921,97 @@ function viewTPay() {
   wrap.appendChild(el('div', { class: 'muted', style: 'margin-top:8px;font-size:12px' }, '각 선생님 급여내역서 시트의 숫자를 그대로 모아요. 숫자를 고치려면 시트에서 고친 뒤 "새로 읽기"를 눌러 주세요. 주민등록번호는 읽지 않아요. · ' + (P.at || '')));
   return wrap;
 }
+/* ---------- 급여 점검 (원장만): 급여 보내기 전에 놓치기 쉬운 것 모아 보기 + 이월·송금 기록 ---------- */
+function pcYm(off) { const t = todayD(), d = new Date(t.getFullYear(), t.getMonth() + (off || 0), 1); return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2); }
+function pcNext(ym) { const [y, m] = ym.split('-').map(Number); return m === 12 ? (y + 1) + '-01' : y + '-' + ('0' + (m + 1)).slice(-2); }
+function pcLabel(ym) { const [y, m] = String(ym).split('-').map(Number); return (y !== todayD().getFullYear() ? y + '년 ' : '') + m + '월'; }
+function viewPayCheck() {
+  const wrap = el('div', { class: 'stack' });
+  if (S.data.me.role !== '원장') { wrap.appendChild(el('div', { class: 'panel muted' }, '원장님만 볼 수 있어요.')); return wrap; }
+  const st = S.pchk = S.pchk || { ym: pcYm(0), d: null, loading: false, err: '' };
+  const load = fresh => { const ym = st.ym; st.loading = true; st.err = ''; st.d = null; render();
+    api('apiPayCheck', ym, !!fresh).then(r => { if (st.ym !== ym) return; st.d = r; st.loading = false; if (S.view === 'paycheck') render(); }).catch(e => { if (st.ym !== ym) return; st.loading = false; st.err = (e && e.message) || '불러오지 못했어요'; if (S.view === 'paycheck') render(); }); };
+  const won = n => (+n || 0).toLocaleString('ko-KR') + '원', D = st.d;
+  const months = [0, -1, -2, -3, -4, -5].map(pcYm);
+  wrap.appendChild(el('div', { class: 'panel' },
+    el('div', { class: 'toolbar', style: 'flex-wrap:wrap;gap:8px;margin-bottom:6px' }, el('h2', { style: 'margin:0' }, '급여 점검', el('span', { class: 'muted', style: 'font-size:13px;font-weight:400;margin-left:8px' }, '원장님만 보여요')), el('div', { class: 'sp' }),
+      el('select', { 'aria-label': '달 고르기', onchange: e => { st.ym = e.target.value; load(); } }, months.map(m => el('option', { value: m, selected: m === st.ym }, pcLabel(m)))),
+      el('button', { class: 'btn', disabled: st.loading, onclick: () => load(true) }, '새로 읽기')),
+    el('div', { class: 'muted', style: 'font-size:13px' }, '급여 보내기 전에 한 번 열어 보세요. 시트는 읽기만 하고 고치지 않아요.'),
+    D ? el('div', { class: 'muted', style: 'font-size:12px;margin-top:4px' }, '내역서 ' + D.at + ' 기준 · 레슨확인서 ' + (D.scanAt || '-') + ' 점검 기준 (그 뒤에 적은 수업은 맨 위 "지금 다시 점검"을 눌러야 보여요)') : null));
+  if (!D) {
+    if (!st.loading && !st.err) setTimeout(() => { if (!st.loading && !st.d) load(); }, 0);
+    wrap.appendChild(el('div', { class: 'panel' }, st.err ? ['불러오지 못했어요: ' + st.err + ' ', el('button', { class: 'btn', onclick: () => load() }, '다시 시도')] : el('div', { class: 'loading' }, '선생님 급여내역서를 하나씩 살펴보는 중… (1분쯤 걸려요)')));
+    return wrap;
+  }
+  const L = D.ledger.filter(x => x.state !== '삭제'), keys = {}; L.forEach(x => { if (x.key) keys[x.key] = 1; });
+  const add = (o, msg) => api('apiPayLedgerSave', o).then(r => { D.ledger.push(r); render(); toast(msg); return r; });
+  const setSt = (x, s, msg) => api('apiPayLedgerState', x.id, s).then(r => { Object.assign(x, r); render(); toast(msg); }).catch(fail);
+  const act = (label, fn, cls) => el('button', { class: 'btn ' + (cls || ''), onclick: e => { const b = e.currentTarget; b.disabled = true; Promise.resolve(fn()).catch(fail).finally(() => { b.disabled = false; }); } }, label);
+  const link = (u, t) => safeLink(u) ? el('a', { class: 'btn', href: u, target: '_blank', rel: 'noopener' }, t) : null;
+  const who = q => el('span', { class: 'who' }, q.name), tch = q => el('span', { class: 'tch' }, q.teacher + ' 선생님');
+  const item = (lv, body, acts) => el('div', { class: 'item ' + lv }, el('div', { class: 'body' }, body), el('div', { class: 'acts' }, acts));
+  const nx = pcNext(st.ym), nxL = pcLabel(nx);
+  const miss = D.missing.filter(q => !keys[q.key]), stall = D.stalled.filter(q => !keys[q.key]);
+  const bad = D.rows.map(r => Object.assign({}, r, { left: r.issues.filter(t => !keys[('내역서|' + D.ym + '|' + r.label + '|' + t).slice(0, 200)]) }));
+  const badRows = bad.filter(r => r.left.length || r.error);
+  const sends = L.filter(x => x.kind === '송금' && x.month === D.ym), sentOf = r => sends.filter(x => x.teacher === r.label).reduce((a, x) => a + x.amount, 0);
+  const pays = D.rows.filter(r => !r.none && !r.error && r.net != null), remain = pays.reduce((a, r) => a + Math.max(0, r.net - sentOf(r)), 0);
+  const carry = L.filter(x => x.kind === '이월'), open = carry.filter(x => x.state !== '완료').sort((a, b) => a.month.localeCompare(b.month));
+  const jump = id => { const e = document.getElementById(id); if (e) e.scrollIntoView({ behavior: 'smooth', block: 'start' }); };
+  const tile = (label, val, id, warn) => el('button', { style: 'flex:1;min-width:130px;text-align:left;border:1px solid ' + (warn ? '#e6b8b0' : 'var(--line)') + ';border-radius:12px;padding:12px 14px;background:' + (warn ? '#fdf1ef' : '#fff') + ';cursor:pointer;font:inherit;color:inherit', onclick: () => jump(id) }, el('div', { class: 'muted', style: 'font-size:12.5px' }, label), el('div', { style: 'font-size:20px;font-weight:700;margin-top:4px' }, val));
+  wrap.appendChild(el('div', { style: 'display:flex;gap:10px;flex-wrap:wrap' }, tile('빠진 회차', miss.length + '건', 'pc1', miss.length), tile('확인할 내역서', badRows.length + '명', 'pc2', badRows.length), tile('더 지급했을 수 있음', stall.length + '건', 'pc3', stall.length), tile('이월 장부', open.length + '건', 'pc4', open.some(x => x.month <= D.ym)), tile('아직 보낼 돈', won(remain), 'pc5')));
+
+  wrap.appendChild(el('div', { class: 'panel', id: 'pc1' }, el('h2', null, '1. 빠진 회차', el('span', { class: 'n' }, miss.length + '건')),
+    el('div', { class: 'muted', style: 'font-size:12.5px;margin-bottom:8px' }, '앞 회차 4회가 끝나고 새 회차 수업을 시작했는데 레슨확인서 "지급 여부"가 비어 있어요. 급여내역서에 넣거나 다음 달로 넘겨 주세요.'),
+    miss.length ? miss.map(q => item(q.inSheet ? 'low' : 'high', [el('div', null, who(q), ' ', q.subject, q.round ? ' ' + q.round : '', tch(q)), el('div', { class: 'txt' }, '첫 수업 ' + q.start + ' · ' + q.count + '회 진행' + (q.reg ? ' · 등록 ' + q.reg : ' · 미등록') + (q.fee ? ' · 4회분 ' + won(q.fee) : '')), q.inSheet ? el('div', { class: 'txt' }, '급여내역서에는 들어 있어요. 레슨확인서 "지급 여부"만 적으면 돼요.') : null],
+      [link(q.url, '레슨확인서'), q.inSheet ? null : act(nxL + '로 이월', () => add({ kind: '이월', month: nx, teacher: q.teacher, student: q.name, amount: q.fee || 90000, text: (q.round || '새 회차') + ' (' + q.start + ' 수업 시작) 지급', key: q.key }, nxL + ' 이월 장부에 적었어요')), act('확인함', () => add({ kind: '숨김', key: q.key, teacher: q.teacher, student: q.name }, '목록에서 뺐어요'), 'ghost')])) : el('div', { class: 'empty' }, '빠진 회차가 없어요.')));
+
+  wrap.appendChild(el('div', { class: 'panel', id: 'pc2' }, el('h2', null, '2. 확인할 급여내역서', el('span', { class: 'n' }, badRows.length + '명')),
+    el('div', { class: 'muted', style: 'font-size:12.5px;margin-bottom:8px' }, '합계·세금 계산이 안 맞거나, 지난달과 같은 차감·회차가 또 들어 있거나, 근무표 시간과 다른 내역서예요.'),
+    badRows.length ? badRows.map(r => item('mid', [el('div', null, el('span', { class: 'who' }, r.label + ' 선생님')), r.error ? el('div', { class: 'txt' }, '시트를 읽지 못했어요: ' + r.error) : r.left.map(t => el('div', { class: 'txt' }, '· ' + t))],
+      [link(r.url, '내역서'), r.error ? null : act('확인함', () => r.left.reduce((p, t) => p.then(() => api('apiPayLedgerSave', { kind: '숨김', teacher: r.label, key: ('내역서|' + D.ym + '|' + r.label + '|' + t).slice(0, 200) }).then(x => { D.ledger.push(x); })), Promise.resolve()).then(() => { render(); toast('목록에서 뺐어요'); }), 'ghost')])) : el('div', { class: 'empty' }, pcLabel(D.ym) + ' 내역서 계산이 모두 맞아요.'),
+    D.rows.some(r => r.none) ? el('div', { class: 'muted', style: 'font-size:12.5px;margin-top:10px' }, pcLabel(D.ym) + ' 내역서가 아직 없는 선생님: ' + D.rows.filter(r => r.none).map(r => r.label).join(', ')) : null));
+
+  wrap.appendChild(el('div', { class: 'panel', id: 'pc3' }, el('h2', null, '3. 더 지급했을 수 있는 회차', el('span', { class: 'n' }, stall.length + '건')),
+    el('div', { class: 'muted', style: 'font-size:12.5px;margin-bottom:8px' }, '지급 표시가 있는데 4회를 못 채우고 3주 넘게 수업이 없어요. 그만두셨다면 남은 횟수만큼 빼야 할 수 있어요. 등록한 횟수만큼만 지급했다면 "확인함"을 눌러 주세요.'),
+    stall.length ? stall.map(q => item('low', [el('div', null, who(q), ' ', q.subject, q.round ? ' ' + q.round : '', tch(q)), el('div', { class: 'txt' }, q.count + '/4회 진행 · 마지막 수업 ' + q.last + ' · 지급 표시 "' + q.pay + '"' + (q.fee ? ' · 남은 ' + (4 - q.count) + '회분 ' + won(-q.fee) : ''))],
+      [link(q.url, '레슨확인서'), q.fee ? act(nxL + '에 차감', () => add({ kind: '이월', month: nx, teacher: q.teacher, student: q.name, amount: q.fee, text: (q.round || '') + ' 남은 ' + (4 - q.count) + '회분 차감', key: q.key }, nxL + ' 이월 장부에 적었어요')) : null, act('확인함', () => add({ kind: '숨김', key: q.key, teacher: q.teacher, student: q.name }, '목록에서 뺐어요'), 'ghost')])) : el('div', { class: 'empty' }, '확인할 회차가 없어요.')));
+
+  const doneC = carry.filter(x => x.state === '완료');
+  wrap.appendChild(el('div', { class: 'panel', id: 'pc4' }, el('div', { class: 'toolbar', style: 'flex-wrap:wrap;gap:8px' }, el('h2', { style: 'margin:0' }, '4. 이월 장부', el('span', { class: 'n' }, '다음에 지급·차감할 것')), el('div', { class: 'sp' }), el('button', { class: 'btn pri', onclick: () => pcCarryModal(D, nx) }, '+ 직접 적기')),
+    el('div', { style: 'margin-top:8px' }, open.length ? open.map(x => item(x.month <= D.ym ? 'high' : 'low', [el('div', null, el('span', { class: 'who' }, x.teacher + ' 선생님'), x.student ? ' · ' + x.student : '', ' ', el('b', { style: 'color:' + (x.amount < 0 ? '#b42318' : '#1e7a3c') }, (x.amount > 0 ? '+' : '') + won(x.amount))), el('div', { class: 'txt' }, pcLabel(x.month) + ' 급여에 ' + (x.amount < 0 ? '차감' : '지급') + (x.text ? ' · ' + x.text : ''))],
+      [act('반영 완료', () => setSt(x, '완료', '반영 완료로 바꿨어요'), 'ok'), act('삭제', () => confirm('이 기록을 지울까요?') ? setSt(x, '삭제', '지웠어요') : null, 'ghost danger')])) : el('div', { class: 'empty' }, '넘겨 둔 것이 없어요.')),
+    doneC.length ? el('details', { style: 'margin-top:10px' }, el('summary', { class: 'muted', style: 'cursor:pointer;font-size:12.5px' }, '반영 완료 ' + doneC.length + '건 보기'), doneC.slice().reverse().map(x => el('div', { style: 'display:flex;gap:8px;align-items:center;padding:6px 0;font-size:13px' }, el('div', { style: 'flex:1' }, pcLabel(x.month) + ' · ' + x.teacher + (x.student ? ' · ' + x.student : '') + ' ' + won(x.amount) + ' · ' + x.text + ' (' + x.doneAt + ')'), act('되돌리기', () => setSt(x, '', '되돌렸어요'), 'ghost')))) : null));
+
+  wrap.appendChild(el('div', { class: 'panel', id: 'pc5' }, el('h2', null, '5. ' + pcLabel(D.ym) + ' 송금 확인', el('span', { class: 'n' }, '내역서 지급총액과 보낸 금액 비교')),
+    el('div', { class: 'muted', style: 'font-size:12.5px;margin-bottom:8px' }, '보낸 금액을 적어 두면, 나중에 내역서를 고쳤을 때 얼마를 더 보내야 하는지 바로 나와요. 적기만 하는 칸이고 실제 송금은 되지 않아요.'),
+    pays.slice().sort((a, b) => a.label.localeCompare(b.label, 'ko')).map(r => { const sent = sentOf(r), diff = r.net - sent, mine = sends.filter(x => x.teacher === r.label);
+      return el('div', { style: 'border-top:1px solid var(--line);padding:10px 0;display:flex;gap:10px;align-items:center;flex-wrap:wrap' },
+        el('div', { style: 'flex:1;min-width:190px' }, el('b', null, r.label + ' 선생님'), el('div', { class: 'muted', style: 'font-size:12.5px;margin-top:2px' }, '지급총액 ' + won(r.net) + (r.extra ? ' (실장 급여 포함)' : '') + (mine.length ? ' · 보냄 ' + mine.map(x => won(x.amount)).join(' + ') : ''))),
+        el('div', { style: 'font-weight:700;white-space:nowrap;color:' + (!sent ? 'inherit' : diff === 0 ? '#1e7a3c' : '#b42318') }, !sent ? '아직 안 적음' : diff === 0 ? '✓ 맞게 보냄' : diff > 0 ? won(diff) + ' 더 보내기' : won(-diff) + ' 더 보냄'),
+        el('div', { class: 'acts' }, diff > 0 ? act((sent ? '추가분' : '전액') + ' 보냄', () => add({ kind: '송금', month: D.ym, teacher: r.label, amount: diff, text: sent ? '추가 지급' : '' }, won(diff) + ' 보낸 것으로 적었어요'), 'ok') : null, el('button', { class: 'btn', onclick: () => pcSendModal(D, r, mine) }, mine.length ? '고치기' : '금액 적기')));
+    })));
+  return wrap;
+}
+function pcTeachers(D) { return D.rows.map(r => r.label).sort((a, b) => a.localeCompare(b, 'ko')); }
+function pcAmount(v) { return parseInt(String(v).replace(/[^\d]/g, ''), 10) || 0; }
+function pcCarryModal(D, nx) {
+  const t = el('select', null, pcTeachers(D).map(n => el('option', { value: n }, n))), s = el('input', { type: 'text', maxlength: 40 }), k = el('select', null, el('option', { value: '1' }, '지급 (더하기)'), el('option', { value: '-1' }, '차감 (빼기)')),
+    a = el('input', { type: 'text', inputmode: 'numeric', placeholder: '예: 90,000 (세금 떼기 전)' }), m = el('select', null, [D.ym, nx, pcNext(nx)].map(x => el('option', { value: x, selected: x === nx }, pcLabel(x) + ' 급여'))), x = el('input', { type: 'text', maxlength: 300, placeholder: '예: 9회차 미지급분' });
+  const f = (l, i) => [el('label', { class: 'flab' }, l), i];
+  openModal('이월 장부에 적기', [f('선생님', t), f('수강생 (없으면 비워 두기)', s), f('지급·차감', k), f('금액', a), f('언제 반영할까요', m), f('내용', x)],
+    [el('button', { class: 'btn', onclick: closeModal }, '취소'), el('button', { class: 'btn pri', onclick: e => { const n = pcAmount(a.value); if (!n) return toast('금액을 적어 주세요.', true); const b = e.currentTarget; b.disabled = true;
+      api('apiPayLedgerSave', { kind: '이월', month: m.value, teacher: t.value, student: s.value, amount: n * +k.value, text: x.value }).then(r => { D.ledger.push(r); closeModal(); render(); toast('이월 장부에 적었어요'); }).catch(fail).finally(() => { b.disabled = false; }); } }, '저장')]);
+}
+function pcSendModal(D, r, mine) {
+  const a = el('input', { type: 'text', inputmode: 'numeric', placeholder: '보낸 금액' });
+  openModal(r.label + ' 선생님 송금 기록', [el('div', { class: 'muted', style: 'font-size:13px' }, pcLabel(D.ym) + ' 지급총액 ' + r.net.toLocaleString('ko-KR') + '원'),
+    mine.map(x => el('div', { style: 'display:flex;gap:8px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line)' }, el('div', { style: 'flex:1' }, x.amount.toLocaleString('ko-KR') + '원 ', el('span', { class: 'muted' }, x.at + (x.text ? ' · ' + x.text : ''))), el('button', { class: 'btn ghost danger', onclick: () => api('apiPayLedgerState', x.id, '삭제').then(q => { Object.assign(x, q); closeModal(); render(); toast('지웠어요'); }).catch(fail) }, '지우기'))),
+    el('label', { class: 'flab' }, mine.length ? '더 보낸 금액' : '보낸 금액'), a],
+    [el('button', { class: 'btn', onclick: closeModal }, '닫기'), el('button', { class: 'btn pri', onclick: e => { const n = pcAmount(a.value); if (!n) return toast('금액을 적어 주세요.', true); const b = e.currentTarget; b.disabled = true;
+      api('apiPayLedgerSave', { kind: '송금', month: D.ym, teacher: r.label, amount: n, text: mine.length ? '추가 지급' : '' }).then(q => { D.ledger.push(q); closeModal(); render(); toast('송금 기록을 적었어요'); }).catch(fail).finally(() => { b.disabled = false; }); } }, '저장')]);
+}
 function viewTeacherWeek() {
   const wrap = el('div', { class: 'panel' });
   wrap.appendChild(el('h2', null, '출강요일표', el('span', { class: 'n' }, '고정 시간표 기준')));
@@ -1154,7 +1245,7 @@ function renderNav() {
     if (!S.tFirst) { S.tFirst = true; if (S.view === 'today') S.view = 't:' + S.data.me.teacher; }
   }
   // 원장만: 위쪽 큰 묶음(원장·직원·강사·수강생). 직원·강사는 자기 메뉴만 보임
-  const GROUPS = { owner: ['원장', [['ownerhome', '원장 공간']].concat(RS_ON ? [['roomsheet', '연습실예약'], ['sched', '강사 시간표']] : [], [['tpay', '강사 급여'], ['calc', '계산기'], ['memos', '메모'], ['formedit', '가입 신청서'], ['studentedit', '수강생 화면'], ['teacheredit', '강사 목록'], ['templates', '안내문구'], ['links', '바로가기'], ['bizcard', '명함 큐알'], ['instaad', '인스타 광고'], ['settings', '설정']])], staff: ['학원', staffTabs],
+  const GROUPS = { owner: ['원장', [['ownerhome', '원장 공간']].concat(RS_ON ? [['roomsheet', '연습실예약'], ['sched', '강사 시간표']] : [], [['paycheck', '급여 점검'], ['tpay', '강사 급여'], ['calc', '계산기'], ['memos', '메모'], ['formedit', '가입 신청서'], ['studentedit', '수강생 화면'], ['teacheredit', '강사 목록'], ['templates', '안내문구'], ['links', '바로가기'], ['bizcard', '명함 큐알'], ['instaad', '인스타 광고'], ['settings', '설정']])], staff: ['학원', staffTabs],
     teacher: ['강사', [['tlogs', '근태 기록'], ['tweek', '출강요일표'], ['tpart', '파트']].concat(teacherList().length ? teacherList().map(n => ['t:' + n, n + ' 선생님']) : [['tpreview', '강사 화면']])], student: ['수강생', [['spreview', '수강생 화면 미리보기']]] };
   const rb = $('rolebar'); rb.textContent = '';
   const sb = $('subbar'); sb.textContent = ''; sb.style.display = 'none';
@@ -2055,6 +2146,7 @@ function viewOwnerHome() {
   return el('div', null,
     el('p', { class: 'muted', style: 'margin:0 0 12px' }, '원장님만 고칠 수 있는 것들을 모아 뒀어요. 눌러서 들어가세요.'),
     el('div', { style: 'display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:14px' },
+      card('paycheck', '급여 점검', '급여 보내기 전에 빠진 회차, 중복 차감, 계산 오류를 찾고 이월·송금을 기록'),
       card('memos', '내 메모', '원장님만 보는 개인 메모장 (네이버 메모처럼 쓰고, 고정·색·검색·휴지통)'),
       card('formedit', '가입 신청서', '수강생 가입 신청서의 안내 문장, 정보 칸, 추가 질문, 체크 문구, 개인정보 안내'),
       card('studentedit', '수강생 화면', '학원 문의의 카카오톡 버튼, 인스타·유튜브·홈페이지·블로그 버튼'),
@@ -4890,6 +4982,7 @@ function refresh() {
 const MOCK_PRAC = { light: 'yellow', week: 2, rec: 1, last: '2026-12-25', pending: 1, plan: { week: '2026-12-21', items: [{ t: '발성 루틴', min: 15 }, { t: '곡A 후렴 고음', min: 40 }, { t: '곡A 전체 녹음해서 올리기', min: 10 }], memo: '무게 중심을 낮추고 숨을 먼저 깊게 마시기', by: '선생님A 선생님', at: '12/22 19:40' },
   logs: [{ id: 'l1', date: '2026-12-25', checks: [0, 1], min: 90, mood: 2, memo: '후렴 고음이 조금 안정됨\n끝음이 흔들림', files: [{ id: 'f1', name: '녹음.m4a', mime: 'audio/mp4', kind: 'audio' }], at: '12/25 21:10', comment: '', by: '', byAt: '' }, { id: 'l2', date: '2026-12-23', checks: [0], min: 60, mood: 4, memo: '발성 루틴만 함', files: [], at: '12/23 20:00', comment: '좋아요! 내일은 후렴도 해 봐요.', by: '선생님A 선생님', byAt: '12/23 22:00' }] };
 const MOCK_TALK = [{ id: 'm1', side: '선생님', who: '선생님A 선생님', mine: false, text: '후렴 녹음 잘 들었어요. 끝음만 조금 더 길게 가 볼까요?', logId: 'l1', logDate: '2026-12-25', ts: 1, at: '12/26 14:10', okBy: '', okAt: '' }, { id: 'm2', side: '학생', who: '학생A', mine: false, text: '네! 숨이 모자라면 어디서 쉬는 게 좋아요?', logId: '', logDate: '', ts: 2, at: '12/26 15:02', okBy: '', okAt: '' }];
+let MOCK_PL = [{ id: 'l1', kind: '송금', month: '2026-12', teacher: '선생님C', student: '', amount: 517345, text: '', state: '', key: '', at: '12/31 13:40', doneAt: '' }];
 let MOCK_PAY = null, MOCK_PT = [{ key: 'k2', name: '학생C', subject: '보컬', method: 'card_visit', status: '선택', deadline: '12/30' }];
 const MOCK_QR = 'data:image/svg+xml;base64,' + btoa('<svg xmlns="http://www.w3.org/2000/svg" width="120" height="120"><rect width="120" height="120" fill="#fff"/><rect x="10" y="10" width="30" height="30"/><rect x="80" y="10" width="30" height="30"/><rect x="10" y="80" width="30" height="30"/><rect x="55" y="55" width="15" height="15"/></svg>');
 const Mock = {
@@ -5055,6 +5148,12 @@ const Mock = {
   apiShowPhoto() { return 'icons/icon-512-v3.png'; },
   apiPayOverview(m) { const months = ['10월', '11월', '12월']; m = m || '12월'; const rows = window.TEACHERS.slice(0, 12).map((t, k) => { const nm = t.name.replace(/\s*\(.*\)/, ''); if (k === 5) return { name: nm, none: true, url: 'https://docs.google.com/x' }; const g = (k + 2) * 90000, d = Math.round(g * 0.033); return { name: nm, lessons: k + 2, gross: g.toLocaleString(), deduct: d.toLocaleString(), net: (g - d).toLocaleString(), date: '2026년12월31일', url: 'https://docs.google.com/x' }; }); const sum = key => rows.reduce((t, r) => t + (+(String(r[key] || '').replace(/[^\d]/g, '')) || 0), 0); return { month: m, months, rows, noFile: ['지태성'], total: { gross: sum('gross'), deduct: sum('deduct'), net: sum('net') }, at: '12/26 21:30' }; },
   apiTeacherWeek() { return window.TEACHERS.map((t, k) => ({ name: t.name.replace(/\s*\(.*\)/, ''), ok: k % 7 !== 3, days: [0, 1, 2, 3, 4, 5].map(i => ((k + i) % 3) ? { n: (k + i) % 5 + 1, first: '오후 2:00', last: '오후 ' + (5 + (k + i) % 4) + ':00' } : { n: 0 }) })); },
+  apiPayCheck(ym) { const sh = 'https://docs.google.com/x', mk = (label, net, issues) => ({ teacher: label, label, url: sh, gross: 540000, net, extra: 0, lessons: 6, issues: issues || [] });
+    return { ym, at: '12/31 14:00', scanAt: '12/31 08:28', rows: [mk('선생님A', 522180), mk('선생님B', 174060, ['학생D 차감(-22,500원)이 지난달 내역서에도 있어요. 두 번 뺀 건 아닌지 확인해 주세요.']), mk('선생님C', 759095, ['지급총액은 759,095원이 맞고, 지금은 517,345원이에요.']), { teacher: '선생님D', label: '선생님D', url: sh, issues: [], none: true }],
+      missing: [{ teacher: '선생님A', name: '학생A', subject: '베이스', url: sh, round: '9회', reg: '12/30', start: '12/30', count: 1, fee: 90000, key: 'k1' }, { teacher: '선생님C', name: '학생B', subject: '드럼', url: sh, round: '', reg: '', start: '12/28', count: 1, fee: 90000, key: 'k2', inSheet: true }],
+      stalled: [{ teacher: '선생님B', name: '학생C', subject: '보컬', url: sh, round: '2회', pay: '8월 지급', count: 1, last: '8/10', fee: -67500, key: 'k3' }], ledger: JSON.parse(JSON.stringify(MOCK_PL)) }; },
+  apiPayLedgerSave(o) { const r = { id: 'l' + Date.now() + Math.random(), kind: o.kind, month: o.month || '', teacher: o.teacher || '', student: o.student || '', amount: o.amount || 0, text: o.text || '', state: '', key: o.key || '', at: '12/31 14:40', doneAt: '' }; MOCK_PL.push(r); return JSON.parse(JSON.stringify(r)); },
+  apiPayLedgerState(id, st) { const r = MOCK_PL.find(x => x.id === id); r.state = st; r.doneAt = '12/31 14:41'; return JSON.parse(JSON.stringify(r)); },
   apiPayList() { MOCK_PAY = MOCK_PAY || { items: [{ key: 'k1', name: '학생B', teacher: '선생님A', subject: '드럼', fee: '18', round: '3회', progress: '3/4', deadline: '1/10', last: '12/15', rec: { method: 'pss', status: '요청', at: '12/24 18:00' } }, { key: 'k2', name: '학생C', teacher: '선생님A', subject: '보컬', fee: '20', round: '5회', progress: '4/4', deadline: '12/30', rec: { method: 'card_self', status: '확인필요', at: '12/23 10:00', paidAt: '12/24 19:10' } }, { key: 'k3', name: '학생D', teacher: '선생님B', subject: '피아노', fee: '18', round: '2회', progress: '3/4', deadline: '1/5', rec: null }, { key: 'k4', name: '학생E', teacher: '선생님B', subject: '기타', fee: '18', round: '7회', progress: '3/4', deadline: '1/8', rec: { method: 'bank', status: '확인', by: '원장', byAt: '12/24 12:00' } }], cfg: { self: '', bankNote: '입금할 때 보내는 분 이름을 수강생 이름으로 해 주세요.', qr: '' } }; return JSON.parse(JSON.stringify(MOCK_PAY)); },
   apiPayMark(key, st) { const x = MOCK_PAY.items.find(i => i.key === key); x.rec = st === '취소' ? null : Object.assign({}, x.rec, { status: st, by: '원장', byAt: '12/25 10:30' }); return x.rec; },
   apiPaySetup(o) { MOCK_PAY.cfg = Object.assign(MOCK_PAY.cfg, o); return {}; },
