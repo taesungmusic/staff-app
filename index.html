@@ -4802,13 +4802,13 @@ function viewRoomSheet() {
   if (!R) { wrap.appendChild(el('div', { class: 'muted' }, '시트를 불러오는 중…')); setTimeout(() => load(''), 0); return wrap; }
   (R.tabs || []).forEach(t => bar.appendChild(el('button', { class: 'btn' + (t === R.tab ? ' pri' : ''), style: 'padding:5px 11px', onclick: () => load(t) }, t.trim().replace(/요일$/, ''))));
   bar.appendChild(el('div', { class: 'sp' }));
-  bar.append(
+  bar.append(...[
     el('button', { class: 'btn', title: '작게', onclick: () => { S.rsZoom = Math.max(0.35, +(zoom - 0.1).toFixed(2)); render(); } }, '－'),
     el('span', { class: 'muted', style: 'font-size:12px;min-width:36px;text-align:center' }, Math.round(zoom * 100) + '%'),
     el('button', { class: 'btn', title: '크게', onclick: () => { S.rsZoom = Math.min(1.3, +(zoom + 0.1).toFixed(2)); render(); } }, '＋'),
     el('button', { class: 'btn', onclick: () => load(R.tab, true) }, '↻ 새로고침'),
     R.v ? el('button', { class: 'btn', title: '이 요일 수강생 입력칸만 지우고 날짜를 다음 주로', onclick: () => rsWeekNext(R, load) }, '📅 다음 주로') : null,
-    S.data.sheets && S.data.sheets.room ? el('a', { class: 'btn', href: S.data.sheets.room, target: '_blank', rel: 'noopener' }, '시트에서 열기 ↗') : null);
+    S.data.sheets && S.data.sheets.room ? el('a', { class: 'btn', href: S.data.sheets.room, target: '_blank', rel: 'noopener' }, '시트에서 열기 ↗') : null].filter(Boolean));
   if (R.err) { wrap.appendChild(el('div', { class: 'muted' }, R.err)); return wrap; }
   if (!R.v) { wrap.appendChild(el('div', { class: 'muted' }, '불러오는 중…')); return wrap; }
   if (R.loading) { wrap.classList.add('rs-loading'); bar.appendChild(el('span', { class: 'muted', style: 'font-size:12.5px' }, '불러오는 중…')); }
