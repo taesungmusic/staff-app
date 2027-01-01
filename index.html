@@ -4741,6 +4741,43 @@ function rsPoll() {
     toast(names.length ? '🔔 새 예약: ' + names.slice(0, 3).join(', ') + (names.length > 3 ? ' 외 ' + (names.length - 3) + '명' : '') : '🔔 연습실예약이 바뀌었어요');
   }).catch(() => { S.rsPolling = false; });
 }
+/* 연습실예약 '다음 주로': 이 요일 탭에서 메모 없는 수강생 입력칸·앱 예약칸만 지우고 A1 날짜 +7일. 되돌리기 1번 가능 */
+function rsWeekNext(R, load) {
+  const body = el('div', null, el('div', { class: 'muted' }, '지울 칸을 찾는 중…'));
+  openModal(R.tab.trim() + ' · 다음 주로 넘기기', body, [el('div', { class: 'sp' }), el('button', { class: 'btn', onclick: closeModal }, '닫기')]);
+  api('apiRoomWeekPreview', R.tab).then(P => {
+    body.textContent = '';
+    if (P.undo) {
+      body.appendChild(el('div', { style: 'background:#fff4e0;border:1px solid #f5cf8c;border-radius:10px;padding:10px 12px;margin-bottom:12px;font-size:13.5px' },
+        el('b', null, '방금 넘긴 기록이 있어요'), el('div', null, P.undo.from + ' → ' + P.undo.to + ' · ' + P.undo.count + '칸 지움 · ' + (P.undo.by || '') + ' ' + (P.undo.at || '')),
+        el('button', { class: 'btn', style: 'margin-top:8px', onclick: ev => { if (!confirm('지운 칸을 다시 채우고 날짜를 ' + P.undo.from + '로 되돌릴까요?')) return; ev.target.disabled = true;
+          api('apiRoomWeekUndo', R.tab).then(r => { closeModal(); toast(r.restored + '칸 되돌렸어요' + (r.skipped ? ' (새로 적힌 칸 ' + r.skipped + '개는 그대로 둠)' : '')); load(R.tab, true); }).catch(e => { ev.target.disabled = false; fail(e); }); } }, '↩ 되돌리기')));
+    }
+    if (!P.next) { body.appendChild(el('div', { class: 'muted' }, '맨 위 날짜 칸(A1)에서 "1월4일" 같은 날짜를 찾지 못했어요. 시트에서 직접 바꿔 주세요.')); return; }
+    if (P.formula) { body.appendChild(el('div', { class: 'muted' }, '맨 위 날짜 칸이 수식이라 앱에서 바꾸지 않아요. 시트에서 직접 바꿔 주세요.')); return; }
+    body.appendChild(el('div', { style: 'font-size:15px;margin-bottom:6px' }, '날짜: ', el('b', null, P.next.from), ' → ', el('b', { style: 'color:#1f4e79' }, P.next.to), el('span', { class: 'muted', style: 'font-size:12.5px;margin-left:6px' }, '(' + P.a1 + ' → ' + P.next.text + ')')));
+    body.appendChild(el('div', { class: 'muted', style: 'font-size:12.5px;margin-bottom:10px' }, '메모가 있는 칸(고정·임시 레슨, 취소 표시)과 일정 칸은 그대로 둬요. 체크한 칸만 지워요.'));
+    const groups = [['app', '앱으로 넣은 예약 (선생님 파란칸·수강생 앱예약)', true], ['plain', '수강생이 적은 칸 (메모 없음)', true], ['color', '색칠돼 있는데 메모가 없는 칸 — 확인하고 골라 주세요', false]];
+    const boxes = [];
+    groups.forEach(([k, label, on]) => {
+      const list = P.cells.filter(x => x.kind === k); if (!list.length) return;
+      const all = el('input', { type: 'checkbox' }); all.checked = on;
+      const wrap = el('div', { style: 'display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 12px' });
+      list.forEach(x => { const cb = el('input', { type: 'checkbox' }); cb.checked = on; boxes.push([cb, x]);
+        wrap.appendChild(el('label', { style: 'display:inline-flex;gap:5px;align-items:center;border:1px solid #e6e0d4;border-radius:9px;padding:4px 8px;font-size:12.5px;cursor:pointer;' + (x.bg && x.bg !== '#ffffff' ? 'background:' + x.bg : '') }, cb, el('b', null, x.v), el('span', { class: 'muted' }, x.time + ' · ' + x.room))); });
+      all.addEventListener('change', () => list.forEach(x => { const b = boxes.find(q => q[1] === x); if (b) b[0].checked = all.checked; }));
+      body.appendChild(el('label', { style: 'display:flex;gap:6px;align-items:center;font-weight:700;font-size:13.5px' }, all, label + ' ' + list.length + '칸'));
+      body.appendChild(wrap);
+    });
+    if (!P.cells.length) body.appendChild(el('div', { class: 'muted', style: 'margin:8px 0' }, '지울 칸이 없어요. 날짜만 다음 주로 바뀌어요.'));
+    const go = el('button', { class: 'btn pri', onclick: () => {
+      const cells = boxes.filter(b => b[0].checked).map(b => [b[1].r, b[1].c, b[1].v]);
+      if (!confirm(cells.length + '칸을 지우고 날짜를 ' + P.next.to + '로 바꿀까요?\n(잘못 넘기면 같은 버튼에서 되돌리기 할 수 있어요)')) return;
+      go.disabled = true; go.textContent = '넘기는 중…';
+      api('apiRoomWeekApply', { tab: R.tab, a1: P.a1, cells }).then(r => { closeModal(); toast(r.count + '칸 지우고 ' + r.to + '로 넘겼어요'); load(R.tab, true); }).catch(e => { go.disabled = false; go.textContent = '다음 주로 넘기기'; fail(e); }); } }, '다음 주로 넘기기');
+    body.appendChild(el('div', { style: 'display:flex;justify-content:flex-end;gap:8px;margin-top:6px' }, go));
+  }).catch(e => { body.textContent = ''; body.appendChild(el('div', { class: 'muted' }, '불러오지 못했어요: ' + ((e && e.message) || e))); });
+}
 function viewRoomSheet() {
   const wrap = el('div', { class: 'panel', style: 'padding:12px' });
   if (!isStaff()) { wrap.appendChild(el('div', { class: 'muted' }, '원장·직원만 볼 수 있어요.')); return wrap; }
@@ -4757,6 +4794,7 @@ function viewRoomSheet() {
     el('span', { class: 'muted', style: 'font-size:12px;min-width:36px;text-align:center' }, Math.round(zoom * 100) + '%'),
     el('button', { class: 'btn', title: '크게', onclick: () => { S.rsZoom = Math.min(1.3, +(zoom + 0.1).toFixed(2)); render(); } }, '＋'),
     el('button', { class: 'btn', onclick: () => load(R.tab, true) }, '↻ 새로고침'),
+    R.v ? el('button', { class: 'btn', title: '이 요일 수강생 입력칸만 지우고 날짜를 다음 주로', onclick: () => rsWeekNext(R, load) }, '📅 다음 주로') : null,
     S.data.sheets && S.data.sheets.room ? el('a', { class: 'btn', href: S.data.sheets.room, target: '_blank', rel: 'noopener' }, '시트에서 열기 ↗') : null);
   if (R.err) { wrap.appendChild(el('div', { class: 'muted' }, R.err)); return wrap; }
   if (!R.v) { wrap.appendChild(el('div', { class: 'muted' }, '불러오는 중…')); return wrap; }
@@ -5125,6 +5163,9 @@ const Mock = {
     for (let r = 0; r < P.hr; r++) for (let c = 0; c < R.nc; c++) if (r || c) R.v[r][c] = '';
     return Object.assign(R, { teacher: t, canEdit: true, date: '12/29' }); },
   apiRoomSheetEditT() { return { ok: true }; },
+  apiRoomWeekPreview(tab) { const R = window.__RS_MOCK || {}; return { tab, a1: (R.v && R.v[0][0]) || '1월4일 월요일', formula: false, next: { from: '1/4', to: '1/11', text: '1월11일 월요일' }, undo: null, cells: [{ r: 5, c: 2, v: '학생가', kind: 'plain', room: '2번', time: '2:00', bg: '#ffffff' }, { r: 6, c: 3, v: '학생나', kind: 'app', room: '3번', time: '3:00', bg: '#6d9eeb' }, { r: 7, c: 4, v: '학생다', kind: 'color', room: '4번', time: '4:00', bg: '#c9daf8' }] }; },
+  apiRoomWeekApply(o) { return { ok: true, count: o.cells.length, to: '1/11' }; },
+  apiRoomWeekUndo() { return { ok: true, restored: 2, skipped: 0 }; },
   apiSchedNote(o) { const S2 = window.__SCHED_MOCK; if (S2) (o.cells || []).forEach(x => { S2.v[o.r][x.c] = x.v; }); return { ok: true }; },
   apiSchedSheet(n) { if (window.__SCHED_MOCK) return Object.assign({}, window.__SCHED_MOCK, { name: n }); const T = ['9:00~10:00', '10:00~11:00', '11:00~12:00', '12:00~1:00', '1:00~2:00'], W = ['월요일', '화요일', '수요일', '목요일', '금요일', '토요일'];
     const v = [['조정 시간표', '', '', '', '', '', '', '', '고정 시간표'], ['안내', '매주 날짜 업데이트', '', '', '', '', '', '', '안내', '고정 시간표는 바뀔 때만'], ['날짜', '1/4', '1/5', '1/6', '1/7', '1/8', '1/9'], ['시간/요일'].concat(W, [''], ['시간/요일'], W)].concat(T.map((t, i) => [t, i === 2 ? '학생A' : '', '', '', i === 3 ? '학생B' : '', '', '', '', t, i === 2 ? '학생A' : '', '', i === 3 ? '학생B' : '', '', '', '']));
