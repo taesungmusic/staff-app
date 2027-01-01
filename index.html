@@ -291,7 +291,7 @@ function signOut(keepAuto) {
   const t = AUTH.token;
   if (!keepAuto && t && String(t).indexOf('ts1.') === 0 && !PREVIEW) postRaw('apiSignOut', t).catch(() => {});
   AUTH.token = null; AUTH.exp = 0;
-  try { localStorage.removeItem('ts_sess'); localStorage.removeItem('ts_token'); } catch (e) {}
+  try { localStorage.removeItem('ts_sess'); localStorage.removeItem('ts_token'); localStorage.removeItem('ts_rs1'); } catch (e) {}
   if (!keepAuto && window.google && google.accounts && google.accounts.id) google.accounts.id.disableAutoSelect();
 }
 function onGoogleCredential(resp) {
@@ -4591,10 +4591,16 @@ function rsEdit(R, r, c, hr, load, sp, span) {
     el('span', { style: 'width:14px;height:14px;border-radius:4px;border:1px solid #bbb;background:' + (sw || k) }), t)));
   draw();
   const save = el('button', { class: 'btn pri', onclick: () => {
-    save.disabled = true; save.textContent = '기록 중…';
-    api('apiRoomSheetEdit', { tab: R.tab, r, c, value: name.value.trim(), note: memo.value, bg: pick, expect: { v: curV, n: curN } })
-      .then(x => { closeModal(); toast(x && x.same ? '바뀐 게 없어요' : '시트에 기록했어요'); load(R.tab, true); })
-      .catch(e => { save.disabled = false; save.textContent = '시트에 기록'; fail(e); });
+    // 화면에 먼저 바로 바꾸고, 시트 저장은 뒤에서. 못 하면 원래대로 되돌리고 알림
+    const nv = name.value.trim(), nn = memo.value, G = S.rsheet;
+    const old = { v: G.v[r][c], n: G.note[r][c], b: G.bg[r][c] };
+    const nb = pick === 'reset' ? G.bg[r][0] : (pick || old.b);
+    G.v[r][c] = nv; G.note[r][c] = nn; G.bg[r][c] = nb;
+    closeModal(); render(); toast('시트에 기록 중…');
+    api('apiRoomSheetEdit', { tab: R.tab, r, c, value: nv, note: nn, bg: pick, expect: { v: curV, n: curN } })
+      .then(x => { toast(x && x.same ? '바뀐 게 없어요' : '✅ 시트에 기록했어요'); rsQuiet(R.tab); })
+      .catch(e => { const H = S.rsheet; if (H && H.tab === R.tab && H.v && H.v[r]) { H.v[r][c] = old.v; H.note[r][c] = old.n; H.bg[r][c] = old.b; if (S.view === 'roomsheet') render(); }
+        alert('⚠️ 저장 못 했어요. 칸을 원래대로 돌렸어요.\n' + ((e && e.message) || e)); });
   } }, '시트에 기록');
   const doSplit = kind => { if (kind === 'merge' && !confirm('뒤 30분 칸을 합쳐서 1시간 칸으로 만들까요?')) return;
     api('apiRoomSheetEdit', { tab: R.tab, r: kind === 'merge' ? hourR : r, c, split: kind }).then(() => { closeModal(); toast(kind === 'split' ? '30분씩 나눴어요' : '1시간으로 합쳤어요'); load(R.tab, true); }).catch(fail); };
@@ -4723,8 +4729,15 @@ function rsApp(wrap, R, o) {
 function rsPrefetch(tabs) {
   if (S.rsPre) return; S.rsPre = true;
   const todo = tabs.filter(t => !(S.rsCache || {})[t]);
-  const next = () => { const t = todo.shift(); if (!t || S.view !== 'roomsheet') return; api('apiRoomSheet', t, false).then(r => { (S.rsCache = S.rsCache || {})[r.tab] = r; }).catch(() => {}).finally(() => setTimeout(next, 400)); };
-  setTimeout(next, 800);
+  const next = () => { const t = todo.shift(); if (!t || S.view !== 'roomsheet') return; api('apiRoomSheet', t, false).then(r => { (S.rsCache = S.rsCache || {})[r.tab] = r; rsSave(); }).catch(() => {}).finally(() => setTimeout(next, 150)); };
+  setTimeout(next, 200);
+}
+/* 고친 뒤 조용히 최신으로 다시 읽기(화면 깜빡임·기다림 없이) */
+function rsQuiet(tab) {
+  api('apiRoomSheet', tab, false).then(n => { if (!n || !n.tab) return; (S.rsCache = S.rsCache || {})[n.tab] = n; rsSave();
+    if (S.view !== 'roomsheet' || !S.rsheet || S.rsheet.tab !== n.tab || S.rsheet.loading || $('modalBg').classList.contains('show')) return;
+    const y = window.scrollY, sc = [...document.querySelectorAll('.rsx-scroll')].map(x => [x.scrollLeft, x.scrollTop]);
+    S.rsheet = n; render(); window.scrollTo(0, y); document.querySelectorAll('.rsx-scroll').forEach((x, i) => { if (sc[i]) { x.scrollLeft = sc[i][0]; x.scrollTop = sc[i][1]; } }); }).catch(() => {});
 }
 /* 연습실예약 화면이 열려 있으면 1분마다 시트를 다시 읽고, 바뀐 칸이 있으면 바로 반영 + 반짝 표시 */
 function rsPoll() {
@@ -4733,7 +4746,7 @@ function rsPoll() {
   const old = S.rsheet; S.rsPolling = true;
   api('apiRoomSheet', old.tab, false).then(n => {
     S.rsPolling = false;
-    if (n && n.tab) (S.rsCache = S.rsCache || {})[n.tab] = n;
+    if (n && n.tab) { (S.rsCache = S.rsCache || {})[n.tab] = n; rsSave(); }
     if (S.view !== 'roomsheet' || !S.rsheet || S.rsheet.loading || S.rsheet.tab !== old.tab || !n || !n.v || n.tab !== old.tab || $('modalBg').classList.contains('show')) return;
     const ch = [], names = [];
     for (let r = 0; r < n.nr; r++) for (let c = 0; c < n.nc; c++) {
@@ -4750,7 +4763,19 @@ function rsPoll() {
   }).catch(() => { S.rsPolling = false; });
 }
 /* 연습실예약 '다음 주로': 이 요일 탭에서 메모 없는 수강생 입력칸·앱 예약칸만 지우고 A1 날짜 +7일. 되돌리기 1번 가능 */
-function rsDaysLoad() { api('apiRoomDays').then(d => { S.rsDays = d || {}; if (S.view === 'roomsheet') render(); }).catch(() => {}); }
+function rsDaysLoad() { api('apiRoomDays').then(d => { S.rsDays = d || {}; rsSave(); if (S.view === 'roomsheet') render(); }).catch(() => {}); }
+/* 빠르게: 마지막으로 본 연습실 표를 이 기기에 저장해 두고, 다음에 열 때 먼저 보여 줌(뒤에서 최신으로 바꿈) */
+function rsSave() { clearTimeout(S.rsSaveT); S.rsSaveT = setTimeout(() => { try { localStorage.setItem('ts_rs1', JSON.stringify({ c: S.rsCache || {}, d: S.rsDays || null, t: Date.now() })); } catch (e) { try { localStorage.removeItem('ts_rs1'); } catch (e2) {} } }, 500); }
+function rsRestore() {
+  if (S.rsRestored) return; S.rsRestored = true;
+  try { const o = JSON.parse(localStorage.getItem('ts_rs1') || 'null'); if (!o || Date.now() - (o.t || 0) > 14 * 864e5) return;
+    S.rsCache = Object.assign({}, o.c || {}, S.rsCache || {}); if (!S.rsDays && o.d) S.rsDays = o.d; } catch (e) {}
+}
+function rsTodayTab() {
+  const tabs = Object.keys(S.rsCache || {}); if (!tabs.length) return '';
+  const want = ['월', '월', '화', '수', '목', '금', '토'][new Date(Date.now() + 9 * 3600e3).getUTCDay()];
+  return tabs.find(t => t.trim().indexOf(want) === 0) || '';
+}
 /* 연습실 쉬는날: 이 요일 예약칸 전체를 빨간색 + 시트 맨 위 날짜 옆에 '· 휴무: 이유'. 풀면 원래 색으로 */
 function rsHoliday(R, load) {
   const d = (S.rsDays || {})[R.tab] || {};
@@ -4819,11 +4844,13 @@ function viewRoomSheet() {
   const R = S.rsheet;
   const zoom = S.rsZoom || (innerWidth < 700 ? 0.55 : 0.75);
   const load = (tab, fresh) => {
+    rsRestore();
     const want = tab || ''; S.rsWant = want;
-    const c = want && !fresh && S.rsCache && S.rsCache[want];   // 한 번 본 요일은 바로 보여 주고, 뒤에서 새로 읽음
-    S.rsheet = Object.assign({}, c || R || {}, { loading: true }, want ? { tab: want } : {}); render();
+    const ck = want || (!R ? rsTodayTab() : '');
+    const c = ck && !fresh && S.rsCache && S.rsCache[ck];   // 한 번 본 요일(이 기기에 저장된 것 포함)은 바로 보여 주고, 뒤에서 새로 읽음
+    S.rsheet = Object.assign({}, c || R || {}, { loading: true, stale: !!c }, want ? { tab: want } : {}); render();
     if (!S.rsDays || fresh) rsDaysLoad();
-    api('apiRoomSheet', want, !!fresh).then(r => { (S.rsCache = S.rsCache || {})[r.tab] = r; if (S.rsWant !== want) return; S.rsheet = r; render(); rsPrefetch(r.tabs || []); })
+    api('apiRoomSheet', want, !!fresh).then(r => { (S.rsCache = S.rsCache || {})[r.tab] = r; rsSave(); if (S.rsWant !== want) return; S.rsheet = r; render(); rsPrefetch(r.tabs || []); })
       .catch(e => { if (S.rsWant !== want) return; S.rsheet = { err: (e && e.message) || '불러오지 못했어요', tabs: (R && R.tabs) || [] }; render(); }); };
   const bar = el('div', { style: 'display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-bottom:10px' }, el('h2', { style: 'margin:0 8px 0 0' }, '연습실예약'));
   wrap.appendChild(bar);
@@ -4843,7 +4870,7 @@ function viewRoomSheet() {
     S.data.sheets && S.data.sheets.room ? el('a', { class: 'btn', href: S.data.sheets.room, target: '_blank', rel: 'noopener' }, '시트에서 열기 ↗') : null].filter(Boolean));
   if (R.err) { wrap.appendChild(el('div', { class: 'muted' }, R.err)); return wrap; }
   if (!R.v) { wrap.appendChild(el('div', { class: 'muted' }, '불러오는 중…')); return wrap; }
-  if (R.loading) { wrap.classList.add('rs-loading'); bar.appendChild(el('span', { class: 'muted', style: 'font-size:12.5px' }, '불러오는 중…')); }
+  if (R.loading) { if (!R.stale) wrap.classList.add('rs-loading'); bar.appendChild(el('span', { class: 'muted', style: 'font-size:12.5px' }, R.stale ? '최신으로 받는 중…' : '불러오는 중…')); }
   if (!S.rsTimer) S.rsTimer = setInterval(rsPoll, 60000);
   { const d = (S.rsDays || {})[R.tab]; if (d && d.hol) wrap.appendChild(el('div', { style: 'display:flex;gap:10px;align-items:center;flex-wrap:wrap;background:#fdecea;border:1px solid #f4cccc;color:#a0281c;border-radius:10px;padding:9px 12px;margin-bottom:10px;font-weight:700' },
       el('span', null, '🔴 ' + (d.md ? d.md + ' ' : '') + R.tab.trim() + ' 쉬는날' + (d.legacy ? '' : ' · ' + d.hol)),
