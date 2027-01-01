@@ -2915,7 +2915,10 @@ function studentRoom() {
   p.appendChild(bar);
   const R = st.R;
   if (!R) { p.appendChild(el('div', { class: 'muted' }, st.err ? '불러오지 못했어요: ' + st.err : '연습실 예약표를 불러오는 중…')); if (!st.busy && !st.err) setTimeout(() => load(''), 0); return box; }
-  (R.days || []).forEach(x => bar.appendChild(el('button', { class: 'btn' + (x.tab === R.tab ? ' pri' : ''), style: 'padding:5px 11px', onclick: () => load(x.tab) }, x.day + (x.date ? ' ' + x.date : ''))));
+  (R.days || []).forEach(x => bar.appendChild(el('button', { class: 'btn' + (x.tab === R.tab ? ' pri' : ''), style: 'padding:5px 11px' + (x.hol && x.tab !== R.tab ? ';color:#c0392b;border-color:#f4cccc;background:#fff5f5' : ''), title: x.hol ? '쉬는날 · ' + x.hol : '', onclick: () => load(x.tab) }, x.day + (x.date ? ' ' + x.date : '') + (x.hol ? ' 🔴' : ''))));
+  if (R.hol) p.appendChild(el('div', { style: 'background:#fdecea;border:1px solid #f4cccc;color:#a0281c;border-radius:10px;padding:10px 12px;margin:0 0 10px;line-height:1.55' },
+    el('div', { style: 'font-weight:800' }, '🔴 ' + (R.hol.date || R.date || '') + ' ' + ((R.days.find(x => x.tab === R.tab) || {}).day || '') + ' · 쉬는날 (' + R.hol.reason + ')'),
+    R.hol.notice ? el('div', { style: 'white-space:pre-wrap;margin-top:4px;color:#7a2318' }, R.hol.notice) : el('div', { style: 'margin-top:2px;font-size:13px;color:#7a2318' }, '이날은 학원이 쉬어요.')));
   bar.append(el('div', { class: 'sp' }), el('button', { class: 'btn', onclick: () => load(R.tab, true) }, st.busy ? '불러오는 중…' : '↻ 새로고침'));
   if (st.err) p.appendChild(el('div', { class: 'muted', style: 'margin-bottom:8px' }, st.err));
   if (pv) { st.fake = st.fake || []; p.appendChild(el('div', { class: 'rsx-note', style: 'margin:0 0 8px' }, '👀 ' + psel.name + ' 학생 입장으로 보는 중 · 빈칸을 누르면 "실제로 예약하기"(시트에 들어감) 또는 "시험만 해보기"(시트에 안 들어감)를 고를 수 있어요. 규칙 검사는 학생과 똑같아요.',
@@ -4908,17 +4911,26 @@ function rsHoliday(R, load) {
   if (d.hol) {
     body.append(el('div', { style: 'font-size:15px;margin-bottom:8px' }, '🔴 ' + (d.md ? d.md + ' ' : '') + R.tab.trim() + ' · ' + (d.legacy ? '시트에서 빨간색으로 칠해져 있어요' : '쉬는날: ' + d.hol)),
       el('div', { class: 'muted', style: 'font-size:13px' }, d.legacy ? '앱에서 만든 쉬는날이 아니라 원래 색이 저장돼 있지 않아요. 다른 요일 표를 본떠 되돌리고, 메모 있는 레슨 칸은 고정(초록)으로 바꿔요. 바뀐 뒤 한 번 확인해 주세요.' : '쉬는날을 만들 때 기억해 둔 원래 색으로 돌아가고, 맨 위 날짜 옆 "휴무" 글자도 지워져요.'));
+    if (!d.legacy) {
+      const nt = el('textarea', { rows: 3, maxlength: 500, placeholder: '예) 1/1 신정으로 학원 쉽니다. 연습실 예약도 쉬어요. 새해 복 많이 받으세요!', style: 'width:100%;margin-top:6px;font-size:14px;padding:8px 10px;border:1px solid #ddd;border-radius:9px;box-sizing:border-box' });
+      nt.value = d.notice || '';
+      const sv = el('button', { class: 'btn', style: 'margin-top:6px', onclick: () => { sv.disabled = true; api('apiRoomHolidayNote', R.tab, nt.value).then(() => { sv.disabled = false; d.notice = nt.value.trim(); toast('수강생 공지를 저장했어요'); rsDaysLoad(); }).catch(e => { sv.disabled = false; fail(e); }); } }, '공지 저장');
+      body.append(el('div', { style: 'margin-top:12px;font-weight:700;font-size:13.5px' }, '📢 수강생에게 보일 공지'), el('div', { class: 'muted', style: 'font-size:12px' }, '수강생 앱 연습실 예약 화면 맨 위에 보여요. 비워 두면 쉬는 이유만 보여요.'), nt, sv);
+    }
     const go = el('button', { class: 'btn pri', onclick: () => { go.disabled = true; go.textContent = '되돌리는 중…';
       api('apiRoomHolidayOff', R.tab).then(r => { closeModal(); toast('원래 색으로 돌렸어요' + (r.guessed ? ' · 레슨 칸 ' + r.guessed + '개는 고정(초록)으로 바꿨어요' : '')); load(R.tab, true); }).catch(e => { go.disabled = false; go.textContent = '쉬는날 풀기 (원래 색으로)'; fail(e); }); } }, '쉬는날 풀기 (원래 색으로)');
     openModal(R.tab.trim() + ' 쉬는날', body, [el('div', { class: 'sp' }), el('button', { class: 'btn', onclick: closeModal }, '닫기'), go]);
     return;
   }
+  const note = el('textarea', { rows: 3, maxlength: 500, placeholder: '예) 1/1 신정으로 학원 쉽니다. 연습실 예약도 쉬어요. 새해 복 많이 받으세요!', style: 'width:100%;margin-top:6px;font-size:14px;padding:8px 10px;border:1px solid #ddd;border-radius:9px;box-sizing:border-box' });
   const inp = el('input', { type: 'text', maxlength: 40, placeholder: '쉬는 이유 (예: 신정, 설 연휴, 학원 휴무)', style: 'width:100%;font-size:15px;padding:9px 10px;border:1px solid #ddd;border-radius:9px' });
   body.append(el('div', { style: 'font-size:14px;margin-bottom:8px' }, (d.md ? d.md + ' ' : '') + R.tab.trim() + ' 예약칸 전체를 빨간색으로 칠하고, 시트 맨 위 날짜 옆에 쉬는 이유를 적어요.'), inp,
     el('div', { style: 'display:flex;gap:6px;flex-wrap:wrap;margin:10px 0 4px' }, ['신정', '설 연휴', '추석 연휴', '공휴일', '학원 휴무', '방학'].map(t => el('button', { class: 'btn', style: 'padding:4px 10px;font-size:13px', onclick: () => { inp.value = t; inp.focus(); } }, t))),
+    el('div', { style: 'margin-top:12px;font-weight:700;font-size:13.5px' }, '📢 수강생에게 보일 공지 (선택)'),
+    el('div', { class: 'muted', style: 'font-size:12px' }, '적으면 수강생 앱 연습실 예약 화면 맨 위에 보여요.'), note,
     el('div', { class: 'muted', style: 'font-size:12px;margin-top:6px' }, '원래 색은 앱이 기억해 둬요. [쉬는날 풀기]나 [다음 주로]를 누르면 원래 색으로 돌아가요.'));
   const go = el('button', { class: 'btn pri', onclick: () => { const v = inp.value.trim(); if (!v) { inp.focus(); return toast('쉬는 이유를 적어 주세요'); } go.disabled = true; go.textContent = '칠하는 중…';
-    api('apiRoomHoliday', { tab: R.tab, reason: v }).then(() => { closeModal(); toast(R.tab.trim() + ' 쉬는날로 표시했어요'); load(R.tab, true); }).catch(e => { go.disabled = false; go.textContent = '쉬는날로 만들기'; fail(e); }); } }, '쉬는날로 만들기');
+    api('apiRoomHoliday', { tab: R.tab, reason: v, notice: note.value.trim() }).then(() => { closeModal(); toast(R.tab.trim() + ' 쉬는날로 표시했어요'); load(R.tab, true); }).catch(e => { go.disabled = false; go.textContent = '쉬는날로 만들기'; fail(e); }); } }, '쉬는날로 만들기');
   openModal('🔴 ' + R.tab.trim() + ' 쉬는날 만들기', body, [el('div', { class: 'sp' }), el('button', { class: 'btn', onclick: closeModal }, '취소'), go]);
   setTimeout(() => inp.focus(), 50);
 }
@@ -5060,7 +5072,8 @@ function viewRoomSheet() {
   { const d = (S.rsDays || {})[R.tab]; if (d && d.hol) wrap.appendChild(el('div', { style: 'display:flex;gap:10px;align-items:center;flex-wrap:wrap;background:#fdecea;border:1px solid #f4cccc;color:#a0281c;border-radius:10px;padding:9px 12px;margin-bottom:10px;font-weight:700' },
       el('span', null, '🔴 ' + (d.md ? d.md + ' ' : '') + R.tab.trim() + ' 쉬는날' + (d.legacy ? '' : ' · ' + d.hol)),
       d.legacy ? el('span', { style: 'font-weight:400;font-size:12.5px' }, '시트에서 빨간색으로 칠해져 있어요') : null,
-      el('div', { class: 'sp' }), el('button', { class: 'btn', onclick: () => rsHoliday(R, load) }, '쉬는날 풀기'))); }
+      el('div', { class: 'sp' }), el('button', { class: 'btn', onclick: () => rsHoliday(R, load) }, d.legacy ? '쉬는날 풀기' : '공지 · 쉬는날 풀기'),
+      d.notice ? el('div', { style: 'flex-basis:100%;font-weight:400;font-size:13px;white-space:pre-wrap;color:#7a2318' }, '📢 수강생 공지: ' + d.notice) : null)); }
   if (!R.loading) rsCheckBox(wrap, R);
   // 병합 정보
   const span = {}, cover = {};
@@ -5479,7 +5492,8 @@ const Mock = {
   apiRoomCheckDismiss() { return { ok: true }; },
   apiRoomCheckNudge() { return { ok: true, at: '2027-01-02 00:10' }; },
   apiRoomDays() { const M = window.__MOCK_DAYS || (window.__MOCK_DAYS = { '월요일': { md: '1/4', hol: '' }, '화요일 ': { md: '1/5', hol: '' }, '수요일': { md: '1/6', hol: '' }, '목요일': { md: '1/7', hol: '빨간색으로 칠해져 있어요', legacy: true }, '금요일': { md: '1/1', hol: '신정' }, '토요일': { md: '1/2', hol: '' } }); return JSON.parse(JSON.stringify(M)); },
-  apiRoomHoliday(o) { window.__MOCK_DAYS[o.tab] = Object.assign(window.__MOCK_DAYS[o.tab] || {}, { hol: o.reason, legacy: false }); return { ok: true }; },
+  apiRoomHoliday(o) { window.__MOCK_DAYS[o.tab] = Object.assign(window.__MOCK_DAYS[o.tab] || {}, { hol: o.reason, notice: o.notice || '', legacy: false }); return { ok: true }; },
+  apiRoomHolidayNote(tab, n) { window.__MOCK_DAYS[tab].notice = n; return { ok: true }; },
   apiRoomHolidayOff(tab) { const g = window.__MOCK_DAYS[tab].legacy ? 3 : 0; window.__MOCK_DAYS[tab] = Object.assign(window.__MOCK_DAYS[tab], { hol: '', legacy: false }); return { ok: true, mode: g ? 'guess' : 'saved', guessed: g }; },
   apiSchedNote(o) { const S2 = window.__SCHED_MOCK; if (S2) (o.cells || []).forEach(x => { S2.v[o.r][x.c] = x.v; }); return { ok: true }; },
   apiSchedSheet(n) { if (window.__SCHED_MOCK) return Object.assign({}, window.__SCHED_MOCK, { name: n }); const T = ['9:00~10:00', '10:00~11:00', '11:00~12:00', '12:00~1:00', '1:00~2:00'], W = ['월요일', '화요일', '수요일', '목요일', '금요일', '토요일'];
