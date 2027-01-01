@@ -2142,7 +2142,14 @@ function viewStudentPreview() {
     el('div', { class: 'muted', style: 'font-size:12.5px;margin-bottom:8px' }, '학생을 고르면 그 학생(학부모)이 로그인했을 때 보는 화면이 ' + (narrow() ? '이 자리에' : '오른쪽에') + ' 그대로 나와요. 미리보기라 "확인" 버튼 등은 눌러도 바뀌지 않아요.'),
     el('button', { class: 'btn' + (S.spv.tab === 'apply' ? ' pri' : ''), style: 'width:100%;margin-bottom:8px', onclick: () => { S.spv.tab = 'apply'; render(); toTop(); } }, '가입 전 화면 (가입 신청서) 보기'),
     q, listBox);
-  const phone = el('div', { style: 'max-width:430px;margin:0 auto;border:1px solid var(--line);border-radius:22px;overflow:hidden;background:var(--bg,#f4f3ef);box-shadow:0 4px 18px rgba(0,0,0,.08)' });
+  if (S.spv.wide === undefined) { let w = null; try { w = localStorage.getItem('ts_spv_wide'); } catch (e) {} S.spv.wide = w === null ? !narrow() : w === '1'; }
+  const wide = S.spv.wide && !narrow();
+  const setWide = v => { S.spv.wide = v; try { localStorage.setItem('ts_spv_wide', v ? '1' : '0'); } catch (e) {} render(); };
+  const sizeBtns = narrow() ? null : el('div', { style: 'display:flex;gap:6px;margin-bottom:10px' },
+    el('button', { class: 'btn' + (!wide ? ' pri' : ''), style: 'flex:1', onclick: () => setWide(false) }, '📱 폰 크기'),
+    el('button', { class: 'btn' + (wide ? ' pri' : ''), style: 'flex:1', onclick: () => setWide(true) }, '💻 컴퓨터 크기'));
+  if (sizeBtns) left.insertBefore(sizeBtns, left.children[2]);
+  const phone = el('div', { style: (wide ? 'max-width:100%;border-radius:14px;' : 'max-width:430px;border-radius:22px;') + 'margin:0 auto;border:1px solid var(--line);overflow:hidden;background:var(--bg,#f4f3ef);box-shadow:0 4px 18px rgba(0,0,0,.08)' });
   const bar = el('div', { style: 'background:#1c1c1c;color:#fff;padding:12px 14px' }, el('div', { style: 'font-weight:700;margin-bottom:8px' }, '태성실용음악학원'));
   const body = el('div', { style: 'padding:12px' });
   phone.append(bar, body);
@@ -2171,6 +2178,13 @@ function viewStudentPreview() {
     finally { S.data = keep.data; S.myLessons = keep.my; S.previewStu = keep.pv; }
   }
   if (narrow() && (S.spv.sel || S.spv.tab === 'apply')) return el('div', null, el('button', { class: 'btn ghost', style: 'margin-bottom:10px', onclick: () => { S.spv.sel = null; S.spv.data = null; if (S.spv.tab === 'apply') S.spv.tab = 'mylesson'; render(); toTop(); } }, '← 학생 고르기'), right);
+  if (wide && (S.spv.sel || S.spv.tab === 'apply')) return el('div', null,
+    el('div', { style: 'display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:10px' },
+      el('button', { class: 'btn ghost', onclick: () => { S.spv.sel = null; S.spv.data = null; if (S.spv.tab === 'apply') S.spv.tab = 'mylesson'; render(); toTop(); } }, '← 학생 바꾸기'),
+      el('b', { style: 'font-size:15px' }, S.spv.tab === 'apply' ? '가입 전 화면' : S.spv.sel.name + ' 학생 화면'),
+      el('span', { class: 'muted', style: 'font-size:12.5px' }, '· 컴퓨터 크기'),
+      el('span', { style: 'flex:1' }),
+      el('button', { class: 'btn', onclick: () => setWide(false) }, '📱 폰 크기로 보기')), right);
   return el('div', { class: 'split' }, left, right);
 }
 /* ---------- 명함 큐알 (원장) ---------- */
