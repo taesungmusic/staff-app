@@ -2954,7 +2954,7 @@ function studentRoom() {
     let who = names[0] || '';
     const sel = names.length > 1 ? el('select', { onchange: e => { who = e.target.value; } }, names.map(n => el('option', { value: n }, n))) : null;
     const go = el('button', { class: 'btn pri', onclick: () => { go.disabled = true;
-      api('apiStudentRoomSheetBook', { tab: R.tab, r, c, name: who }).then(() => { closeModal(); toast('예약했어요.'); load(R.tab, true); }).catch(e => { go.disabled = false; fail(e); }); } }, '예약하기');
+      api('apiStudentRoomSheetBook', { tab: R.tab, r, c, name: who }).then(() => { closeModal(); toast('예약했어요.'); if (R.s[r]) { R.s[r][c] = 'book'; R.v[r][c] = who; R.bg[r][c] = '#a4c2f4'; R.fc[r][c] = '#000000'; R.mine = (R.mine || 0) + 1; } render(); load(R.tab, false); }).catch(e => { go.disabled = false; fail(e); }); } }, '예약하기');
     openModal('연습실 예약', [el('div', null, el('b', null, where(r, c))),
       sel ? el('div', { style: 'margin-top:8px' }, '예약할 학생 ', sel) : el('div', { class: 'muted', style: 'margin-top:6px' }, '예약표에 "' + who + '" 이름으로 들어가요.'),
       el('div', { class: 'muted', style: 'font-size:12px;margin-top:8px' }, '못 오게 되면 꼭 취소해 주세요. 다른 사람이 쓸 수 있어요.')],
@@ -2968,7 +2968,7 @@ function studentRoom() {
     }
     openModal('예약 취소', [el('div', null, where(r, c) + ' · ' + (R.v[r][c] || '') + ' 예약을 취소할까요?')],
       [el('div', { class: 'sp' }), el('button', { class: 'btn', onclick: closeModal }, '닫기'), el('button', { class: 'btn pri', onclick: ev => { ev.target.disabled = true;
-        api('apiStudentRoomSheetBook', { del: true, tab: R.tab, r, c }).then(() => { closeModal(); toast('취소했어요.'); load(R.tab, true); }).catch(e => { ev.target.disabled = false; fail(e); }); } }, '예약 취소')]);
+        api('apiStudentRoomSheetBook', { del: true, tab: R.tab, r, c }).then(() => { closeModal(); toast('취소했어요.'); if (R.s[r]) { R.s[r][c] = 'free'; R.v[r][c] = ''; R.bg[r][c] = '#ffffff'; R.mine = Math.max(0, (R.mine || 1) - 1); } render(); load(R.tab, false); }).catch(e => { ev.target.disabled = false; fail(e); }); } }, '예약 취소')]);
   };
   const P = rsPrep(R);
   rsApp(p, R, Object.assign({ load: (tab, fresh) => load(tab || R.tab, fresh), tmode: true, smode: true, book, cancel }, P));
