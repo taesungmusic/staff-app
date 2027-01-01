@@ -1460,14 +1460,15 @@ function appliesPanel() {
 function reviewApply(a, mode) {
   mode = mode || 'link';
   const info = el('div', { class: 'kv' }, [['구분', a['구분']], ['이름', a['이름']], ['연락처', a['연락처']], ['자녀 이름', a['자녀이름']], ['과목', a['과목']], ['취미/전문/입시', a['클래스']],
-    ['출생연도', a['출생연도']], ['성별', a['성별']], ['보호자', [a['보호자관계'], a['보호자연락처']].filter(Boolean).join(' ')], ['희망 선생님', a['선생님']], ['목표', a['목표']],
+    ['출생연도', a['출생연도']], ['성별', a['성별']], ['보호자', [a['보호자관계'], a['보호자연락처']].filter(Boolean).join(' ')], ['희망 선생님', a['선생님']], ['목표', a['목표']], ['알게 된 경로', a['알게된경로']], ['소개한 분 (적은 이름)', a['소개자']],
     ['메모', a['메모']]].concat((() => { try { return Object.entries(JSON.parse(a['추가답변'] || '{}')); } catch (e) { return []; } })()).concat([['안내문', a['안내확인']], ['구글 이메일', a['이메일']]])
     .filter(x => x[1]).map(x => el('div', null, el('div', { class: 'muted', style: 'font-size:12px' }, x[0]), el('div', null, x[1]))));
   const tabs = el('div', { class: 'subtabs', style: 'margin:10px 0' },
     el('button', { class: 'chip' + (mode === 'link' ? ' on' : ''), onclick: () => reviewApply(a, 'link') }, '기존 학생 연결'),
     el('button', { class: 'chip' + (mode === 'new' ? ' on' : ''), onclick: () => reviewApply(a, 'new') }, '새 학생 등록 (레슨확인서 만들기)'));
   const reject = el('button', { class: 'btn ghost danger', onclick: () => { if (confirm(a['이름'] + ' 님의 신청을 거절할까요?')) api('apiRejectApply', a.id).then(() => { closeModal(); return reloadAll(); }).then(() => toast('거절했어요')).catch(fail); } }, '거절');
-  if (mode === 'new') return reviewNew(a, info, tabs, reject);
+  const rp = refPicker(a);
+  if (mode === 'new') return reviewNew(a, info, tabs, reject, rp);
   const picked = [];
   const box = el('div');
   const guess = (a['구분'] === '학부모' ? a['자녀이름'] : a['이름']) || '';
@@ -1489,14 +1490,38 @@ function reviewApply(a, mode) {
   };
   q.addEventListener('input', search);
   openModal('가입 신청 확인', [info, tabs,
-    el('label', null, '연결할 학생 (이 계정은 연결한 학생 정보만 볼 수 있어요. 형제는 여러 명 연결)'), box, q, res],
+    el('label', null, '연결할 학생 (이 계정은 연결한 학생 정보만 볼 수 있어요. 형제는 여러 명 연결)'), box, q, res, rp.node],
     [reject, el('div', { class: 'sp' }), el('button', { class: 'btn', onclick: closeModal }, '닫기'),
      el('button', { class: 'btn pri', onclick: () => { if (!picked.length) return toast('연결할 학생을 골라 주세요', true);
-       api('apiApproveApply', a.id, picked).then(() => { closeModal(); return reloadAll(); }).then(() => toast('승인했어요. 이제 수강생 화면으로 들어올 수 있어요.')).catch(fail); } }, '승인')]);
+       api('apiApproveApply', a.id, picked, rp.get()).then(() => { closeModal(); return reloadAll(); }).then(() => toast('승인했어요. 이제 수강생 화면으로 들어올 수 있어요.')).catch(fail); } }, '승인')]);
   draw(); search();
 }
 let teacherFolderCache = null;
-function reviewNew(a, info, tabs, reject) {
+/** 가입 신청서에 적은 '소개해 준 분'을 수강생 명단에서 골라 연결 (이름이 같은 학생이 1명이면 미리 골라 둠) */
+function refPicker(a) {
+  const wrote = String(a['소개자'] || '').trim();
+  if (!wrote) return { node: null, get: () => '' };
+  const studs = (S.data && S.data.students) || [];
+  const same = studs.filter(s => s.name === wrote);
+  let val = same.length === 1 ? same[0].name + '/' + same[0].teacher : '';
+  const cur = el('div', { style: 'margin:6px 0' });
+  const q = el('input', { type: 'text', value: wrote, placeholder: '소개한 수강생 이름으로 찾기' });
+  const res = el('div', { style: 'max-height:150px;overflow:auto;margin-top:6px' });
+  const draw = () => { cur.textContent = ''; cur.appendChild(val ? el('span', { class: 'chip on' }, '🎁 ' + val.replace('/', ' · '), ' ', el('a', { style: 'cursor:pointer;margin-left:4px', onclick: () => { val = ''; draw(); } }, '✕'))
+    : el('span', { class: 'muted' }, same.length > 1 ? '같은 이름이 ' + same.length + '명 있어요. 아래에서 골라 주세요.' : '아직 안 골랐어요 (안 고르면 쿠폰이 나가지 않아요)')); };
+  const search = () => { res.textContent = ''; const v = q.value.trim(); if (!v) return;
+    const hits = studs.filter(s => s.name.indexOf(v) >= 0).slice(0, 20);
+    if (!hits.length) res.appendChild(el('div', { class: 'muted' }, '수강생 명단에 없는 이름이에요.'));
+    hits.forEach(s => res.appendChild(el('div', { class: 'srow', onclick: () => { val = s.name + '/' + s.teacher; draw(); } },
+      el('span', null, el('b', null, s.name), ' ', el('small', null, s.teacher + ' · ' + s.subject + (s.status ? ' · ' + s.status : ''))), el('small', null, '고르기')))); };
+  q.addEventListener('input', search); draw(); search();
+  const node = el('div', { style: 'border:1px solid #f0d9a8;background:#fffaf0;border-radius:10px;padding:10px 12px;margin:12px 0 4px' },
+    el('label', { style: 'margin-top:0' }, '🎁 소개해 준 수강생 · 신청서에 적은 이름: ' + wrote), cur, q, res,
+    el('div', { class: 'muted', style: 'font-size:12px;margin-top:6px' }, '새 학생이 첫 수강료를 내면(레슨확인서에 등록일이 생기면) 고른 분께 수강료 1만 원 할인 쿠폰이 자동으로 나가요.'));
+  return { node, get: () => val };
+}
+function reviewNew(a, info, tabs, reject, rp) {
+  rp = rp || { node: null, get: () => '' };
   const sel = el('select', null, el('option', { value: '' }, '불러오는 중…'));
   const subj = el('select', null, ['보컬', '피아노', '기타', '베이스', '드럼', '작곡', '미디', '뮤지컬', '랩'].map(x => el('option', { value: x, selected: a['과목'] === x ? 'selected' : null }, x)));
   const cls = el('select', null, ['취미', '전문', '입시', '그룹'].map(x => el('option', { value: x, selected: (a['클래스'] || '취미') === x ? 'selected' : null }, x)));
@@ -1518,7 +1543,7 @@ function reviewNew(a, info, tabs, reject) {
     if (!sel.value) return toast('담당 선생님 폴더를 골라 주세요', true);
     if (!fee.value) return toast('수강료를 적어 주세요 (만원 단위)', true);
     go.disabled = true; go.textContent = '만드는 중… (10~20초)';
-    api('apiApproveNew', a.id, { teacherLabel: sel.value, subject: subj.value, cls: cls.value, fee: fee.value })
+    api('apiApproveNew', a.id, { teacherLabel: sel.value, subject: subj.value, cls: cls.value, fee: fee.value, referrer: rp.get() })
       .then(r => { closeModal(); return reloadAll().then(() => r); })
       .then(r => openModal('레슨확인서를 만들었어요', [
         el('p', null, el('b', null, r.title), ' 파일을 ', r.teacher, ' 폴더의 진행 수강생에 넣었어요. 수강생 정보 칸도 채웠어요.'),
@@ -1531,7 +1556,7 @@ function reviewNew(a, info, tabs, reject) {
       el('div', { class: 'w2' }, el('label', null, '담당 선생님 폴더'), sel),
       el('div', null, el('label', null, '과목'), subj), el('div', null, el('label', null, '취미/전문/입시/그룹'), cls),
       el('div', null, el('label', null, '수강료 (만원)'), fee)),
-    preview,
+    preview, rp.node,
     el('p', { class: 'muted', style: 'font-size:12px' }, "승인하면 ① 레슨확인서 원본을 복사해 선생님 '진행 수강생' 폴더에 넣고 ② 수강생 정보(파란 칸)를 채우고 ③ 종합자료 '신규등록/상담'에 등록확정 줄을 추가해요(레슨확인서 만듦 체크 — 아침 자동 생성과 겹치지 않아요) ④ 이 계정을 학생과 연결해요.")],
     [reject, el('div', { class: 'sp' }), el('button', { class: 'btn', onclick: closeModal }, '닫기'), go]);
   upd();
@@ -1595,6 +1620,14 @@ function applyFormDraw(st, info, previewOnly) {
   });
   ['목표', '메모'].forEach(k => { const f = fd(k); if (f.on) rows.push(el('div', null, lab(f), inputs[k])); });
   custom.forEach(({ q, input }) => rows.push(el('div', null, el('label', null, q.label, q.required ? el('span', { style: 'color:var(--high)' }, ' *') : null), input)));
+  const refPaths = F.refPaths || [];
+  const rpSel = el('select', null, [el('option', { value: '' }, '고르기')].concat(refPaths.map(x => el('option', { value: x }, x))));
+  const rpWho = el('input', { type: 'text', placeholder: '소개해 준 분 이름' }), rpEtc = el('input', { type: 'text', placeholder: '어디서 알게 되셨나요? (선택)' });
+  const rpWhoRow = el('div', { style: 'display:none' }, el('label', null, '소개해 준 분 이름 (1명)', el('span', { style: 'color:var(--high)' }, ' *')), rpWho,
+    el('div', { class: 'muted', style: 'font-size:12px;margin-bottom:4px' }, '여러 분이 소개해 주셨다면 가장 많이 권해 주신 한 분만 적어 주세요.'));
+  const rpEtcRow = el('div', { style: 'display:none' }, rpEtc);
+  rpSel.addEventListener('change', () => { rpWhoRow.style.display = rpSel.value === '지인 소개' ? '' : 'none'; rpEtcRow.style.display = rpSel.value === '기타' ? '' : 'none'; });
+  if (refPaths.length) rows.push(el('div', null, el('label', null, '학원을 어떻게 알게 되셨나요?', el('span', { style: 'color:var(--high)' }, ' *')), rpSel, rpWhoRow, rpEtcRow));
   const submit = el('button', { class: 'btn pri', onclick: () => {
     if (previewOnly) return toast('미리보기에서는 신청되지 않아요');
     err.textContent = '';
@@ -1603,6 +1636,11 @@ function applyFormDraw(st, info, previewOnly) {
     const data = { '구분': kind.value, '안내확인': true, '개인정보확인': true, '추가답변': {} };
     Object.keys(inputs).forEach(k => { data[k] = inputs[k].value; });
     custom.forEach(({ q, input }) => { data['추가답변'][q.id] = input.value; });
+    if (refPaths.length) {
+      if (!rpSel.value) { err.textContent = '학원을 어떻게 알게 되셨는지 골라 주세요.'; return; }
+      if (rpSel.value === '지인 소개' && !rpWho.value.trim()) { err.textContent = '소개해 준 분 이름을 적어 주세요.'; return; }
+      data['알게된경로'] = rpSel.value; data['소개자'] = rpSel.value === '지인 소개' ? rpWho.value.trim() : ''; data['경로기타'] = rpSel.value === '기타' ? rpEtc.value.trim() : '';
+    }
     api('apiApply', data).then(showApply).catch(e => { err.textContent = e.message; }); } }, '신청하기');
   const box = el('div', { class: 'box', style: 'text-align:left;max-width:460px' },
     el('img', { class: 'logo', src: 'icons/logo-full.png', alt: '' }),
@@ -3503,6 +3541,9 @@ function studentCoupons() {
   p.appendChild(el('div', { class: 'panel' }, el('h2', null, '쿠폰함', el('span', { class: 'n' }, '쓸 수 있는 쿠폰 ' + live.length + '장')),
     el('div', { class: 'muted', style: 'font-size:13px;margin-bottom:10px' }, '쿠폰을 쓰려면 학원 데스크에서 이 화면을 보여 주세요. 학원에서 사용 처리해 드려요.'),
     live.length ? live.map(c => couponCard(c, false)) : el('div', { class: 'empty' }, '지금 쓸 수 있는 쿠폰이 없어요.')));
+  p.appendChild(el('div', { class: 'panel', style: 'background:#fffaf0;border-color:#f0d9a8' }, el('h2', null, '🎁 친구 소개 쿠폰'),
+    el('div', { style: 'font-size:13.5px;line-height:1.6' }, '친구를 소개해 주시면 수강료 1만 원 할인 쿠폰을 드려요.'),
+    el('div', { class: 'muted', style: 'font-size:12.5px;margin-top:4px;line-height:1.55' }, '친구가 앱 가입 신청서의 "소개해 준 분"에 내 이름을 적고 첫 수강료를 내면 쿠폰이 이 쿠폰함에 들어와요. 여러 명을 소개하면 한 명마다 한 장씩 드려요.')));
   if (past.length) p.appendChild(el('div', { class: 'panel' }, el('h2', null, '지난 쿠폰'), past.map(c => couponCard(c, false))));
   const L = (S.data.lessons || []).filter(l => l.key);
   if (S.data.bdayOn && L.length) {
@@ -3555,7 +3596,20 @@ function couponAutoBox() {
       el('div', { style: 'display:flex;gap:8px;align-items:center;flex-wrap:wrap' }, '등록 회차가', lRounds, '회가 된 수강생에게', lType, '을(를) 줘요.'),
       el('div', { class: 'muted', style: 'font-size:12.5px;margin-top:6px' }, '레슨확인서의 "회차"(몇 번째 등록인지)로 봐요. 예: 6, 12 → 6번째·12번째 등록 때 한 번씩. 이미 그 회차를 지난 학생에게는 거꾸로 주지 않아요.')),
     el('div', { class: 'acts', style: 'justify-content:flex-start' }, save),
+    couponReferBox(),
     el('div', { class: 'muted', style: 'font-size:12px;margin-top:8px' }, '자동으로 준 쿠폰은 "발급된 쿠폰"에 발급자 "자동 발급"으로 보이고, 직원 채팅에도 떠요. 받은 수강생이 알림을 켰다면 폰으로도 알려 줘요.'));
+}
+/** 친구 소개 쿠폰 현황 (항상 켜짐: 가입 승인 때 소개한 수강생을 고르면 생김) */
+function couponReferBox() {
+  const list = S.cp.refer || [];
+  const wait = list.filter(r => r['상태'] === '대기'), done = list.filter(r => r['상태'] === '발급');
+  return el('div', { class: 'exsec' }, el('h3', null, '🎁 친구 소개 쿠폰 (항상 켜짐)'),
+    el('div', { class: 'muted', style: 'font-size:12.5px;margin-bottom:6px' }, '가입 신청을 승인할 때 "소개해 준 수강생"을 고르면, 새 학생 레슨확인서에 등록일이 생긴 뒤(첫 수강료 납부) 소개한 분께 "친구 소개 감사 쿠폰"(수강료 1만 원 할인, 180일)이 자동으로 나가요.'),
+    wait.length ? el('div', null, el('b', null, '첫 등록 기다리는 중 ' + wait.length + '건'),
+      wait.map(r => el('div', { style: 'font-size:13px' }, '· ' + r['새학생'] + ' (' + r['새선생님'] + ') ← 소개 ' + r['소개학생'] + ' · ' + (r['만든일시'] || '')))) : null,
+    done.length ? el('div', { style: 'margin-top:6px' }, el('b', null, '쿠폰 나감 ' + done.length + '건'),
+      done.slice(0, 20).map(r => el('div', { style: 'font-size:13px' }, '· ' + r['소개학생'] + ' ← ' + r['새학생'] + ' 등록 · ' + (r['발급일시'] || '')))) : null,
+    !list.length ? el('div', { class: 'muted', style: 'font-size:13px' }, '아직 소개로 연결된 학생이 없어요.') : null);
 }
 function couponListBox() {
   const f = S.cpFilter || '사용가능', q = (S.cpQ || '').trim();
@@ -5347,7 +5401,7 @@ const Mock = {
     return {
       me: { name: '원장', role: '원장', email: 'owner@example.com' }, today: '2026-12-18',
       meta: { '강사목록': '선생님A, 원장', '마지막점검': '12/18 08:21', '학생수': '86', '진단': '["안수영 · 김OO 보컬: 레슨 기록 칸을 찾지 못함 (양식 확인)"]' },
-      reportsOpen: 1, lchgOpen: 1, sheets: { room: 'https://docs.google.com/spreadsheets/d/ROOM/edit', master: 'https://docs.google.com/spreadsheets/d/MASTER/edit' }, vac: true, applies: [{ id: 'ap1', '이메일': 'parent@example.com', '구분': '학부모', '이름': '학부모A', '연락처': '010-0000-0000', '과목': '피아노', '선생님': '선생님A', '자녀이름': '학생B', '메모': '', '상태': '대기', '신청일시': '12/18 09:10' }],
+      reportsOpen: 1, lchgOpen: 1, sheets: { room: 'https://docs.google.com/spreadsheets/d/ROOM/edit', master: 'https://docs.google.com/spreadsheets/d/MASTER/edit' }, vac: true, applies: [{ id: 'ap1', '이메일': 'parent@example.com', '구분': '학부모', '이름': '학부모A', '연락처': '010-0000-0000', '과목': '피아노', '선생님': '선생님A', '자녀이름': '학생B', '메모': '', '상태': '대기', '신청일시': '12/18 09:10', '알게된경로': '지인 소개', '소개자': '학생A' }],
       users: [{ name: '원장', role: '원장', email: 'owner@example.com' }, { name: '직원A', role: '직원', email: 'staff@example.com' }, { name: '선생님A', role: '선생님', email: 'teacher@example.com', teacher: '선생님A' }],
       alerts: [
         { key: 'a1', cat: '미납·미등록', level: 'high', student: '학생A', teacher: '원장', text: '미등록 2회 진행 · 자동 정지 대상 (학원 판단 필요)', link: 'https://docs.google.com' },
@@ -5404,7 +5458,7 @@ const Mock = {
   apiChatSince(v) { return { ver: 'v1', same: true }; },
   apiApproveApply() { return true; }, apiRejectApply() { return true; },
   apiFormConfig() { return Mock._form(); },
-  _form() { return { intro: '학원 수강생·학부모님만 신청할 수 있어요.', noticeCheck: '안내문을 모두 읽고 이해했어요.', privacyCheck: '수강 관리를 위해 위 정보를 사용하는 것을 확인했어요.', privacy: '· 받는 정보: 이름, 연락처', footer: '만 14세 미만은 보호자 연락처를 꼭 적어 주세요.', kakao: '', wifi: { name: 'academy-wifi', pw: 'example1234', note: '', on: true },
+  _form() { return { refPaths: ['인스타그램', '네이버 검색', '블로그', '당근', '유튜브', '홈페이지', '지인 소개', '지나가다 간판 보고', '기타'], intro: '학원 수강생·학부모님만 신청할 수 있어요.', noticeCheck: '안내문을 모두 읽고 이해했어요.', privacyCheck: '수강 관리를 위해 위 정보를 사용하는 것을 확인했어요.', privacy: '· 받는 정보: 이름, 연락처', footer: '만 14세 미만은 보호자 연락처를 꼭 적어 주세요.', kakao: '', wifi: { name: 'academy-wifi', pw: 'example1234', note: '', on: true },
     fields: [{ key: '이름', label: '이름', placeholder: '이름', fixed: true, on: true, required: true }, { key: '연락처', label: '연락처', placeholder: '010-0000-0000', fixed: true, on: true, required: true }, { key: '자녀이름', label: '자녀(수강생) 이름', fixed: true, on: true, required: true },
       { key: '과목', label: '과목', type: 'select', options: ['보컬', '피아노', '드럼'], placeholder: '과목 고르기', on: true }, { key: '클래스', label: '취미/전문/입시', type: 'select', options: ['취미', '전문', '입시', '그룹'], on: true },
       { key: '출생연도', label: '출생연도 (4자리)', on: true }, { key: '성별', label: '성별', type: 'select', options: ['남', '여'], fixedOptions: true, on: true }, { key: '보호자관계', label: '보호자 관계', type: 'select', options: ['보호자 연락처', '성인'], fixedOptions: true, on: true },
@@ -5561,7 +5615,7 @@ const Mock = {
   apiEnsembleApply(id, kind, ans) { return { id: 'x', ensId: id, kind, answers: ans || {}, status: '신청함' }; },
   apiEnsembleCancel() { return true; },
   apiCouponAutoSave(c) { return { birthday: c.birthday, longterm: Object.assign({}, c.longterm, { rounds: String(c.longterm.rounds).split(/[,\s]+/).map(Number).filter(Boolean) }) }; },
-  apiCouponData() { return { today: '20261218', auto: { birthday: { on: false, typeId: '' }, longterm: { on: true, typeId: 't1', rounds: [6, 12] } }, birthdays: 3, types: [{ id: 't1', '이름': '레슨 1회 추가권', '내용': '다음 회차 등록 시 레슨 1회를 추가로 드려요.', '유효일수': '60', '사용': 'TRUE' }, { id: 't2', '이름': '연습실 무료 이용권', '내용': '연습실 2시간 무료', '유효일수': '30', '사용': 'TRUE' }],
+  apiCouponData() { return { refer: [{ '상태': '대기', '새학생': '학생B', '새선생님': '선생님A', '소개학생': '학생A', '만든일시': '1/2 09:00' }], today: '20261218', auto: { birthday: { on: false, typeId: '' }, longterm: { on: true, typeId: 't1', rounds: [6, 12] } }, birthdays: 3, types: [{ id: 't1', '이름': '레슨 1회 추가권', '내용': '다음 회차 등록 시 레슨 1회를 추가로 드려요.', '유효일수': '60', '사용': 'TRUE' }, { id: 't2', '이름': '연습실 무료 이용권', '내용': '연습실 2시간 무료', '유효일수': '30', '사용': 'TRUE' }],
     coupons: [{ id: 'c2', code: 'K7P2QX', typeId: 't2', name: '연습실 무료 이용권', text: '연습실 2시간 무료', student: '학생B', teacher: '선생님A', issued: '20261210', expire: '20261222', status: '사용가능', by: '원장' },
       { id: 'c1', code: 'M3T8AB', typeId: 't1', name: '레슨 1회 추가권', text: '다음 회차 등록 시 레슨 1회 추가', student: '학생F', teacher: '선생님A', issued: '20261201', expire: '20270130', status: '사용함', by: '원장', usedBy: '직원A', usedAt: '12/15 17:20' }] }; },
   apiCouponTypeSave(t) { return t.remove ? {} : { id: t.id || 't' + Date.now(), '이름': t.name, '내용': t.text, '유효일수': String(t.days), '사용': 'TRUE' }; },
