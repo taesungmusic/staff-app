@@ -260,7 +260,7 @@ const AC_MEMONLY = ['apiPayOverview', 'apiPaySheet', 'apiPayList', 'apiPayTeache
 // 읽기지만 기억하지 않는 요청 (이걸 불러도 기억해 둔 화면을 지우지 않음)
 const AC_PLAIN = ['apiBootstrap', 'apiRoomSheet', 'apiFormConfig', 'apiApplyInfo', 'apiMemoList', 'apiPromoList', 'apiGetStudent', 'apiSearchAll', 'apiTalkGet', 'apiChatSince',
   'apiApplyStatus', 'apiPhotos', 'apiShowPhoto', 'apiExamList', 'apiDataSheetUrl', 'apiCheckLog', 'apiPromoFolder', 'apiPromoFile', 'apiPayQr', 'apiPushKey',
-  'apiTranslate', 'apiPracticeFile', 'apiRoomWeekPreview', 'apiPushTest', 'apiAttKey'];
+  'apiTranslate', 'apiPracticeFile', 'apiRoomWeekPreview', 'apiPushTest', 'apiAttKey', 'apiRoomCheck'];
 const AC = { mem: {}, pfx: 'ts_c1:' };
 function acKey(fn, args) { return fn + '|' + JSON.stringify(args); }
 function acGet(k) {
@@ -4869,6 +4869,51 @@ function rsHoliday(R, load) {
   openModal('🔴 ' + R.tab.trim() + ' 쉬는날 만들기', body, [el('div', { class: 'sp' }), el('button', { class: 'btn', onclick: closeModal }, '취소'), go]);
   setTimeout(() => inp.focus(), 50);
 }
+/* 연습실예약 ↔ 선생님 시간표 비교: 확인 필요 목록 (시트는 안 바꿈) */
+function rsCheckLoad(tab, fresh) {
+  const C = (S.rck = S.rck || {}); const cur = C[tab] || {};
+  C[tab] = Object.assign({}, cur, { loading: true, err: '' }); if (S.view === 'roomsheet') render();
+  api('apiRoomCheck', { tab, fresh: !!fresh }).then(d => { C[tab] = { data: d, t: Date.now() }; if (S.view === 'roomsheet') render(); })
+    .catch(e => { C[tab] = Object.assign({}, cur, { loading: false, err: (e && e.message) || '확인하지 못했어요' }); if (S.view === 'roomsheet') render(); });
+}
+function rsCheckBox(wrap, R) {
+  const C = (S.rck = S.rck || {}), st = C[R.tab];
+  if (!st || (!st.loading && !st.data && !st.err) || (st.data && Date.now() - st.t > 5 * 60e3 && !st.loading)) { setTimeout(() => rsCheckLoad(R.tab), 0); }
+  const box = el('details', { class: 'rck', style: 'border:1px solid #f3d9a4;background:#fffaf0;border-radius:10px;padding:8px 12px;margin-bottom:10px' });
+  const d = st && st.data, items = (d && d.items) || [];
+  if (S.rckOpen !== false && items.length) box.open = true;
+  box.addEventListener('toggle', () => { S.rckOpen = box.open; });
+  const head = el('summary', { style: 'cursor:pointer;font-weight:700;display:flex;gap:8px;align-items:center;flex-wrap:wrap' },
+    el('span', null, '🔎 선생님 시간표와 비교'),
+    !st || st.loading ? el('span', { class: 'muted', style: 'font-weight:400;font-size:12.5px' }, '확인하는 중… (선생님 시간표를 다 읽어서 조금 걸려요)')
+      : st.err ? el('span', { style: 'color:#c0392b;font-weight:400;font-size:12.5px' }, st.err)
+      : items.length ? el('span', { style: 'background:#e67e22;color:#fff;border-radius:999px;padding:1px 9px;font-size:12.5px' }, '확인 필요 ' + items.length + '건')
+      : el('span', { style: 'color:#27ae60;font-weight:400;font-size:12.5px' }, '✓ 다 맞아요'),
+    el('span', { class: 'sp' }),
+    el('button', { class: 'btn', style: 'padding:2px 10px;font-size:12.5px', onclick: e => { e.preventDefault(); rsCheckLoad(R.tab, true); } }, '다시 확인'));
+  box.appendChild(head);
+  if (d) {
+    const icon = { date: '📅', miss: '⚠️', extra: '❓' };
+    const groups = {}; items.forEach(x => (groups[x.teacher] = groups[x.teacher] || []).push(x));
+    const list = el('div', { style: 'margin-top:8px;display:flex;flex-direction:column;gap:6px' });
+    Object.keys(groups).forEach(t => {
+      const g = el('div', { style: 'background:#fff;border:1px solid #eee;border-radius:8px;padding:6px 10px' },
+        el('div', { style: 'font-weight:700;font-size:13.5px;margin-bottom:2px;display:flex;gap:8px;align-items:center' }, t + ' 선생님',
+          groups[t][0].url ? el('a', { href: groups[t][0].url, target: '_blank', rel: 'noopener', style: 'font-weight:400;font-size:12px' }, '시간표 열기 ↗') : null));
+      groups[t].forEach(x => {
+        const done = el('button', { class: 'btn', style: 'padding:1px 8px;font-size:12px', onclick: () => { done.disabled = true;
+          api('apiRoomCheckDismiss', x.key).then(() => { d.items = d.items.filter(y => y.key !== x.key); d.hidden = (d.hidden || 0) + 1; render(); }).catch(e => { done.disabled = false; fail(e); }); } }, '확인함');
+        g.appendChild(el('div', { style: 'display:flex;gap:8px;align-items:center;font-size:13.5px;padding:2px 0' },
+          el('span', null, icon[x.kind] || '•'), el('span', { style: 'flex:1' }, x.text), done));
+      });
+      list.appendChild(g);
+    });
+    if (!items.length) list.appendChild(el('div', { class: 'muted', style: 'font-size:13px' }, '선생님 시간표와 예약표가 맞아요.'));
+    list.appendChild(el('div', { class: 'muted', style: 'font-size:12px' }, '📅 선생님 날짜 업데이트 확인 · ⚠️ 선생님 시간표엔 있는데 예약표에 이름 없음 · ❓ 예약표엔 있는데 선생님 시간표엔 없음 · 날짜가 안 맞는 선생님은 고정 시간표로 비교해요' + (d.hidden ? ' · 확인함으로 숨긴 것 ' + d.hidden + '건' : '') + (d.at ? ' · ' + d.at + ' 기준' : '')));
+    box.appendChild(list);
+  }
+  wrap.appendChild(box);
+}
 function rsWeekNext(R, load) {
   const body = el('div', null, el('div', { class: 'muted' }, '지울 칸을 찾는 중…'));
   openModal(R.tab.trim() + ' · 다음 주로 넘기기', body, [el('div', { class: 'sp' }), el('button', { class: 'btn', onclick: closeModal }, '닫기')]);
@@ -4948,6 +4993,7 @@ function viewRoomSheet() {
       el('span', null, '🔴 ' + (d.md ? d.md + ' ' : '') + R.tab.trim() + ' 쉬는날' + (d.legacy ? '' : ' · ' + d.hol)),
       d.legacy ? el('span', { style: 'font-weight:400;font-size:12.5px' }, '시트에서 빨간색으로 칠해져 있어요') : null,
       el('div', { class: 'sp' }), el('button', { class: 'btn', onclick: () => rsHoliday(R, load) }, '쉬는날 풀기'))); }
+  if (!R.loading) rsCheckBox(wrap, R);
   // 병합 정보
   const span = {}, cover = {};
   (R.merges || []).forEach(([r, c, h, w]) => { span[r + ',' + c] = [h, w]; for (let i = r; i < r + h; i++) for (let j = c; j < c + w; j++) if (i !== r || j !== c) cover[i + ',' + j] = [r, c]; });
@@ -5353,6 +5399,8 @@ const Mock = {
   apiRoomWeekPreview(tab) { const R = window.__RS_MOCK || {}; return { tab, a1: (R.v && R.v[0][0]) || '1월4일 월요일', formula: false, next: { from: '1/4', to: '1/11', text: '1월11일 월요일' }, undo: null, cells: [{ r: 5, c: 2, v: '학생가', kind: 'plain', room: '2번', time: '2:00', bg: '#ffffff' }, { r: 6, c: 3, v: '학생나', kind: 'app', room: '3번', time: '3:00', bg: '#6d9eeb' }, { r: 7, c: 4, v: '학생다', kind: 'color', room: '4번', time: '4:00', bg: '#c9daf8' }], hol: ((window.__MOCK_DAYS || {})[tab] || {}).legacy ? '' : ((window.__MOCK_DAYS || {})[tab] || {}).hol || '', legacy: !!((window.__MOCK_DAYS || {})[tab] || {}).legacy }; },
   apiRoomWeekApply(o) { return { ok: true, count: o.cells.length, to: '1/11' }; },
   apiRoomWeekUndo() { return { ok: true, restored: 2, skipped: 0 }; },
+  apiRoomCheck(o) { return { tab: o.tab, md: '1/7', at: '1/1 23:55', total: 3, hidden: 0, items: [{ kind: 'date', teacher: '선생님가(드럼)', url: '#', key: 'k1', text: '목요일 날짜가 12/31(으)로 남아 있어요 (예약표 1/7)' }, { kind: 'miss', teacher: '선생님나(보컬)', url: '#', key: 'k2', text: '6시 학생가 — 선생님 조정 시간표엔 있는데 예약표에 이름이 없어요' }, { kind: 'extra', teacher: '선생님나(보컬)', url: '#', key: 'k3', text: '9시 11번 학생나 — 예약표엔 있는데 선생님 조정 시간표 그 시간엔 없어요' }] }; },
+  apiRoomCheckDismiss() { return { ok: true }; },
   apiRoomDays() { const M = window.__MOCK_DAYS || (window.__MOCK_DAYS = { '월요일': { md: '1/4', hol: '' }, '화요일 ': { md: '1/5', hol: '' }, '수요일': { md: '1/6', hol: '' }, '목요일': { md: '1/7', hol: '빨간색으로 칠해져 있어요', legacy: true }, '금요일': { md: '1/1', hol: '신정' }, '토요일': { md: '1/2', hol: '' } }); return JSON.parse(JSON.stringify(M)); },
   apiRoomHoliday(o) { window.__MOCK_DAYS[o.tab] = Object.assign(window.__MOCK_DAYS[o.tab] || {}, { hol: o.reason, legacy: false }); return { ok: true }; },
   apiRoomHolidayOff(tab) { const g = window.__MOCK_DAYS[tab].legacy ? 3 : 0; window.__MOCK_DAYS[tab] = Object.assign(window.__MOCK_DAYS[tab], { hol: '', legacy: false }); return { ok: true, mode: g ? 'guess' : 'saved', guessed: g }; },
