@@ -2906,11 +2906,20 @@ function studentRoom() {
   if (st.err) p.appendChild(el('div', { class: 'muted', style: 'margin-bottom:8px' }, st.err));
   if (pv) p.appendChild(el('div', { class: 'rsx-note', style: 'margin:0 0 8px' }, '미리보기예요. ' + psel.name + ' 학생이 보는 예약표 그대로이고, 여기서 눌러도 예약·취소는 되지 않아요.'));
   p.appendChild(el('div', { class: 'muted', style: 'font-size:12.5px;margin:0 0 6px' }, '빈칸을 누르면 예약돼요. 다른 사람 레슨·예약은 이름 없이 "사용중"으로 보여요.' + (R.pro ? '' : ' 입시·전문 연습실은 입시·전문반만 예약할 수 있어요.')));
-  (R.rules || []).forEach(u => p.appendChild(el('div', { class: 'rsx-note', style: 'margin:0 0 8px;line-height:1.55' },
-    el('b', null, (R.rules.length > 1 ? u.name + ' · ' : '') + u.cls + '반 연습실 규칙'), el('br'),
-    '• 하루 최대 ' + u.dayMax + '시간', el('br'),
-    '• 미리 예약: 하루 ' + u.adv + '시간까지 (이번 주 어느 요일이든)', el('br'),
-    u.pro ? '• 더 쓰려면: 쓰는 시간이 끝나기 10분 전(예: 3시 50분)에 다음 1시간 예약 · 다른 방으로 옮겨도 돼요' : '• 나머지 1시간은 그날 학원에 와서 예약해 주세요 (서로 지켜 주는 약속이에요)')));
+  const ruleRow = (k, v) => el('tr', null, el('td', { style: 'padding:3px 10px 3px 0;white-space:nowrap;font-weight:600;vertical-align:top' }, k), el('td', { style: 'padding:3px 0' }, v));
+  p.appendChild(el('details', { class: 'rsx-note', style: 'margin:0 0 8px;line-height:1.55', open: (() => { try { return localStorage.getItem('ts_srs_rule') !== '0'; } catch (e) { return true; } })(), ontoggle: e => { try { localStorage.setItem('ts_srs_rule', e.target.open ? '1' : '0'); } catch (x) {} } },
+    el('summary', { style: 'cursor:pointer;font-weight:700' }, '📋 태성실용음악학원 연습실 이용 규칙'),
+    el('table', { style: 'border-collapse:collapse;margin-top:6px;font-size:12.5px' }, el('tbody', null,
+      ruleRow('하루 최대', '취미 2시간 · 전문 3시간 · 입시 4시간 · 그룹반만 들으면 1시간'),
+      ruleRow('반이 여러 개', '가장 높은 반 시간 + 나머지 반마다 1시간 (최대 4시간)'),
+      ruleRow('미리 예약', '취미·그룹 하루 1시간 · 전문·입시 하루 2시간 (이번 주 어느 요일이든)'),
+      ruleRow('취미반 추가', '남은 1시간은 그날 학원에 와서 예약해 주세요 (서로 지켜 주는 약속이에요)'),
+      ruleRow('전문·입시 추가', '그 시간 시작 10분 전부터 예약 (예: 2~4시 쓰면 3시 50분에 4시 예약) · 다른 방으로 옮겨도 돼요 · 이어서 안 써도 돼요'),
+      ruleRow('취소', '못 오게 되면 꼭 미리 취소해 주세요. 다른 사람이 쓸 수 있어요')))));
+  (R.rules || []).forEach(u => p.appendChild(el('div', { class: 'rsx-note', style: 'margin:0 0 8px;line-height:1.55;background:#eef3fb;border-color:#c9daf8' },
+    el('b', null, '👤 ' + (R.rules.length > 1 || pv ? u.name + ' · ' : '내 규칙 · ') + u.cls + '반'), el('br'),
+    '하루 최대 ' + u.dayMax + '시간 · 미리 예약 하루 ' + u.adv + '시간까지',
+    u.pro ? ' · 더 쓰려면 시작 10분 전에 예약' : u.dayMax > u.adv ? ' · 나머지는 그날 학원에 와서 예약' : '')));
   const names = R.names || [];
   const where = (r, c) => { const hr = R.v.findIndex(row => row.some(x => /^\s*1번/.test(x))); const room = (R.v[hr][c] || '').split('\n')[0].trim();
     let t = (R.v[r][0] || '').trim(), half = false; if (!t) { t = (R.v[r - 1] && R.v[r - 1][0] || '').trim(); half = true; }
