@@ -2918,7 +2918,7 @@ function studentRoom() {
   (R.days || []).forEach(x => bar.appendChild(el('button', { class: 'btn' + (x.tab === R.tab ? ' pri' : ''), style: 'padding:5px 11px', onclick: () => load(x.tab) }, x.day + (x.date ? ' ' + x.date : ''))));
   bar.append(el('div', { class: 'sp' }), el('button', { class: 'btn', onclick: () => load(R.tab, true) }, st.busy ? '불러오는 중…' : '↻ 새로고침'));
   if (st.err) p.appendChild(el('div', { class: 'muted', style: 'margin-bottom:8px' }, st.err));
-  if (pv) { st.fake = st.fake || []; p.appendChild(el('div', { class: 'rsx-note', style: 'margin:0 0 8px' }, '🧪 미리보기 · 시험 예약: ' + psel.name + ' 학생 입장에서 빈칸을 눌러 예약해 볼 수 있어요. 규칙 검사는 실제와 똑같고, 연습실예약 시트에는 들어가지 않아요.',
+  if (pv) { st.fake = st.fake || []; p.appendChild(el('div', { class: 'rsx-note', style: 'margin:0 0 8px' }, '👀 ' + psel.name + ' 학생 입장으로 보는 중 · 빈칸을 누르면 "실제로 예약하기"(시트에 들어감) 또는 "시험만 해보기"(시트에 안 들어감)를 고를 수 있어요. 규칙 검사는 학생과 똑같아요.',
     st.fake.length ? el('a', { style: 'cursor:pointer;margin-left:8px;color:#c0392b;font-weight:600', onclick: () => { st.fake = []; load(R.tab, false); } }, '시험 예약 ' + st.fake.length + '칸 모두 지우기') : null)); }
   p.appendChild(el('div', { class: 'muted', style: 'font-size:12.5px;margin:0 0 6px' }, '빈칸을 누르면 예약돼요. 다른 사람 레슨·예약은 이름 없이 "사용중"으로 보여요.' + (R.pro ? '' : ' 입시·전문 연습실과 스튜디오 2번방은 입시·전문반만 예약할 수 있어요.')));
   const ruleRow = (k, v) => el('tr', null, el('td', { style: 'padding:3px 10px 3px 0;white-space:nowrap;font-weight:600;vertical-align:top' }, k), el('td', { style: 'padding:3px 0' }, v));
@@ -2942,13 +2942,20 @@ function studentRoom() {
     const h = t.split('~')[0].trim(); return (R.days.find(x => x.tab === R.tab) || {}).day + ' ' + (R.date || '') + ' · ' + (half ? h.replace(/:\d{2}$/, ':30') : h) + ' · ' + room; };
   const book = (r, c) => {
     if (pv) {
-      const go = el('button', { class: 'btn pri', onclick: () => { go.disabled = true;
+      const bad = e => { closeModal(); openModal('예약이 안 돼요 (학생에게 보이는 안내)', [el('div', { style: 'line-height:1.6' }, (e && e.message) || String(e))], [el('div', { class: 'sp' }), el('button', { class: 'btn pri', onclick: closeModal }, '확인')]); };
+      const real = el('button', { class: 'btn pri', onclick: () => { real.disabled = test.disabled = true;
+        api('apiStudentRoomSheetBook', { pvName: psel.name, pvTeacher: psel.teacher, real: true, tab: R.tab, r, c })
+          .then(res => { closeModal(); R.s[r][c] = 'book'; R.v[r][c] = res.name || psel.name; R.bg[r][c] = '#a4c2f4'; R.fc[r][c] = '#000000'; R.mine = (R.mine || 0) + 1;
+            toast('예약했어요 (시트에 들어감) · 이날 ' + res.used + '시간 / 최대 ' + res.dayMax + '시간'); render(); load(R.tab, false); })
+          .catch(e => { real.disabled = test.disabled = false; bad(e); }); } }, '실제로 예약하기');
+      const test = el('button', { class: 'btn', onclick: () => { real.disabled = test.disabled = true;
         api('apiStudentRoomSheetBook', { pvName: psel.name, pvTeacher: psel.teacher, tab: R.tab, r, c, fake: st.fake.map(f => ({ tab: f.tab, r: f.r, c: f.c })) })
           .then(res => { closeModal(); st.fake.push({ tab: R.tab, r, c, name: res.name, bg: R.bg[r][c] }); R.s[r][c] = 'book'; R.v[r][c] = res.name; R.bg[r][c] = '#a4c2f4'; R.fc[r][c] = '#000000';
             toast('시험 예약 성공 · 이날 ' + res.used + '시간 / 최대 ' + res.dayMax + '시간'); render(); })
-          .catch(e => { go.disabled = false; closeModal(); openModal('예약이 안 돼요 (학생에게 보이는 안내)', [el('div', { style: 'line-height:1.6' }, (e && e.message) || String(e))], [el('div', { class: 'sp' }), el('button', { class: 'btn pri', onclick: closeModal }, '확인')]); }); } }, '시험 예약하기');
-      openModal('🧪 시험 예약', [el('div', null, el('b', null, where(r, c))), el('div', { class: 'muted', style: 'margin-top:6px' }, psel.name + ' 학생으로 예약해 봐요. 시트에는 들어가지 않아요.')],
-        [el('div', { class: 'sp' }), el('button', { class: 'btn', onclick: closeModal }, '닫기'), go]);
+          .catch(e => { real.disabled = test.disabled = false; bad(e); }); } }, '🧪 시험만 해보기');
+      openModal('연습실 예약 (' + psel.name + ' 학생으로)', [el('div', null, el('b', null, where(r, c))),
+        el('div', { class: 'muted', style: 'margin-top:6px;line-height:1.6' }, '· 실제로 예약하기: 연습실예약 시트에 "' + psel.name + '" 이름으로 들어가요. 학생 앱에도 내 예약으로 보여요.', el('br'), '· 시험만 해보기: 규칙만 확인하고 시트에는 안 들어가요.')],
+        [el('div', { class: 'sp' }), el('button', { class: 'btn', onclick: closeModal }, '닫기'), test, real]);
       return;
     }
     let who = names[0] || '';
@@ -2963,7 +2970,9 @@ function studentRoom() {
   const cancel = (r, c) => {
     if (pv) {
       const i = st.fake.findIndex(f => f.tab === R.tab && f.r === r && f.c === c);
-      if (i < 0) { toast('실제 예약이라 미리보기에서는 취소할 수 없어요.'); return; }
+      if (i < 0) { openModal('예약 취소 (' + psel.name + ' 학생)', [el('div', null, where(r, c) + ' · ' + (R.v[r][c] || '') + ' 실제 예약을 취소할까요? 시트에서도 지워져요.')],
+        [el('div', { class: 'sp' }), el('button', { class: 'btn', onclick: closeModal }, '닫기'), el('button', { class: 'btn pri', onclick: ev => { ev.target.disabled = true;
+          api('apiStudentRoomSheetBook', { pvName: psel.name, pvTeacher: psel.teacher, real: true, del: true, tab: R.tab, r, c }).then(() => { closeModal(); toast('취소했어요.'); R.s[r][c] = 'free'; R.v[r][c] = ''; R.bg[r][c] = '#ffffff'; R.mine = Math.max(0, (R.mine || 1) - 1); render(); load(R.tab, false); }).catch(e => { ev.target.disabled = false; fail(e); }); } }, '예약 취소')]); return; }
       const f = st.fake.splice(i, 1)[0]; R.s[r][c] = 'free'; R.v[r][c] = ''; R.bg[r][c] = f.bg; toast('시험 예약을 지웠어요.'); render(); return;
     }
     openModal('예약 취소', [el('div', null, where(r, c) + ' · ' + (R.v[r][c] || '') + ' 예약을 취소할까요?')],
@@ -5462,7 +5471,7 @@ const Mock = {
     for (let r = 0; r < P.hr; r++) for (let c = 0; c < R.nc; c++) if (r || c) R.v[r][c] = '';
     const days = ['월', '화', '수', '목', '금', '토'].map((d, i) => ({ tab: d + '요일', day: d, date: '1/' + (4 + i) }));
     return Object.assign(R, { tab: (o && o.tab) || '금요일', days, date: '1/8', names: ['학생B'], pro: false, rules: [{ name: '학생B', cls: '취미', dayMax: 2, adv: 1, pro: false }], mine: 1 }); },
-  apiStudentRoomSheetBook(o) { return o && o.pvName ? { ok: true, dry: true, name: o.pvName, len: 1, used: 1, dayMax: 2 } : { ok: true }; },
+  apiStudentRoomSheetBook(o) { return o && o.pvName && !o.real ? { ok: true, dry: true, name: o.pvName, len: 1, used: 1, dayMax: 2 } : { ok: true, name: o && o.pvName, used: 1, dayMax: 2 }; },
   apiRoomWeekPreview(tab) { const R = window.__RS_MOCK || {}; return { tab, a1: (R.v && R.v[0][0]) || '1월4일 월요일', formula: false, next: { from: '1/4', to: '1/11', text: '1월11일 월요일' }, undo: null, cells: [{ r: 5, c: 2, v: '학생가', kind: 'plain', room: '2번', time: '2:00', bg: '#ffffff' }, { r: 6, c: 3, v: '학생나', kind: 'app', room: '3번', time: '3:00', bg: '#6d9eeb' }, { r: 7, c: 4, v: '학생다', kind: 'color', room: '4번', time: '4:00', bg: '#c9daf8' }], hol: ((window.__MOCK_DAYS || {})[tab] || {}).legacy ? '' : ((window.__MOCK_DAYS || {})[tab] || {}).hol || '', legacy: !!((window.__MOCK_DAYS || {})[tab] || {}).legacy }; },
   apiRoomWeekApply(o) { return { ok: true, count: o.cells.length, to: '1/11' }; },
   apiRoomWeekUndo() { return { ok: true, restored: 2, skipped: 0 }; },
