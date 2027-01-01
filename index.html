@@ -1627,7 +1627,8 @@ function applyFormDraw(st, info, previewOnly) {
     el('div', { class: 'muted', style: 'font-size:12px;margin-bottom:4px' }, '여러 분이 소개해 주셨다면 가장 많이 권해 주신 한 분만 적어 주세요.'));
   const rpEtcRow = el('div', { style: 'display:none' }, rpEtc);
   rpSel.addEventListener('change', () => { rpWhoRow.style.display = rpSel.value === '지인 소개' ? '' : 'none'; rpEtcRow.style.display = rpSel.value === '기타' ? '' : 'none'; });
-  if (refPaths.length) rows.push(el('div', null, el('label', null, '학원을 어떻게 알게 되셨나요?', el('span', { style: 'color:var(--high)' }, ' *')), rpSel, rpWhoRow, rpEtcRow));
+  const refReq = F.refRequired !== false;
+  if (refPaths.length) rows.push(el('div', null, el('label', null, F.refLabel || '학원을 어떻게 알게 되셨나요?', refReq ? el('span', { style: 'color:var(--high)' }, ' *') : null), rpSel, rpWhoRow, rpEtcRow));
   const submit = el('button', { class: 'btn pri', onclick: () => {
     if (previewOnly) return toast('미리보기에서는 신청되지 않아요');
     err.textContent = '';
@@ -1637,7 +1638,7 @@ function applyFormDraw(st, info, previewOnly) {
     Object.keys(inputs).forEach(k => { data[k] = inputs[k].value; });
     custom.forEach(({ q, input }) => { data['추가답변'][q.id] = input.value; });
     if (refPaths.length) {
-      if (!rpSel.value) { err.textContent = '학원을 어떻게 알게 되셨는지 골라 주세요.'; return; }
+      if (!rpSel.value && refReq) { err.textContent = '학원을 어떻게 알게 되셨는지 골라 주세요.'; return; }
       if (rpSel.value === '지인 소개' && !rpWho.value.trim()) { err.textContent = '소개해 준 분 이름을 적어 주세요.'; return; }
       data['알게된경로'] = rpSel.value; data['소개자'] = rpSel.value === '지인 소개' ? rpWho.value.trim() : ''; data['경로기타'] = rpSel.value === '기타' ? rpEtc.value.trim() : '';
     }
@@ -2549,10 +2550,16 @@ function formEditor(cfg, info) {
     });
   };
   drawCustom();
-  const collect = () => ({ intro: intro.value, noticeCheck: noticeCheck.value, privacyCheck: privacyCheck.value, privacy: privacy.value, footer: footer.value, kakao: cfg.kakao || '', social: cfg.social || [],
+  const R = cfg.ref || { on: true, required: true, label: '학원을 어떻게 알게 되셨나요?', options: cfg.refPaths || [] };
+  const refOn = el('input', { type: 'checkbox' }), refReq = el('input', { type: 'checkbox' });
+  refOn.checked = R.on !== false; refReq.checked = R.required !== false;
+  const refLabel = el('input', { type: 'text', value: R.label || '', style: 'width:100%' });
+  const refOpts = el('input', { type: 'text', value: (R.options || []).join(', '), style: 'width:100%' });
+  const refOptList = () => refOpts.value.split(',').map(x => x.trim()).filter(Boolean);
+  const collect = () => ({ ref: { on: refOn.checked, required: refReq.checked, label: refLabel.value.trim(), options: refOptList() }, intro: intro.value, noticeCheck: noticeCheck.value, privacyCheck: privacyCheck.value, privacy: privacy.value, footer: footer.value, kakao: cfg.kakao || '', social: cfg.social || [],
     fields: rows.map(r => ({ key: r.key, on: r.on.checked, required: r.req.checked, label: r.label.value.trim(), placeholder: r.ph.value, options: r.opts ? r.opts.value : undefined })),
     custom: customs.filter(q => (q.label || '').trim()) });
-  const previewCfg = () => { const c = collect(); return Object.assign({}, c, { fields: rows.map(r => Object.assign({}, r.f, { on: r.f.fixed || r.on.checked, required: r.f.fixed || (r.req.checked && r.on.checked), label: r.label.value.trim() || r.f.label, placeholder: r.ph.value, options: r.opts ? r.opts.value.split(',').map(x => x.trim()).filter(Boolean) : r.f.options })) }); };
+  const previewCfg = () => { const c = collect(); return Object.assign({}, c, { refPaths: refOn.checked ? refOptList() : [], refLabel: refLabel.value.trim(), refRequired: refReq.checked, fields: rows.map(r => Object.assign({}, r.f, { on: r.f.fixed || r.on.checked, required: r.f.fixed || (r.req.checked && r.on.checked), label: r.label.value.trim() || r.f.label, placeholder: r.ph.value, options: r.opts ? r.opts.value.split(',').map(x => x.trim()).filter(Boolean) : r.f.options })) }); };
   const table = el('table', null, el('tr', null, ['보이기', '필수', '칸 이름', '예시 글자', '고르기 목록 (쉼표로)'].map(h => el('th', null, h))),
     rows.map(r => el('tr', null, el('td', null, r.on), el('td', null, r.req), el('td', null, r.label, r.f.fixed ? el('div', { class: 'muted', style: 'font-size:11px' }, '꼭 필요한 칸') : null), el('td', null, r.ph), el('td', null, r.opts || el('span', { class: 'muted', style: 'font-size:12px' }, r.f.type === 'select' ? '고정' : '—')))));
   table.querySelectorAll('input[type=text]').forEach(x => { x.style.width = '100%'; });
@@ -2564,6 +2571,11 @@ function formEditor(cfg, info) {
     el('p', { class: 'muted' }, '여기서 고치면 수강생이 보는 가입 신청서에 바로 반영돼요. 안내문(필독 공지) 내용은 구글 드라이브의 "레슨확인서 원본" 시트에서 고치면 앱에도 같이 바뀌어요(1시간 안).'),
     el('div', { class: 'exsec' }, el('h3', null, '맨 위 안내 문장'), intro),
     el('div', { class: 'exsec' }, el('h3', null, '수강생 정보 칸'), table),
+    el('div', { class: 'exsec' }, el('h3', null, '🎁 알게 된 경로 (친구 소개 쿠폰)'),
+      el('div', { style: 'display:flex;gap:14px;flex-wrap:wrap;margin-bottom:6px' }, el('label', { style: 'display:flex;gap:6px;align-items:center;margin:0' }, refOn, '보이기'), el('label', { style: 'display:flex;gap:6px;align-items:center;margin:0' }, refReq, '필수')),
+      el('label', null, '질문'), refLabel,
+      el('label', null, '고르기 목록 (쉼표로)'), refOpts,
+      el('div', { class: 'muted', style: 'font-size:12.5px;margin-top:6px;line-height:1.55' }, '"지인 소개"를 고르면 "소개해 준 분 이름 (1명)" 칸이 나오고, 승인할 때 소개한 수강생을 고르면 친구 소개 쿠폰이 나가요. "기타"를 고르면 직접 적는 칸이 나와요. 이 두 말은 글자를 바꾸지 말아 주세요. 고른 값은 종합자료 "알게 된 경로"에 들어가요 (인스타그램→인스타, 네이버 검색→네이버, 지나가다 간판 보고→간판/방문).')),
     el('div', { class: 'exsec' }, el('h3', null, '추가 질문', el('div', { style: 'flex:1' }), el('button', { class: 'btn', onclick: () => { customs.push({ id: '', label: '', placeholder: '', required: false, options: [] }); drawCustom(); } }, '+ 질문 추가')), customBox),
     el('div', { class: 'exsec' }, el('h3', null, '체크 문구'), el('label', null, '안내문 확인'), noticeCheck, el('label', null, '개인정보 확인'), privacyCheck),
     el('div', { class: 'exsec' }, el('h3', null, '개인정보 안내 ("자세히 보기" 내용)'), privacy),
@@ -5458,7 +5470,7 @@ const Mock = {
   apiChatSince(v) { return { ver: 'v1', same: true }; },
   apiApproveApply() { return true; }, apiRejectApply() { return true; },
   apiFormConfig() { return Mock._form(); },
-  _form() { return { refPaths: ['인스타그램', '네이버 검색', '블로그', '당근', '유튜브', '홈페이지', '지인 소개', '지나가다 간판 보고', '기타'], intro: '학원 수강생·학부모님만 신청할 수 있어요.', noticeCheck: '안내문을 모두 읽고 이해했어요.', privacyCheck: '수강 관리를 위해 위 정보를 사용하는 것을 확인했어요.', privacy: '· 받는 정보: 이름, 연락처', footer: '만 14세 미만은 보호자 연락처를 꼭 적어 주세요.', kakao: '', wifi: { name: 'academy-wifi', pw: 'example1234', note: '', on: true },
+  _form() { return { ref: { on: true, required: true, label: '학원을 어떻게 알게 되셨나요?', options: ['인스타그램', '네이버 검색', '블로그', '유튜브', '당근', '홈페이지', '지인 소개', '지나가다 간판 보고', '기타'] }, refLabel: '학원을 어떻게 알게 되셨나요?', refPaths: ['인스타그램', '네이버 검색', '블로그', '유튜브', '당근', '홈페이지', '지인 소개', '지나가다 간판 보고', '기타'], intro: '학원 수강생·학부모님만 신청할 수 있어요.', noticeCheck: '안내문을 모두 읽고 이해했어요.', privacyCheck: '수강 관리를 위해 위 정보를 사용하는 것을 확인했어요.', privacy: '· 받는 정보: 이름, 연락처', footer: '만 14세 미만은 보호자 연락처를 꼭 적어 주세요.', kakao: '', wifi: { name: 'academy-wifi', pw: 'example1234', note: '', on: true },
     fields: [{ key: '이름', label: '이름', placeholder: '이름', fixed: true, on: true, required: true }, { key: '연락처', label: '연락처', placeholder: '010-0000-0000', fixed: true, on: true, required: true }, { key: '자녀이름', label: '자녀(수강생) 이름', fixed: true, on: true, required: true },
       { key: '과목', label: '과목', type: 'select', options: ['보컬', '피아노', '드럼'], placeholder: '과목 고르기', on: true }, { key: '클래스', label: '취미/전문/입시', type: 'select', options: ['취미', '전문', '입시', '그룹'], on: true },
       { key: '출생연도', label: '출생연도 (4자리)', on: true }, { key: '성별', label: '성별', type: 'select', options: ['남', '여'], fixedOptions: true, on: true }, { key: '보호자관계', label: '보호자 관계', type: 'select', options: ['보호자 연락처', '성인'], fixedOptions: true, on: true },
