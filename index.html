@@ -259,7 +259,7 @@ const AC_READ = ['apiSchedSheet', 'apiTeacherWeek', 'apiTeacherDocs', 'apiTeache
 // 급여 관련은 기기에 저장하지 않고 앱을 켜 둔 동안만 기억해요.
 const AC_MEMONLY = ['apiPayOverview', 'apiPaySheet', 'apiPayList', 'apiPayTeacher', 'apiPayCheck', 'apiTeacherDocs'];
 // 읽기지만 기억하지 않는 요청 (이걸 불러도 기억해 둔 화면을 지우지 않음)
-const AC_PLAIN = ['apiBootstrap', 'apiRoomSheet', 'apiFormConfig', 'apiApplyInfo', 'apiMemoList', 'apiPromoList', 'apiGetStudent', 'apiSearchAll', 'apiTalkGet', 'apiChatSince',
+const AC_PLAIN = ['apiBootstrap', 'apiStudentRoomPreview', 'apiRoomSheet', 'apiFormConfig', 'apiApplyInfo', 'apiMemoList', 'apiPromoList', 'apiGetStudent', 'apiSearchAll', 'apiTalkGet', 'apiChatSince',
   'apiApplyStatus', 'apiPhotos', 'apiShowPhoto', 'apiExamList', 'apiDataSheetUrl', 'apiCheckLog', 'apiPromoFolder', 'apiPromoFile', 'apiPayQr', 'apiPushKey',
   'apiTranslate', 'apiPracticeFile', 'apiRoomWeekPreview', 'apiPushTest', 'apiAttKey', 'apiRoomCheck'];
 const AC = { mem: {}, pfx: 'ts_c1:' };
@@ -2890,11 +2890,14 @@ function viewStats() {
 function studentRoom() {
   const pv = !!S.previewStu;
   const box = el('div', { class: 'stack' });
-  if (pv) { box.appendChild(el('div', { class: 'panel' }, el('h2', null, '연습실 예약'), el('div', { class: 'muted' }, '미리보기에서는 연습실 예약표를 불러오지 않아요. 수강생은 여기서 빈 칸을 눌러 예약하고, 다른 사람 이름은 "사용 중"으로만 보여요.'))); return box; }
-  const d0 = S.sroom;
+  const psel = pv && S.spv ? S.spv.sel : null;
+  if (pv && !psel) { box.appendChild(el('div', { class: 'panel' }, el('h2', null, '연습실 예약'), el('div', { class: 'muted' }, '학생을 고르면 그 학생이 보는 연습실 예약표가 나와요.'))); return box; }
+  const d0 = pv ? (S.spv.roomFor === psel ? S.spv.room : null) : S.sroom;
   if (!d0) {
     box.appendChild(el('div', { class: 'panel' }, el('div', { class: 'empty' }, '연습실 예약표를 불러오는 중…')));
-    api('apiStudentRoomView').then(r => { S.sroom = r; render(); }).catch(e => { box.textContent = ''; box.appendChild(el('div', { class: 'panel' }, el('div', { class: 'empty' }, '불러오지 못했어요: ' + ((e && e.message) || e)))); });
+    (pv ? api('apiStudentRoomPreview', psel.name, psel.teacher) : api('apiStudentRoomView')).then(r => {
+      if (pv) { if (S.spv.sel !== psel) return; S.spv.room = r; S.spv.roomFor = psel; } else S.sroom = r; render(); })
+      .catch(e => { box.textContent = ''; box.appendChild(el('div', { class: 'panel' }, el('div', { class: 'empty' }, '불러오지 못했어요: ' + ((e && e.message) || e)))); });
     return box;
   }
   const days = d0.days || [];
@@ -2907,7 +2910,8 @@ function studentRoom() {
   const mineAll = days.reduce((n, x) => n + x.cells.reduce((m, row) => m + row.filter(c => c.s === 'mine').length, 0), 0);
   const p = el('div', { class: 'panel' });
   p.appendChild(el('div', { class: 'toolbar' }, el('h2', { style: 'margin:0' }, '연습실 예약'), el('div', { class: 'sp' }),
-    el('a', { style: 'cursor:pointer;color:var(--sub);font-size:12.5px', onclick: () => { S.sroom = null; render(); } }, '새로고침')));
+    el('a', { style: 'cursor:pointer;color:var(--sub);font-size:12.5px', onclick: () => { if (pv) S.spv.room = null; else S.sroom = null; render(); } }, '새로고침')));
+  if (pv) p.appendChild(el('div', { class: 'rsx-note', style: 'margin:6px 0' }, '미리보기예요. ' + psel.name + ' 학생이 보는 예약표 그대로이고, 여기서 눌러도 예약·취소는 되지 않아요.'));
   p.appendChild(el('div', { class: 'muted', style: 'font-size:12.5px;margin:4px 0 8px' }, '빈 칸을 누르면 예약돼요. 하루 ' + d0.dayMax + '칸, 앞으로 남은 예약은 ' + d0.totalMax + '칸까지예요. 다른 사람 예약은 이름 없이 "사용 중"으로 보여요.' + (d0.pro ? '' : ' 스튜디오 연습실은 입시·전문반만 예약할 수 있어요.')));
   p.appendChild(el('div', { class: 'chips' }, days.map((x, i) => el('button', { class: 'chip' + (i === S.sroomDay ? ' on' : ''), onclick: () => { S.sroomDay = i; render(); } }, x.day + (x.date ? ' ' + x.date : '')))));
   p.appendChild(el('div', { class: 'chips' }, groups.map(([k, l]) => el('button', { class: 'chip' + (k === g ? ' on' : ''), onclick: () => { S.sroomGroup = k; render(); } }, l))));
@@ -2917,6 +2921,7 @@ function studentRoom() {
   const idx = d.rooms.map((r, i) => i).filter(i => d.rooms[i].group === g && d.rooms[i].ok);
   const names = d0.names || [];
   const book = (ti, ri) => {
+    if (pv) { toast('미리보기라 예약은 되지 않아요.'); return; }
     let who = names[0] || '';
     const sel = names.length > 1 ? el('select', { onchange: e => { who = e.target.value; } }, names.map(n => el('option', { value: n }, n))) : null;
     const go = el('button', { class: 'btn pri', onclick: () => { go.disabled = true;
@@ -2926,7 +2931,7 @@ function studentRoom() {
       el('div', { class: 'muted', style: 'font-size:12px;margin-top:8px' }, '못 오게 되면 꼭 취소해 주세요. 다른 사람이 쓸 수 있어요.')],
       [el('div', { class: 'sp' }), el('button', { class: 'btn', onclick: closeModal }, '닫기'), go]);
   };
-  const cancel = (ti, ri, c) => openModal('예약 취소', [el('div', null, d.day + ' ' + d.date + ' · ' + d.times[ti] + ' · ' + d.rooms[ri].name + ' · ' + c.name + ' 예약을 취소할까요?')],
+  const cancel = (ti, ri, c) => pv ? toast('미리보기라 취소는 되지 않아요.') : openModal('예약 취소', [el('div', null, d.day + ' ' + d.date + ' · ' + d.times[ti] + ' · ' + d.rooms[ri].name + ' · ' + c.name + ' 예약을 취소할까요?')],
     [el('div', { class: 'sp' }), el('button', { class: 'btn', onclick: closeModal }, '닫기'), el('button', { class: 'btn pri', onclick: ev => { ev.target.disabled = true;
       api('apiStudentRoomBook', { del: true, id: c.id, day: d.day, ti, ri, time: d.times[ti], room: d.rooms[ri].name }).then(() => { closeModal(); S.sroom = null; toast('취소했어요.'); render(); }).catch(e => { ev.target.disabled = false; fail(e); }); } }, '예약 취소')]);
   p.appendChild(el('div', { style: 'overflow-x:auto' }, el('table', { class: 'roomt' },
