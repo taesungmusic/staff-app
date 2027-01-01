@@ -5126,7 +5126,25 @@ function schedNoteEdit(D, r, sc, load, isNew) {
 }
 function schedEdit(D, r, c, isDate, load, label) {
   const curV = (D.v[r][c] || ''), curN = D.note[r][c] || '';
-  const name = el('input', { type: 'text', value: curV.trim(), placeholder: isDate ? '예) 1/5' : '이름 (비우면 지워져요)' });
+  // 날짜 칸: 구글 시트처럼 달력에서 고르기 (시트에는 날짜로 들어가서 1/5 모양으로 보여요)
+  const toIso = t => { t = String(t || '').trim(); let m = t.match(/(\d{4})\D+(\d{1,2})\D+(\d{1,2})/); if (m) return m[1] + '-' + String(m[2]).padStart(2, '0') + '-' + String(m[3]).padStart(2, '0');
+    m = t.match(/^(\d{1,2})\s*[\/.월]\s*(\d{1,2})/); if (!m) return '';
+    const now = new Date(); let best = null;
+    [now.getFullYear() - 1, now.getFullYear(), now.getFullYear() + 1].forEach(y => { const d = new Date(y, +m[1] - 1, +m[2]); if (!best || Math.abs(d - now) < Math.abs(best - now)) best = d; });
+    return best.getFullYear() + '-' + String(best.getMonth() + 1).padStart(2, '0') + '-' + String(best.getDate()).padStart(2, '0'); };
+  const name = isDate ? el('input', { type: 'date', value: toIso(curV), style: 'font-size:16px;padding:8px' }) : el('input', { type: 'text', value: curV.trim(), placeholder: '이름 (비우면 지워져요)' });
+  const wdIdx = ['일', '월', '화', '수', '목', '금', '토'].indexOf(String(label || '').trim().charAt(0));
+  const dateHint = el('div', { class: 'muted', style: 'font-size:12.5px;margin-top:6px' });
+  const dateCheck = () => { if (!isDate) return; const v = name.value; if (!v) { dateHint.textContent = '비워 두고 기록하면 날짜가 지워져요.'; dateHint.style.color = ''; return; }
+    const d = new Date(v + 'T00:00:00'), w = '일월화수목금토'.charAt(d.getDay());
+    if (wdIdx >= 0 && d.getDay() !== wdIdx) { dateHint.textContent = '⚠️ 고른 날짜는 ' + w + '요일이에요. ' + label + ' 칸이 맞는지 확인해 주세요.'; dateHint.style.color = '#c0392b'; }
+    else { dateHint.textContent = (d.getMonth() + 1) + '/' + d.getDate() + ' (' + w + ') 로 시트에 들어가요.'; dateHint.style.color = ''; } };
+  if (isDate) { name.addEventListener('click', () => { try { name.showPicker(); } catch (e) {} }); name.addEventListener('change', dateCheck); name.addEventListener('input', dateCheck); dateCheck(); }
+  const quick = !isDate || wdIdx < 0 ? null : el('div', { style: 'display:flex;gap:6px;flex-wrap:wrap;margin-top:8px' }, ...[['이번 주', 0], ['다음 주', 7], ['다다음 주', 14]].map(([t, add]) => el('button', { class: 'btn', style: 'padding:4px 10px;font-size:13px', onclick: () => {
+    const now = new Date(); const mon = new Date(now.getFullYear(), now.getMonth(), now.getDate() - ((now.getDay() + 6) % 7));
+    const d = new Date(mon.getFullYear(), mon.getMonth(), mon.getDate() + ((wdIdx + 6) % 7) + add);
+    name.value = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); dateCheck(); } }, t + ' ' + label)),
+    el('button', { class: 'btn', style: 'padding:4px 10px;font-size:13px', onclick: () => { name.value = ''; dateCheck(); } }, '날짜 지우기'));
   const memo = isDate ? null : el('textarea', { rows: 3, style: 'width:100%;font:inherit' }, curN);
   const COLORS = [['', '그대로', D.bg[r][c] || '#fff'], ['#ffffff', '흰색'], ['#fff2cc', '노랑'], ['#d9ead3', '초록'], ['#c9daf8', '연한 파랑'], ['#f4cccc', '빨강']];
   let pick = '';
@@ -5140,7 +5158,7 @@ function schedEdit(D, r, c, isDate, load, label) {
       .then(x => { closeModal(); toast(x && x.same ? '바뀐 게 없어요' : '시간표에 기록했어요'); load(true, D.sec); })
       .catch(e => { save.disabled = false; save.textContent = '시트에 기록'; fail(e); });
   } }, '시트에 기록');
-  openModal(D.name + ' 선생님 · ' + (isDate ? label + ' 날짜' : label), isDate ? [el('label', null, '날짜'), name] : [el('label', null, '이름'), name, el('label', null, '칸 색'), chips, el('label', null, '메모'), memo],
+  openModal(D.name + ' 선생님 · ' + (isDate ? label + ' 날짜' : label), isDate ? [el('label', null, '날짜 (누르면 달력이 나와요)'), name, quick, dateHint].filter(Boolean) : [el('label', null, '이름'), name, el('label', null, '칸 색'), chips, el('label', null, '메모'), memo],
     [el('div', { class: 'sp' }), el('button', { class: 'btn', onclick: closeModal }, '취소'), save]);
 }
 
