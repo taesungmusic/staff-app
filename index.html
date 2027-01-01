@@ -249,7 +249,78 @@ label.flab{display:block;font-size:12.5px;color:var(--sub);margin:10px 0 4px}
 const CFG = window.APP_CONFIG || {};
 const PREVIEW = !CFG.API_URL || !CFG.CLIENT_ID;   // 설정 전에는 미리보기(가짜 데이터)
 const AUTH = { token: null, exp: 0, email: '' };
+/* ---------- 빠르게 보여 주기: 한 번 본 화면은 기기에 기억해 두고 먼저 보여 준 뒤, 뒤에서 최신으로 바꿔요 ---------- */
+// 읽기만 하는 요청들. 결과를 기억했다가 다음에 바로 보여 주고, 새로 받은 내용이 다르면 화면을 다시 그려요.
+const AC_READ = ['apiSchedSheet', 'apiTeacherWeek', 'apiTeacherDocs', 'apiTeacherFolders', 'apiLessonSheet', 'apiTeacherLessonStudents', 'apiStats', 'apiVacation',
+  'apiStudentRoomView', 'apiRoomView', 'apiReportList', 'apiTeacherLogList', 'apiShowList', 'apiConsultList', 'apiPracticeMy', 'apiPracticeBoard', 'apiPracticeStudent',
+  'apiStudentPreview', 'apiPayOverview', 'apiPaySheet', 'apiPayList', 'apiPayTeacher', 'apiOnboardList', 'apiMyLessons', 'apiLessonChangeList', 'apiEnsembleData',
+  'apiCouponData', 'apiAttList', 'apiPayCheck', 'apiRoomSheetT', 'apiRoomDays', 'apiTalkSummary'];
+// 급여 관련은 기기에 저장하지 않고 앱을 켜 둔 동안만 기억해요.
+const AC_MEMONLY = ['apiPayOverview', 'apiPaySheet', 'apiPayList', 'apiPayTeacher', 'apiPayCheck', 'apiTeacherDocs'];
+// 읽기지만 기억하지 않는 요청 (이걸 불러도 기억해 둔 화면을 지우지 않음)
+const AC_PLAIN = ['apiBootstrap', 'apiRoomSheet', 'apiFormConfig', 'apiApplyInfo', 'apiMemoList', 'apiPromoList', 'apiGetStudent', 'apiSearchAll', 'apiTalkGet', 'apiChatSince',
+  'apiApplyStatus', 'apiPhotos', 'apiShowPhoto', 'apiExamList', 'apiDataSheetUrl', 'apiCheckLog', 'apiPromoFolder', 'apiPromoFile', 'apiPayQr', 'apiPushKey',
+  'apiTranslate', 'apiPracticeFile', 'apiRoomWeekPreview', 'apiPushTest', 'apiAttKey'];
+const AC = { mem: {}, pfx: 'ts_c1:' };
+function acKey(fn, args) { return fn + '|' + JSON.stringify(args); }
+function acGet(k) {
+  if (AC.mem[k]) return AC.mem[k];
+  try { const s = localStorage.getItem(AC.pfx + k); if (s) { const o = JSON.parse(s); if (Date.now() - o.t < 14 * 86400000) return (AC.mem[k] = o); } } catch (e) {}
+  return null;
+}
+function acPut(k, fn, d) {
+  const o = { t: Date.now(), d, j: JSON.stringify(d) };
+  AC.mem[k] = o;
+  if (AC_MEMONLY.indexOf(fn) >= 0 || o.j.length > 400000) return;
+  try { localStorage.setItem(AC.pfx + k, JSON.stringify({ t: o.t, d })); }
+  catch (e) { acTrim(true); try { localStorage.setItem(AC.pfx + k, JSON.stringify({ t: o.t, d })); } catch (e2) {} }
+}
+function acTrim(all) {   // 오래된 것부터 지워서 자리 만들기
+  try {
+    const ks = []; for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k && k.indexOf(AC.pfx) === 0 && k !== AC.pfx + 'apiBootstrap|[]') ks.push(k); }
+    const ts = ks.map(k => { let t = 0; try { t = JSON.parse(localStorage.getItem(k)).t || 0; } catch (e) {} return [k, t]; }).sort((a, b) => a[1] - b[1]);
+    ts.slice(0, all ? Math.ceil(ts.length / 2) : 0).forEach(x => localStorage.removeItem(x[0]));
+  } catch (e) {}
+}
+function acClear(keepBoot) {   // 무언가를 고치면 기억해 둔 화면을 지워서, 다음엔 새로 받아요
+  Object.keys(AC.mem).forEach(k => { if (!(keepBoot && k === 'apiBootstrap|[]')) delete AC.mem[k]; });
+  try { const ks = []; for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k && k.indexOf(AC.pfx) === 0) ks.push(k); }
+    ks.forEach(k => { if (!(keepBoot && k === AC.pfx + 'apiBootstrap|[]')) localStorage.removeItem(k); }); } catch (e) {}
+}
+// 속도 확인용: 주소 끝에 ?perf=1 을 붙이면 화면 구석에 요청마다 걸린 시간을 보여 줘요
+const PERF = /[?&]perf=1/.test(location.search) ? [] : null;
+function perfNote(fn, ms, how) {
+  if (!PERF) return;
+  PERF.unshift(fn.replace(/^api/, '') + ' ' + (how || '') + ' ' + (ms / 1000).toFixed(1) + '초'); PERF.length = Math.min(PERF.length, 14);
+  let b = document.getElementById('perfBox');
+  if (!b) { b = document.createElement('div'); b.id = 'perfBox'; b.style.cssText = 'position:fixed;left:6px;bottom:6px;z-index:9999;background:rgba(0,0,0,.78);color:#fff;font:12px/1.45 monospace;padding:6px 9px;border-radius:8px;pointer-events:none;white-space:pre'; document.body.appendChild(b); }
+  b.textContent = PERF.join('\n');
+}
 function api(fn, ...args) {
+  if (PREVIEW || AC_READ.indexOf(fn) < 0) {
+    const t0 = Date.now();
+    return apiNet(fn, ...args).then(d => { perfNote(fn, Date.now() - t0); if (!PREVIEW && AC_READ.indexOf(fn) < 0 && AC_PLAIN.indexOf(fn) < 0) acClear(true); return d; });
+  }
+  const k = acKey(fn, args), c = args.indexOf(true) >= 0 ? null : acGet(k);   // '새로 읽기'(true)를 누르면 기억한 것 안 씀
+  const t0 = Date.now();
+  const net = apiNet(fn, ...args).then(d => { perfNote(fn, Date.now() - t0); acPut(k, fn, d); return d; });
+  if (!c) return net;
+  perfNote(fn, 0, '(기억)');
+  if (Date.now() - c.t < 8000) { net.catch(() => {}); }
+  // 기억해 둔 것을 먼저 넘겨주고, 새로 받은 것이 다르면 같은 처리를 한 번 더 해요(화면 다시 그리기)
+  const th = {
+    then(onF, onR) {
+      const p1 = Promise.resolve(c.d).then(onF, onR);
+      if (onF) net.then(d => { const j = JSON.stringify(d); if (j !== c.j) { c.j = j; try { onF(d); } catch (e) {} } }).catch(() => {});
+      return p1;
+    },
+    catch(onR) { return this.then(undefined, onR); },
+    finally(f) { return this.then(v => { f(); return v; }, e => { f(); throw e; }); },
+  };
+  if (!c.j) c.j = JSON.stringify(c.d);
+  return th;
+}
+function apiNet(fn, ...args) {
   if (PREVIEW) return Mock.call(fn, args);
   if (!AUTH.token || Date.now() > AUTH.exp - 60000) { showLogin('로그인이 만료됐어요. 다시 로그인해 주세요.'); return Promise.reject(new Error('다시 로그인해 주세요.')); }
   return fetch(CFG.API_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ fn, args, token: AUTH.token }) })
@@ -292,6 +363,7 @@ function signOut(keepAuto) {
   if (!keepAuto && t && String(t).indexOf('ts1.') === 0 && !PREVIEW) postRaw('apiSignOut', t).catch(() => {});
   AUTH.token = null; AUTH.exp = 0;
   try { localStorage.removeItem('ts_sess'); localStorage.removeItem('ts_token'); localStorage.removeItem('ts_rs1'); } catch (e) {}
+  acClear(false);
   if (!keepAuto && window.google && google.accounts && google.accounts.id) google.accounts.id.disableAutoSelect();
 }
 function onGoogleCredential(resp) {
@@ -5085,7 +5157,7 @@ $('modalBg').addEventListener('click', e => { if (e.target.id === 'modalBg') clo
 document.addEventListener('keydown', e => { if (e.key === 'Escape') closeModal(); });
 
 /* ---------- 로드 ---------- */
-function reloadQuiet() { return api('apiBootstrap').then(d => { S.data = d; if (PUSH_V != null) { goView(PUSH_V); PUSH_V = null; } pushResync(); if (ATT_KEY) setTimeout(attRun, 300); }); }
+function reloadQuiet() { return api('apiBootstrap').then(d => { if (!PREVIEW) acPut('apiBootstrap|[]', 'apiBootstrap', d); S.data = d; if (PUSH_V != null) { goView(PUSH_V); PUSH_V = null; } pushResync(); if (ATT_KEY) setTimeout(attRun, 300); }); }
 function reloadAll() { return reloadQuiet().then(render).catch(e => { if (!S.data && !PREVIEW && !document.querySelector('.login')) showLogin((e && e.message) || ''); else fail(e); }); }
 function refresh() {
   toast('레슨확인서를 다시 점검하는 중이에요. 학생이 많아서 5~10분 걸려요. 끝나면 자동으로 바뀌어요.');
@@ -5575,7 +5647,15 @@ function foreignNote(text) {
 
 /* ---------- 시작 ---------- */
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
-if (PREVIEW || loadToken()) reloadAll(); else showLogin();
+// 앱을 켜면: 지난번 화면을 바로 보여 주고, 뒤에서 최신 내용을 받아 바뀐 게 있으면 다시 그려요
+function bootStart() {
+  const c = PREVIEW ? null : acGet('apiBootstrap|[]');
+  if (!c || !c.d || !c.d.me) return reloadAll();
+  S.data = c.d; try { render(); } catch (e) { return reloadAll(); }
+  const j0 = JSON.stringify(c.d), v0 = S.view;
+  reloadQuiet().then(() => { if (JSON.stringify(S.data) !== j0 || S.view !== v0) render(); }).catch(e => { if (!document.querySelector('.login')) fail(e); });
+}
+if (PREVIEW || loadToken()) bootStart(); else showLogin();
 // 채팅: 화면을 보고 있을 때만 몇 초마다 새 글 확인 (채팅이 보이면 5초, 아니면 20초)
 let chatTick = 0;
 setInterval(() => {
