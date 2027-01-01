@@ -4877,6 +4877,13 @@ function rsCheckLoad(tab, fresh) {
   api('apiRoomCheck', { tab, fresh: !!fresh }).then(d => { C[tab] = { data: d, t: Date.now() }; if (S.view === 'roomsheet') render(); })
     .catch(e => { C[tab] = Object.assign({}, cur, { loading: false, err: (e && e.message) || '확인하지 못했어요' }); if (S.view === 'roomsheet') render(); });
 }
+function rsCheckAsk(list, R) {
+  let ok = 0, fail1 = '';
+  const next = () => { const x = list.shift(); if (!x) { toast(ok ? '선생님 ' + ok + '명에게 날짜 업데이트 요청을 보냈어요' : (fail1 || '보내지 못했어요')); render(); return; }
+    api('apiRoomCheckNudge', { fid: x.fid, tab: R.tab }).then(r => { x.asked = (r && r.at) || '방금'; if (!(r && r.already)) ok++; else x.text += ' (이미 바꿨어요)'; })
+      .catch(e => { const m = (e && e.message) || ''; if (/이미 요청/.test(m)) x.asked = m.replace(/.*\(|\)\.?$/g, '') || '이전'; else fail1 = m; }).finally(() => { render(); next(); }); };
+  next();
+}
 function rsCheckBox(wrap, R) {
   const C = (S.rck = S.rck || {}), st = C[R.tab];
   if (!st || (!st.loading && !st.data && !st.err) || (st.data && Date.now() - st.t > 5 * 60e3 && !st.loading)) { setTimeout(() => rsCheckLoad(R.tab), 0); }
@@ -4899,6 +4906,10 @@ function rsCheckBox(wrap, R) {
     const icon = { date: '📅', miss: '⚠️', extra: '❓' };
     const groups = {}; items.forEach(x => (groups[x.teacher] = groups[x.teacher] || []).push(x));
     const list = el('div', { style: 'margin-top:8px;display:flex;flex-direction:column;gap:6px' });
+    const need = items.filter(x => x.kind === 'date' && x.fid && !x.asked);
+    if (need.length > 1) list.appendChild(el('div', { style: 'display:flex;gap:8px;align-items:center;flex-wrap:wrap' },
+      el('button', { class: 'btn pri', style: 'padding:3px 10px;font-size:12.5px', onclick: e => { if (!confirm('날짜를 안 바꾼 선생님 ' + need.length + '명에게 "조정 시간표 날짜 업데이트" 알림을 보낼까요?')) return; e.target.disabled = true; rsCheckAsk(need, R); } }, '🔔 날짜 안 바꾼 선생님 모두에게 요청 (' + need.length + '명)'),
+      el('span', { class: 'muted', style: 'font-size:12px' }, '선생님 앱 "오늘 챙길 것"과 폰 알림으로 가요')));
     Object.keys(groups).forEach(t => {
       const g = el('div', { style: 'background:#fff;border:1px solid #eee;border-radius:8px;padding:6px 10px' },
         el('div', { style: 'font-weight:700;font-size:13.5px;margin-bottom:2px;display:flex;gap:8px;align-items:center' }, t + ' 선생님',
@@ -4906,8 +4917,10 @@ function rsCheckBox(wrap, R) {
       groups[t].forEach(x => {
         const done = el('button', { class: 'btn', style: 'padding:1px 8px;font-size:12px', onclick: () => { done.disabled = true;
           api('apiRoomCheckDismiss', x.key).then(() => { d.items = d.items.filter(y => y.key !== x.key); d.hidden = (d.hidden || 0) + 1; render(); }).catch(e => { done.disabled = false; fail(e); }); } }, '확인함');
-        g.appendChild(el('div', { style: 'display:flex;gap:8px;align-items:center;font-size:13.5px;padding:2px 0' },
-          el('span', null, icon[x.kind] || '•'), el('span', { style: 'flex:1' }, x.text), done));
+        const ask = x.kind === 'date' && x.fid ? (x.asked ? el('span', { style: 'font-size:12px;color:#27ae60;white-space:nowrap' }, '요청함 ✓ ' + String(x.asked).replace(/^\d{4}-\d{2}-\d{2}\s*/, ''))
+          : el('button', { class: 'btn pri', style: 'padding:1px 8px;font-size:12px;white-space:nowrap', onclick: () => rsCheckAsk([x], R) }, '🔔 날짜 업데이트 요청')) : null;
+        g.appendChild(el('div', { style: 'display:flex;gap:8px;align-items:center;font-size:13.5px;padding:2px 0;flex-wrap:wrap' },
+          el('span', null, icon[x.kind] || '•'), el('span', { style: 'flex:1;min-width:180px' }, x.text), ask, done));
       });
       list.appendChild(g);
     });
@@ -5402,8 +5415,9 @@ const Mock = {
   apiRoomWeekPreview(tab) { const R = window.__RS_MOCK || {}; return { tab, a1: (R.v && R.v[0][0]) || '1월4일 월요일', formula: false, next: { from: '1/4', to: '1/11', text: '1월11일 월요일' }, undo: null, cells: [{ r: 5, c: 2, v: '학생가', kind: 'plain', room: '2번', time: '2:00', bg: '#ffffff' }, { r: 6, c: 3, v: '학생나', kind: 'app', room: '3번', time: '3:00', bg: '#6d9eeb' }, { r: 7, c: 4, v: '학생다', kind: 'color', room: '4번', time: '4:00', bg: '#c9daf8' }], hol: ((window.__MOCK_DAYS || {})[tab] || {}).legacy ? '' : ((window.__MOCK_DAYS || {})[tab] || {}).hol || '', legacy: !!((window.__MOCK_DAYS || {})[tab] || {}).legacy }; },
   apiRoomWeekApply(o) { return { ok: true, count: o.cells.length, to: '1/11' }; },
   apiRoomWeekUndo() { return { ok: true, restored: 2, skipped: 0 }; },
-  apiRoomCheck(o) { return { tab: o.tab, md: '1/7', at: '1/1 23:55', total: 3, hidden: 0, items: [{ kind: 'date', teacher: '선생님가(드럼)', url: '#', key: 'k1', text: '목요일 날짜가 12/31(으)로 남아 있어요 (예약표 1/7)' }, { kind: 'miss', teacher: '선생님나(보컬)', url: '#', key: 'k2', text: '6시 학생가 — 선생님 조정 시간표엔 있는데 예약표에 이름이 없어요' }, { kind: 'extra', teacher: '선생님나(보컬)', url: '#', key: 'k3', text: '9시 11번 학생나 — 예약표엔 있는데 선생님 조정 시간표 그 시간엔 없어요' }] }; },
+  apiRoomCheck(o) { return { tab: o.tab, md: '1/7', at: '1/1 23:55', total: 3, hidden: 0, items: [{ kind: 'date', teacher: '선생님가(드럼)', url: '#', fid: 'f1', md: '1/7', key: 'k1', text: '목요일 날짜가 12/31(으)로 남아 있어요 (예약표 1/7)' }, { kind: 'miss', teacher: '선생님나(보컬)', url: '#', key: 'k2', text: '6시 학생가 — 선생님 조정 시간표엔 있는데 예약표에 이름이 없어요' }, { kind: 'extra', teacher: '선생님나(보컬)', url: '#', key: 'k3', text: '9시 11번 학생나 — 예약표엔 있는데 선생님 조정 시간표 그 시간엔 없어요' }] }; },
   apiRoomCheckDismiss() { return { ok: true }; },
+  apiRoomCheckNudge() { return { ok: true, at: '2027-01-02 00:10' }; },
   apiRoomDays() { const M = window.__MOCK_DAYS || (window.__MOCK_DAYS = { '월요일': { md: '1/4', hol: '' }, '화요일 ': { md: '1/5', hol: '' }, '수요일': { md: '1/6', hol: '' }, '목요일': { md: '1/7', hol: '빨간색으로 칠해져 있어요', legacy: true }, '금요일': { md: '1/1', hol: '신정' }, '토요일': { md: '1/2', hol: '' } }); return JSON.parse(JSON.stringify(M)); },
   apiRoomHoliday(o) { window.__MOCK_DAYS[o.tab] = Object.assign(window.__MOCK_DAYS[o.tab] || {}, { hol: o.reason, legacy: false }); return { ok: true }; },
   apiRoomHolidayOff(tab) { const g = window.__MOCK_DAYS[tab].legacy ? 3 : 0; window.__MOCK_DAYS[tab] = Object.assign(window.__MOCK_DAYS[tab], { hol: '', legacy: false }); return { ok: true, mode: g ? 'guess' : 'saved', guessed: g }; },
