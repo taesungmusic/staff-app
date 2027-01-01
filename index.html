@@ -5166,15 +5166,15 @@ function schedEdit(D, r, c, isDate, load, label) {
       fixBtn.disabled = false; fixBtn.textContent = '🔁 고정 시간표와 같게 (' + label + '만)';
       if (!x.n) { fixBox.replaceChildren(fixBtn, el('div', { class: 'muted', style: 'font-size:13px;margin-top:6px' }, '이미 고정 시간표와 똑같아요.')); return; }
       const list = el('div', { style: 'font-size:13px;margin-top:8px;max-height:220px;overflow:auto;background:#fafafa;border-radius:8px;padding:8px' },
-        ...x.changes.map(k => el('div', { style: 'padding:2px 0' }, k.t + '  ', el('b', null, k.from || '(빈칸)'), ' → ', el('b', { style: 'color:#1a73e8' }, k.to || '(빈칸)'), k.v ? '' : el('span', { class: 'muted' }, ' (메모·색만)'))));
+        ...x.changes.map(k => el('div', { style: 'padding:2px 0' }, k.t + '  ', el('b', null, k.from || '(빈칸)'), ' → ', el('b', { style: 'color:#1a73e8' }, k.to || '(빈칸)'), k.v ? '' : el('span', { class: 'muted' }, ' (이름 그대로, 메모·색만 맞춤)'))));
       const go = el('button', { class: 'btn pri', style: 'width:100%;margin-top:8px', onclick: () => {
         go.disabled = true; go.textContent = '기록 중…';
         const dv = name.value && name.value !== toIso(curV) ? name.value : '';
-        api('apiSchedCopyFixed', { name: D.name, sec: D.sec, c, date: dv }).then(y => { closeModal(); toast(label + ' 칸을 고정 시간표와 같게 맞췄어요 (' + y.n + '칸' + (y.dateSet ? ', 날짜도 기록' : '') + ')'); load(true, D.sec); })
+        api('apiSchedCopyFixed', { name: D.name, sec: D.sec, c, date: dv }).then(y => { closeModal(); if (y.bad && y.bad.length) alert('⚠️ 이 시간은 시트에 안 들어갔어요: ' + y.bad.join(', ') + '\n시트에서 그 칸을 확인해 주세요.'); else toast(label + ' 칸을 고정 시간표와 같게 맞췄어요 (' + y.n + '칸' + (y.dateSet ? ', 날짜도 기록' : '') + ')'); load(true, D.sec); })
           .catch(e => { go.disabled = false; go.textContent = '이대로 바꾸기'; fail(e); });
       } }, '이대로 바꾸기 (' + x.n + '칸)');
-      fixBox.replaceChildren(fixBtn, el('div', { style: 'font-size:13px;margin-top:8px' }, label + ' 조정 시간표가 이렇게 바뀌어요:'), list,
-        dateHint && name.value && name.value !== toIso(curV) ? el('div', { class: 'muted', style: 'font-size:12.5px;margin-top:6px' }, '위에서 고른 날짜도 같이 기록돼요.') : null, go);
+      fixBox.replaceChildren(...[fixBtn, el('div', { style: 'font-size:13px;margin-top:8px' }, label + ' 조정 시간표가 이렇게 바뀌어요:'), list,
+        name.value && name.value !== toIso(curV) ? el('div', { class: 'muted', style: 'font-size:12.5px;margin-top:6px' }, '위에서 고른 날짜도 같이 기록돼요.') : null, go].filter(Boolean));
     }).catch(e => { fixBtn.disabled = false; fixBtn.textContent = '🔁 고정 시간표와 같게 (' + label + '만)'; fail(e); });
   } }, '🔁 고정 시간표와 같게 (' + label + '만)') : null;
   if (fixBox) fixBox.append(fixBtn);
