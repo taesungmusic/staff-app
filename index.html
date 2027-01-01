@@ -5166,7 +5166,7 @@ function schedEdit(D, r, c, isDate, load, label) {
       fixBtn.disabled = false; fixBtn.textContent = '🔁 고정 시간표와 같게 (' + label + '만)';
       if (!x.n) { fixBox.replaceChildren(fixBtn, el('div', { class: 'muted', style: 'font-size:13px;margin-top:6px' }, '이미 고정 시간표와 똑같아요.')); return; }
       const list = el('div', { style: 'font-size:13px;margin-top:8px;max-height:220px;overflow:auto;background:#fafafa;border-radius:8px;padding:8px' },
-        ...x.changes.map(k => el('div', { style: 'padding:2px 0' }, k.t + '  ', el('b', null, k.from || '(빈칸)'), ' → ', el('b', { style: 'color:#1a73e8' }, k.to || '(빈칸)'), k.v ? '' : el('span', { class: 'muted' }, ' (이름 그대로, 메모·색만 맞춤)'))));
+        ...x.changes.map(k => el('div', { style: 'padding:2px 0' }, k.t + '  ', el('b', null, k.from || '(빈칸)'), ' → ', el('b', { style: 'color:#1a73e8' }, k.to || '(빈칸)'), k.v ? '' : el('span', { class: 'muted' }, ' (이름 그대로, 메모만 맞춤)'))));
       const go = el('button', { class: 'btn pri', style: 'width:100%;margin-top:8px', onclick: () => {
         go.disabled = true; go.textContent = '기록 중…';
         const dv = name.value && name.value !== toIso(curV) ? name.value : '';
