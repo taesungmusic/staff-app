@@ -2905,7 +2905,12 @@ function studentRoom() {
   bar.append(el('div', { class: 'sp' }), el('button', { class: 'btn', onclick: () => load(R.tab, true) }, st.busy ? '불러오는 중…' : '↻ 새로고침'));
   if (st.err) p.appendChild(el('div', { class: 'muted', style: 'margin-bottom:8px' }, st.err));
   if (pv) p.appendChild(el('div', { class: 'rsx-note', style: 'margin:0 0 8px' }, '미리보기예요. ' + psel.name + ' 학생이 보는 예약표 그대로이고, 여기서 눌러도 예약·취소는 되지 않아요.'));
-  p.appendChild(el('div', { class: 'muted', style: 'font-size:12.5px;margin:0 0 8px' }, '빈칸을 누르면 예약돼요 (:00·:30 반 시간씩). 하루 ' + R.dayMax + '칸, 앞으로 남은 예약은 ' + R.totalMax + '칸까지예요. 다른 사람 레슨·예약은 이름 없이 "사용중"으로 보여요.' + (R.pro ? '' : ' 입시·전문 연습실은 입시·전문반만 예약할 수 있어요.')));
+  p.appendChild(el('div', { class: 'muted', style: 'font-size:12.5px;margin:0 0 6px' }, '빈칸을 누르면 예약돼요. 다른 사람 레슨·예약은 이름 없이 "사용중"으로 보여요.' + (R.pro ? '' : ' 입시·전문 연습실은 입시·전문반만 예약할 수 있어요.')));
+  (R.rules || []).forEach(u => p.appendChild(el('div', { class: 'rsx-note', style: 'margin:0 0 8px;line-height:1.55' },
+    el('b', null, (R.rules.length > 1 ? u.name + ' · ' : '') + u.cls + '반 연습실 규칙'), el('br'),
+    '• 하루 최대 ' + u.dayMax + '시간', el('br'),
+    '• 미리 예약: 하루 ' + u.adv + '시간까지 (이번 주 어느 요일이든)', el('br'),
+    u.pro ? '• 더 쓰려면: 쓰는 시간이 끝나기 10분 전(예: 3시 50분)에 다음 1시간 예약 · 다른 방으로 옮겨도 돼요' : '• 나머지 1시간은 그날 학원에 와서 예약해 주세요 (서로 지켜 주는 약속이에요)')));
   const names = R.names || [];
   const where = (r, c) => { const hr = R.v.findIndex(row => row.some(x => /^\s*1번/.test(x))); const room = (R.v[hr][c] || '').split('\n')[0].trim();
     let t = (R.v[r][0] || '').trim(), half = false; if (!t) { t = (R.v[r - 1] && R.v[r - 1][0] || '').trim(); half = true; }
@@ -5418,7 +5423,7 @@ const Mock = {
       if (x === 'busy') { R.v[r][c] = '사용중'; R.bg[r][c] = '#e8e6e1'; R.fc[r][c] = '#8a877f'; } if (x === 'lesson') R.v[r][c] = '내 레슨'; if (x === 'book') { R.v[r][c] = '학생B'; R.bg[r][c] = '#a4c2f4'; } }
     for (let r = 0; r < P.hr; r++) for (let c = 0; c < R.nc; c++) if (r || c) R.v[r][c] = '';
     const days = ['월', '화', '수', '목', '금', '토'].map((d, i) => ({ tab: d + '요일', day: d, date: '1/' + (4 + i) }));
-    return Object.assign(R, { tab: (o && o.tab) || '금요일', days, date: '1/8', names: ['학생B'], pro: false, dayMax: 2, totalMax: 4, mine: 1 }); },
+    return Object.assign(R, { tab: (o && o.tab) || '금요일', days, date: '1/8', names: ['학생B'], pro: false, rules: [{ name: '학생B', cls: '취미', dayMax: 2, adv: 1, pro: false }], mine: 1 }); },
   apiStudentRoomSheetBook() { return { ok: true }; },
   apiRoomWeekPreview(tab) { const R = window.__RS_MOCK || {}; return { tab, a1: (R.v && R.v[0][0]) || '1월4일 월요일', formula: false, next: { from: '1/4', to: '1/11', text: '1월11일 월요일' }, undo: null, cells: [{ r: 5, c: 2, v: '학생가', kind: 'plain', room: '2번', time: '2:00', bg: '#ffffff' }, { r: 6, c: 3, v: '학생나', kind: 'app', room: '3번', time: '3:00', bg: '#6d9eeb' }, { r: 7, c: 4, v: '학생다', kind: 'color', room: '4번', time: '4:00', bg: '#c9daf8' }], hol: ((window.__MOCK_DAYS || {})[tab] || {}).legacy ? '' : ((window.__MOCK_DAYS || {})[tab] || {}).hol || '', legacy: !!((window.__MOCK_DAYS || {})[tab] || {}).legacy }; },
   apiRoomWeekApply(o) { return { ok: true, count: o.cells.length, to: '1/11' }; },
