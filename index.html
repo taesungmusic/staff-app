@@ -5158,7 +5158,27 @@ function schedEdit(D, r, c, isDate, load, label) {
       .then(x => { closeModal(); toast(x && x.same ? '바뀐 게 없어요' : '시간표에 기록했어요'); load(true, D.sec); })
       .catch(e => { save.disabled = false; save.textContent = '시트에 기록'; fail(e); });
   } }, '시트에 기록');
-  openModal(D.name + ' 선생님 · ' + (isDate ? label + ' 날짜' : label), isDate ? [el('label', null, '날짜 (누르면 달력이 나와요)'), name, quick, dateHint].filter(Boolean) : [el('label', null, '이름'), name, el('label', null, '칸 색'), chips, el('label', null, '메모'), memo],
+  // 이 요일 칸을 고정 시간표와 똑같이 (이름·메모·칸 색)
+  const fixBox = isDate ? el('div', { style: 'margin-top:14px;padding-top:12px;border-top:1px solid #eee' }) : null;
+  const fixBtn = isDate ? el('button', { class: 'btn', style: 'width:100%', onclick: () => {
+    fixBtn.disabled = true; fixBtn.textContent = '고정 시간표와 비교하는 중…';
+    api('apiSchedCopyFixed', { name: D.name, sec: D.sec, c, dry: true }).then(x => {
+      fixBtn.disabled = false; fixBtn.textContent = '🔁 고정 시간표와 같게 (' + label + '만)';
+      if (!x.n) { fixBox.replaceChildren(fixBtn, el('div', { class: 'muted', style: 'font-size:13px;margin-top:6px' }, '이미 고정 시간표와 똑같아요.')); return; }
+      const list = el('div', { style: 'font-size:13px;margin-top:8px;max-height:220px;overflow:auto;background:#fafafa;border-radius:8px;padding:8px' },
+        ...x.changes.map(k => el('div', { style: 'padding:2px 0' }, k.t + '  ', el('b', null, k.from || '(빈칸)'), ' → ', el('b', { style: 'color:#1a73e8' }, k.to || '(빈칸)'), k.v ? '' : el('span', { class: 'muted' }, ' (메모·색만)'))));
+      const go = el('button', { class: 'btn pri', style: 'width:100%;margin-top:8px', onclick: () => {
+        go.disabled = true; go.textContent = '기록 중…';
+        const dv = name.value && name.value !== toIso(curV) ? name.value : '';
+        api('apiSchedCopyFixed', { name: D.name, sec: D.sec, c, date: dv }).then(y => { closeModal(); toast(label + ' 칸을 고정 시간표와 같게 맞췄어요 (' + y.n + '칸' + (y.dateSet ? ', 날짜도 기록' : '') + ')'); load(true, D.sec); })
+          .catch(e => { go.disabled = false; go.textContent = '이대로 바꾸기'; fail(e); });
+      } }, '이대로 바꾸기 (' + x.n + '칸)');
+      fixBox.replaceChildren(fixBtn, el('div', { style: 'font-size:13px;margin-top:8px' }, label + ' 조정 시간표가 이렇게 바뀌어요:'), list,
+        dateHint && name.value && name.value !== toIso(curV) ? el('div', { class: 'muted', style: 'font-size:12.5px;margin-top:6px' }, '위에서 고른 날짜도 같이 기록돼요.') : null, go);
+    }).catch(e => { fixBtn.disabled = false; fixBtn.textContent = '🔁 고정 시간표와 같게 (' + label + '만)'; fail(e); });
+  } }, '🔁 고정 시간표와 같게 (' + label + '만)') : null;
+  if (fixBox) fixBox.append(fixBtn);
+  openModal(D.name + ' 선생님 · ' + (isDate ? label + ' 날짜' : label), isDate ? [el('label', null, '날짜 (누르면 달력이 나와요)'), name, quick, dateHint, fixBox].filter(Boolean) : [el('label', null, '이름'), name, el('label', null, '칸 색'), chips, el('label', null, '메모'), memo],
     [el('div', { class: 'sp' }), el('button', { class: 'btn', onclick: closeModal }, '취소'), save]);
 }
 
@@ -5195,6 +5215,7 @@ const Mock = {
       try { res(this[fn] ? this[fn](...args) : true); } catch (e) { rej(e); }
     }, 120));
   },
+  apiSchedCopyFixed(o) { return { ok: true, n: 2, dateSet: !!o.date, changes: [{ t: '2:00~3:00', from: '학생A', to: '', v: true }, { t: '6:00~7:00', from: '', to: '학생B', v: true }] }; },
   apiBootstrap() {
     return {
       me: { name: '원장', role: '원장', email: 'owner@example.com' }, today: '2026-12-18',
