@@ -2906,7 +2906,7 @@ function studentRoom() {
   if (st.err) p.appendChild(el('div', { class: 'muted', style: 'margin-bottom:8px' }, st.err));
   if (pv) { st.fake = st.fake || []; p.appendChild(el('div', { class: 'rsx-note', style: 'margin:0 0 8px' }, '🧪 미리보기 · 시험 예약: ' + psel.name + ' 학생 입장에서 빈칸을 눌러 예약해 볼 수 있어요. 규칙 검사는 실제와 똑같고, 연습실예약 시트에는 들어가지 않아요.',
     st.fake.length ? el('a', { style: 'cursor:pointer;margin-left:8px;color:#c0392b;font-weight:600', onclick: () => { st.fake = []; load(R.tab, false); } }, '시험 예약 ' + st.fake.length + '칸 모두 지우기') : null)); }
-  p.appendChild(el('div', { class: 'muted', style: 'font-size:12.5px;margin:0 0 6px' }, '빈칸을 누르면 예약돼요. 다른 사람 레슨·예약은 이름 없이 "사용중"으로 보여요.' + (R.pro ? '' : ' 입시·전문 연습실은 입시·전문반만 예약할 수 있어요.')));
+  p.appendChild(el('div', { class: 'muted', style: 'font-size:12.5px;margin:0 0 6px' }, '빈칸을 누르면 예약돼요. 다른 사람 레슨·예약은 이름 없이 "사용중"으로 보여요.' + (R.pro ? '' : ' 입시·전문 연습실과 스튜디오 2번방은 입시·전문반만 예약할 수 있어요.')));
   const ruleRow = (k, v) => el('tr', null, el('td', { style: 'padding:3px 10px 3px 0;white-space:nowrap;font-weight:600;vertical-align:top' }, k), el('td', { style: 'padding:3px 0' }, v));
   p.appendChild(el('details', { class: 'rsx-note', style: 'margin:0 0 8px;line-height:1.55', open: (() => { try { return localStorage.getItem('ts_srs_rule') !== '0'; } catch (e) { return true; } })(), ontoggle: e => { try { localStorage.setItem('ts_srs_rule', e.target.open ? '1' : '0'); } catch (x) {} } },
     el('summary', { style: 'cursor:pointer;font-weight:700' }, '📋 태성실용음악학원 연습실 이용 규칙'),
@@ -2916,6 +2916,7 @@ function studentRoom() {
       ruleRow('미리 예약', '취미·그룹 하루 1시간 · 전문·입시 하루 2시간 (이번 주 어느 요일이든)'),
       ruleRow('취미반 추가', '남은 1시간은 그날 학원에 와서 예약해 주세요 (서로 지켜 주는 약속이에요)'),
       ruleRow('전문·입시 추가', '그 시간 시작 10분 전부터 예약 (예: 2~4시 쓰면 3시 50분에 4시 예약) · 다른 방으로 옮겨도 돼요 · 이어서 안 써도 돼요'),
+      ruleRow('전용 연습실', '입시·전문 연습실과 스튜디오 2번방은 입시·전문반만 예약할 수 있어요'),
       ruleRow('취소', '못 오게 되면 꼭 미리 취소해 주세요. 다른 사람이 쓸 수 있어요')))));
   (R.rules || []).forEach(u => p.appendChild(el('div', { class: 'rsx-note', style: 'margin:0 0 8px;line-height:1.55;background:#eef3fb;border-color:#c9daf8' },
     el('b', null, '👤 ' + (R.rules.length > 1 || pv ? u.name + ' · ' : '내 규칙 · ') + u.cls + '반'), el('br'),
@@ -4764,7 +4765,7 @@ function rsApp(wrap, R, o) {
   const dayIdx = '월화수목금토'.indexOf(String(R.tab).trim()[0]);
   const now = new Date(Date.now() + 9 * 3600000), isToday = dayIdx >= 0 && now.getUTCDay() === dayIdx + 1, nowH = now.getUTCHours();
   const hour24 = s => { let h = +s.split(':')[0]; return h < 11 ? h + 12 : h; };
-  const META = [['🎹', '메인 연습실', '1~12번'], ['🎓', '입시 · 전문 연습실', '입시·전문반 전용'], ['💻', '스튜디오 2번방', '컴퓨터 6대 · 미디/이론']];
+  const META = [['🎹', '메인 연습실', '1~12번'], ['🎓', '입시 · 전문 연습실', '입시·전문반 전용'], ['💻', '스튜디오 2번방', '입시·전문반 전용 · 컴퓨터 6대']];
   const legend = el('div', { style: 'display:flex;gap:10px;flex-wrap:wrap;align-items:center;font-size:12px;margin:2px 0 12px' }, LEG.map(([c, t]) => el('span', { style: 'display:inline-flex;align-items:center;gap:5px' }, el('i', { style: 'width:12px;height:12px;border-radius:4px;background:' + c + ';display:inline-block;border:1px solid rgba(0,0,0,.08)' }), t)),
     o.smode ? null : el('span', { style: 'display:inline-flex;align-items:center;gap:5px' }, el('i', { style: 'width:7px;height:7px;border-radius:50%;background:#f29900;display:inline-block' }), '메모 있음'));
   wrap.appendChild(legend);
