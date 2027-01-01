@@ -2207,7 +2207,7 @@ function viewStudentPreview() {
   } else {
     const d = S.spv.data;
     if (d.practice === undefined && !d._pracAsk) { d._pracAsk = 1; const sel = S.spv.sel; api('apiPracticeStudent', sel.name, sel.teacher).then(() => { d.practice = [{ name: sel.name, teacher: sel.teacher }]; render(); }).catch(() => { d.practice = []; }); }
-    const tabs = [['mylesson', '레슨확인서']].concat((d.practice || []).length ? [['practice', '연습 기록']] : [], [['change', '레슨 변경'], ['sroom', '연습실 예약'], ['schedule', '일정'], ['notice', '안내문'], ['ensemble', '앙상블'], ['coupon', '쿠폰함'], ['report', '학원에 알리기']]);
+    const tabs = [['mylesson', '레슨확인서'], ['sroom', '연습실 예약']].concat((d.practice || []).length ? [['practice', '연습 기록']] : [], [['change', '레슨 변경'], ['schedule', '일정'], ['notice', '안내문'], ['ensemble', '앙상블'], ['coupon', '쿠폰함'], ['report', '학원에 알리기']]);
     bar.appendChild(el('div', { style: 'display:flex;gap:6px;flex-wrap:wrap' }, tabs.map(([k, l]) => el('button', {
       style: 'border:0;border-radius:8px;padding:6px 10px;cursor:pointer;font-weight:600;' + (S.spv.tab === k ? 'background:#3a3935;color:#fff' : 'background:transparent;color:#ccc'),
       onclick: () => { S.spv.tab = k; S.pracMy = null; render(); } }, l))));
@@ -2588,7 +2588,7 @@ function renderStudent() {
   if (S.data.practice === undefined && !S.pracAsk) { S.pracAsk = 1; api('apiPracticeMy').then(r => { S.data.practice = (r || []).map(x => ({ name: x.name, teacher: x.teacher, subject: x.subject })); S.pracMy = r; render(); }).catch(() => { S.data.practice = []; }); }
   $('rolebar').style.display = 'none';
   const bs = document.querySelector('header .brand span'); if (bs) bs.textContent = '태성실용음악학원';
-  const tabs = [['mylesson', '레슨확인서']].concat((S.data.practice || []).length ? [['practice', '연습 기록']] : [], [['change', '레슨 변경'], ['sroom', '연습실 예약'], ['schedule', '일정'], ['notice', '안내문'], ['ensemble', '앙상블'], ['coupon', '쿠폰함'], ['report', '학원에 알리기']]);
+  const tabs = [['mylesson', '레슨확인서'], ['sroom', '연습실 예약']].concat((S.data.practice || []).length ? [['practice', '연습 기록']] : [], [['change', '레슨 변경'], ['schedule', '일정'], ['notice', '안내문'], ['ensemble', '앙상블'], ['coupon', '쿠폰함'], ['report', '학원에 알리기']]);
   if (!tabs.some(t => t[0] === S.view)) S.view = 'mylesson';
   if ((S.data.practice || []).length) talkSummary();
   const nav = $('nav'); nav.textContent = '';
