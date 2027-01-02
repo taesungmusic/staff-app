@@ -3027,7 +3027,7 @@ function lessonRecBox(teacher) {
   const list = st.list.filter(r => !q || r.name.indexOf(q) >= 0);
   if (!list.length) box.appendChild(el('div', { class: 'empty' }, '학생이 없어요.'));
   list.forEach(r => box.appendChild(el('div', { class: 'srow', onclick: () => { st.sel = r.name; st.block = null; st.edit = null; st.grid = null; st.gridErr = ''; render(); } },
-    el('span', { style: 'display:flex;gap:8px;align-items:center' }, avatar(stuKey(r.name, teacher), r.name, 30, false), el('b', null, r.name), ' ', el('span', { class: 'muted' }, r.subject + (r.cls ? ' · ' + r.cls : ''))),
+    el('span', { style: 'display:flex;gap:8px;align-items:center' }, avatar(stuKey(r.name, teacher), r.name, 30, false), el('b', null, r.name), ' ', el('span', { class: 'muted' }, r.subject + (r.cls ? ' · ' + r.cls : '')), r.unreg ? el('span', { style: 'font-size:11.5px;font-weight:700;border-radius:999px;padding:1px 8px;' + (r.unreg >= 2 ? 'background:#fde4e4;color:#8a1f1f;border:1px solid #e9a9a9' : 'background:#fff0dc;color:#7a4a05;border:1px solid #f0c48a') }, r.unreg >= 2 ? '⛔ 미납 2회 · 학원 확인' : '⚠️ 미납 1회') : null),
     el('small', null, [r.progress ? '진행 ' + r.progress : '', r.last ? '최근 ' + r.last : '', r.status].filter(Boolean).join(' · ')))));
   return box;
 }
@@ -5802,7 +5802,7 @@ const Mock = {
   apiPayTeacher() { return MOCK_PT; },
   apiPayHelp(key) { const x = MOCK_PT.find(i => i.key === key); x.status = '확인필요'; x.help = '선생님A 선생님'; return {}; },
   apiPayChoose(key, m, act) { return { method: m || 'spay', status: act === 'paid' ? '확인필요' : m === 'pss' || act === 'qr' ? '요청' : '선택' }; },
-  apiTeacherLessonStudents(t) { return [{ name: '학생B', subject: '드럼', cls: '취미', status: '수강중', progress: '2/4', last: '12/15' }, { name: '학생F', subject: '드럼', cls: '입시', status: '수강중', progress: '0/4', last: '12/11' }]; },
+  apiTeacherLessonStudents(t) { return [{ name: '학생B', subject: '드럼', cls: '취미', status: '수강중', progress: '2/4', last: '12/15' }, { name: '학생F', subject: '드럼', cls: '입시', status: '수강중', progress: '0/4', last: '12/11', unreg: 1 }]; },
   apiTeacherLessonBlock(name) { MOCK_LB = MOCK_LB || { name, subject: '드럼', url: 'https://docs.google.com/x', blocks: [{ tab: '레슨확인서 3', round: '3회', regDate: '12/1', deadline: '1/10', lessons: [{ label: '1회', row: 20, date: '12/8', attend: '', content: '8비트 복습' }, { label: '2회', row: 21, date: '12/15', attend: '', content: '필인 연습' }, { label: '3회', row: 22, date: '', attend: '', content: '' }, { label: '4회', row: 23, date: '', attend: '', content: '' }, { label: '추가', row: 24, date: '', content: '' }] }] }; return JSON.parse(JSON.stringify(MOCK_LB)); },
   apiTeacherLessonRecord(x) { const l = MOCK_LB.blocks[0].lessons.find(y => y.row === x.row) || {}; Object.assign(l, { date: x.date, attend: x.attend, content: x.content }); return JSON.parse(JSON.stringify(MOCK_LB)); },
   apiSearchAll(q) { return { q, students: [{ '이름': '학생B', '선생님': '선생님A', '과목': '드럼', '클래스': '취미', '상태': '수강중', '연락처': '010-0000-1111', '현재회차': '3회', '진행': '2/4', '등록일': '12/1', '마감일': '1/10', '최근레슨': '12/15', '링크': 'https://docs.google.com/x' }],
