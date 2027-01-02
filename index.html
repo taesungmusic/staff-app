@@ -1747,8 +1747,9 @@ function consultEdit(r) {
     [tel ? el('a', { class: 'btn', href: 'tel:' + tel }, '전화하기') : null, el('div', { class: 'sp' }), el('button', { class: 'btn', onclick: closeModal }, '닫기'), save]);
 }
 /* ---------- 수강료 납부 안내 (3회차 끝나면 학생이 방법을 고르고, 학원·선생님이 처리) ---------- */
-const PAY_M = { pss: '결제선생 링크 받기', card_visit: '카드 · 학원 방문 결제', card_self: '카드 · 자율결제', bank: '계좌이체', spay: '서울페이' };
-const PAY_HINT = { pss: '카카오톡으로 결제 링크를 보내 드려요 (카드·간편결제)', card_visit: '학원에 오셔서 데스크에서 카드로', card_self: '데스크 단말기에서 직접 결제', bank: '학원 계좌로 입금', spay: '서울페이 QR로 결제' };
+const PAY_M = { pss: '결제선생 링크 받기', card_visit: '카드 결제 (학원 방문 · 자율결제)', card_self: '카드 · 자율결제', bank: '계좌이체', spay: '서울페이' };
+const PAY_PICK = ['pss', 'card', 'bank', 'spay'], PAY_PM = { pss: 'pss', card: 'card_visit', bank: 'bank', spay: 'spay' };
+const PAY_HINT = { pss: '레슨이 끝나갈 때 학원에서 카카오톡으로 결제 링크를 보내 드려요 (카드·간편결제)', card_visit: '학원 데스크에서 결제 — 학원·담당 선생님이 도와드리거나 단말기로 직접(자율결제)', card_self: '데스크 단말기에서 직접 결제', bank: '학원 계좌로 입금 · 현금영수증 신청 가능', spay: '학원 서울페이 QR로 결제하고 알려 주기' };
 const PAY_ST_CLS = { '요청': 'st no', '확인필요': 'st go', '보냄': 'st', '선택': 'st', '확인': 'st ok' };
 function payStatusText(rec) {
   if (!rec) return '';
@@ -1763,18 +1764,40 @@ function payCard(p) {
   const pv = !!S.previewStu, cfg = S.data.payCfg || {}, info = S.data.info || {}, phone = info.phone || '';
   const pm = String(p.progress || '').match(/(\d+)\s*\/\s*(\d+)/), left = pm ? Math.max(0, +pm[2] - +pm[1]) : 1;
   const box = el('div', { style: 'background:#fdf6e3;border:1px solid #ecd9a6;border-radius:12px;padding:12px 14px;margin:0 0 10px' });
-  const call = (act, method) => {
-    if (pv) { p.rec = act === 'choose' ? { method, status: method === 'pss' ? '요청' : '선택' } : act === 'qr' ? { method: 'spay', status: '요청' } : Object.assign({}, p.rec, { status: '확인필요' }); toast('미리보기라 학원에 전달되지는 않아요.'); render(); return; }
-    api('apiPayChoose', p.key, method || '', act).then(r => { p.rec = r; toast(act === 'choose' ? '납부 방법을 학원에 알렸어요.' : '학원에 알렸어요.'); render(); }).catch(fail);
+  const call = (act, method, extra) => {
+    const rm = PAY_PM[method] || method;
+    const memo = extra && rm === 'bank' ? (extra.receipt === 'Y' ? '현금영수증 신청: ' + (extra.receiptNo || '번호 없음') : '현금영수증 안 함') : '';
+    if (pv) { if (act === 'choose') { p.rec = { method: rm, status: rm === 'pss' ? '요청' : '선택', memo }; p.pref = Object.assign({ method }, extra || {}); } else p.rec = act === 'qr' ? { method: 'spay', status: '요청' } : Object.assign({}, p.rec, { status: '확인필요' }); toast('미리보기라 학원에 전달되지는 않아요.'); render(); return; }
+    api('apiPayChoose', p.key, method || '', act, extra || null).then(r => { p.rec = r; if (act === 'choose') p.pref = r.pref || Object.assign({ method }, extra || {}); toast(act === 'choose' ? '납부 방법을 학원에 알렸어요. 다음 회차부터도 이 방법으로 안내돼요.' : '학원에 알렸어요.'); render(); }).catch(fail);
   };
   box.appendChild(el('div', { style: 'font-weight:700;font-size:15.5px;color:#7a5a10' }, '🔔 다음 회차 등록 안내'));
   box.appendChild(el('div', { style: 'font-size:13.5px;margin:6px 0 0;line-height:1.6' }, left > 0 ? '이번 회차 레슨이 ' + left + '회 남았어요. 다음 회차 수강료는 남은 레슨 전까지 준비해 주세요.' : '이번 회차 레슨이 모두 끝났어요. 다음 레슨 전에 납부 부탁드려요.',
     p.deadline ? el('div', { class: 'muted', style: 'font-size:12.5px' }, '이번 회차 마감일 ' + p.deadline) : null));
   const rec = p.rec;
   if (!rec || p.choosing) {
-    box.appendChild(el('div', { style: 'font-weight:600;font-size:13.5px;margin:10px 0 6px' }, '납부 방법을 골라 주세요'));
-    Object.keys(PAY_M).forEach(k => box.appendChild(el('button', { class: 'btn', style: 'display:flex;flex-direction:column;align-items:flex-start;width:100%;margin-bottom:6px;text-align:left;background:#fff' + (rec && rec.method === k ? ';border-color:#c9a227' : ''),
-      onclick: () => { p.choosing = false; call('choose', k); } }, el('b', null, PAY_M[k]), el('span', { class: 'muted', style: 'font-size:12px;font-weight:400' }, PAY_HINT[k]))));
+    box.appendChild(el('div', { style: 'font-weight:600;font-size:13.5px;margin:10px 0 2px' }, '납부 방법을 골라 주세요'));
+    box.appendChild(el('div', { class: 'muted', style: 'font-size:12px;margin-bottom:6px' }, '한 번 고르면 다음 회차부터도 같은 방법으로 안내돼요. 언제든 바꿀 수 있어요.'));
+    PAY_PICK.forEach(k => { const m = PAY_PM[k], on = rec ? rec.method === m || (k === 'card' && /^card/.test(rec.method)) : p.pref && p.pref.method === k;
+      const btn = el('button', { class: 'btn', style: 'display:flex;flex-direction:column;align-items:flex-start;width:100%;margin-bottom:6px;text-align:left;background:#fff' + (on ? ';border-color:#c9a227' : ''),
+        onclick: () => { if (k === 'bank') { p.bankForm = true; render(); return; } p.choosing = false; call('choose', k); } }, el('b', { style: 'white-space:normal' }, PAY_M[m]), el('span', { class: 'muted', style: 'font-size:12px;font-weight:400;white-space:normal;line-height:1.45' }, PAY_HINT[m]));
+      box.appendChild(btn);
+      if (k === 'bank' && p.bankForm) {
+        const pr = p.pref || {};
+        let rc = pr.receipt || 'N';
+        const no = el('input', { type: 'tel', value: pr.receiptNo || '', placeholder: '휴대폰 번호 (예: 010-1234-5678)', style: 'width:100%;margin-top:6px' });
+        const noWrap = el('div', { style: rc === 'Y' ? '' : 'display:none' }, no, el('div', { class: 'muted', style: 'font-size:11.5px;margin-top:2px' }, '현금영수증을 받을 번호예요 (휴대폰 번호 또는 사업자 번호).'));
+        const seg = el('div', { style: 'display:flex;gap:6px;margin-top:4px' });
+        const drawSeg = () => { seg.textContent = ''; [['Y', '신청할게요'], ['N', '안 할게요']].forEach(([v, t]) => seg.appendChild(el('button', { class: 'btn' + (rc === v ? ' pri' : ''), onclick: () => { rc = v; noWrap.style.display = v === 'Y' ? '' : 'none'; drawSeg(); } }, t))); };
+        drawSeg();
+        box.appendChild(el('div', { style: 'background:#fff;border:1px solid #ecd9a6;border-radius:8px;padding:10px 12px;margin:-2px 0 8px' },
+          el('b', { style: 'font-size:13.5px' }, '현금영수증을 신청할까요?'), seg, noWrap,
+          el('div', { style: 'display:flex;gap:6px;margin-top:8px' }, el('button', { class: 'btn pri', onclick: () => {
+            const v = no.value.replace(/[^0-9-]/g, '');
+            if (rc === 'Y' && v.replace(/-/g, '').length < 8) { toast('현금영수증 받을 번호를 적어 주세요.'); no.focus(); return; }
+            p.bankForm = false; p.choosing = false; call('choose', 'bank', { receipt: rc, receiptNo: rc === 'Y' ? v : '' }); } }, '계좌이체로 정하기'),
+            el('button', { class: 'btn ghost', onclick: () => { p.bankForm = false; render(); } }, '취소'))));
+      }
+    });
     if (rec) box.appendChild(el('a', { style: 'cursor:pointer;font-size:12.5px;color:var(--sub)', onclick: () => { p.choosing = false; render(); } }, '그대로 두기'));
     return box;
   }
@@ -1785,8 +1808,11 @@ function payCard(p) {
   const done = rec.status === '확인', waiting = rec.status === '확인필요';
   if (!done && !waiting) {
     if (rec.method === 'card_visit') {
-      body.appendChild(el('div', { style: 'margin-top:4px' }, '학원에 오셔서 카드로 결제해 주세요. 데스크에 아무도 없으면 학원으로 전화 주세요.'));
+      body.appendChild(el('div', { style: 'margin-top:4px' }, '레슨 날 학원 데스크에서 카드로 결제해 주세요. 학원이나 담당 선생님이 도와드려요. 직접 하셔도 돼요(자율결제).'));
+      if (cfg.self) body.appendChild(el('details', { style: 'margin-top:4px' }, el('summary', { style: 'cursor:pointer;font-size:12.5px;color:var(--sub)' }, '자율결제 방법 보기'), el('div', { style: 'white-space:pre-wrap;margin-top:4px' }, cfg.self)));
+      body.appendChild(el('div', { class: 'muted', style: 'font-size:12.5px;margin-top:4px' }, '직접 결제했다면 아래 "결제했어요"를 눌러 주세요. 학원에 바로 알려져요.'));
       if (phone) acts.appendChild(el('a', { class: 'btn', href: 'tel:' + phone.replace(/[^0-9+]/g, '') }, '📞 학원에 전화하기'));
+      acts.appendChild(el('button', { class: 'btn pri', onclick: () => call('paid') }, '결제했어요'));
     }
     if (rec.method === 'card_self') {
       body.appendChild(el('div', { style: 'margin-top:4px;white-space:pre-wrap' }, cfg.self || '자율결제 방법은 학원에서 곧 안내해 드릴게요. 데스크에 문의해 주세요.'));
@@ -1798,7 +1824,9 @@ function payCard(p) {
     if (rec.method === 'bank') {
       const acc = (info.account || []).filter(Boolean);
       body.appendChild(el('div', { style: 'margin-top:4px;background:#f6f5f1;border-radius:8px;padding:8px 10px', 'data-notr': '1' }, acc.length ? acc.map(a => el('div', null, a)) : el('div', { class: 'muted' }, '계좌 안내는 학원에 문의해 주세요.')));
-      if (cfg.bankNote) body.appendChild(el('div', { class: 'muted', style: 'font-size:12.5px;margin-top:4px' }, cfg.bankNote));
+      body.appendChild(el('div', { style: 'font-size:13px;margin-top:6px;background:#fff7e0;border-radius:8px;padding:6px 10px' }, '입금하실 때 보내는 분 이름을 꼭 수강생 이름 "', el('b', { 'data-notr': '1' }, p.name), '"(으)로 해 주세요.'));
+      if (cfg.bankNote && !/수강생 이름/.test(cfg.bankNote)) body.appendChild(el('div', { class: 'muted', style: 'font-size:12.5px;margin-top:4px' }, cfg.bankNote));
+      if (rec.memo) body.appendChild(el('div', { class: 'muted', style: 'font-size:12.5px;margin-top:4px' }, '🧾 ' + rec.memo));
       acts.appendChild(el('button', { class: 'btn pri', onclick: () => call('paid') }, '입금했어요'));
     }
     if (rec.method === 'spay') {
@@ -1810,10 +1838,13 @@ function payCard(p) {
         body.appendChild(qbox);
         body.appendChild(el('div', { class: 'muted', style: 'font-size:12.5px;margin-top:4px' }, '다른 폰으로 이 QR을 찍거나, 사진으로 저장한 뒤 서울페이 앱에서 사진을 불러와 결제할 수 있어요. 학원 데스크에서도 결제할 수 있어요.'));
       } else body.appendChild(el('div', { class: 'muted', style: 'margin-top:4px' }, '학원 데스크에서 서울페이 QR로 결제하거나, 아래 버튼을 눌러 QR을 받아 주세요.'));
+      body.appendChild(el('div', { style: 'font-size:13px;margin-top:6px;background:#fff7e0;border-radius:8px;padding:6px 10px' }, '결제한 뒤 꼭 아래 "결제했어요"를 눌러 주세요. 학원이 확인할 수 있어요. 카카오톡으로 알려 주셔도 돼요.'));
       if (rec.status !== '요청') acts.appendChild(el('button', { class: 'btn', onclick: () => call('qr') }, 'QR 보내주세요'));
+      if (S.data.kakao) acts.appendChild(el('a', { class: 'btn', href: S.data.kakao, target: '_blank' }, '카카오톡으로 알리기'));
       acts.appendChild(el('button', { class: 'btn pri', onclick: () => call('paid') }, '결제했어요'));
     }
   }
+  if (p.pref || rec.method) body.appendChild(el('div', { class: 'muted', style: 'font-size:12px;margin-top:6px' }, '🔁 다음 회차에도 이 방법으로 안내해 드려요.'));
   if (!done) acts.appendChild(el('button', { class: 'btn ghost', onclick: () => { p.choosing = true; render(); } }, '방법 바꾸기'));
   if (acts.children.length) body.appendChild(acts);
   box.appendChild(body);
