@@ -2658,7 +2658,10 @@ function studentLessons() {
 }
 function lessonRecordPanel(x) {
   const pv = !!S.previewStu;
-  const panel = el('div', { class: 'panel' }, el('h2', null, x.name + ' 레슨 기록', el('span', { class: 'n' }, x.subject + ' · ' + x.teacher + ' 선생님')));
+  const mode = lsMode();
+  const panel = el('div', { class: 'panel' }, el('div', { class: 'toolbar', style: 'margin-bottom:6px' }, el('h2', { style: 'margin:0' }, x.name + ' 레슨 기록', el('span', { class: 'n' }, x.subject + ' · ' + x.teacher + ' 선생님')), el('div', { class: 'sp' }),
+    el('div', { style: 'display:flex;gap:4px' }, [['card', '카드로 보기'], ['sheet', '시트로 보기']].map(([k, t]) => el('button', { class: 'btn' + (mode === k ? ' pri' : ''), style: 'padding:5px 11px', onclick: () => { try { localStorage.setItem('ts_lsmode', k); } catch (e) {} S.lsModeV = k; render(); } }, t)))));
+  if (mode === 'sheet') { panel.appendChild(lessonSheetBox(x)); return panel; }
   if (x.error || !x.blocks.length) { panel.appendChild(el('div', { class: 'empty' }, x.error || '아직 레슨 기록이 없어요.')); return panel; }
   const blockView = (b, first) => {
     const done = b.lessons.filter(l => l.date && l.label !== '추가').length;
@@ -2692,6 +2695,64 @@ function lessonRecordPanel(x) {
   }
   panel.appendChild(el('p', { class: 'muted', style: 'font-size:12px;margin:10px 0 0' }, '수업을 받았으면 "확인"을 눌러 주세요. 날짜나 내용이 다르면 학원에 알려 주세요.'));
   return panel;
+}
+function lsMode() { if (!S.lsModeV) { try { S.lsModeV = localStorage.getItem('ts_lsmode') || 'card'; } catch (e) { S.lsModeV = 'card'; } } return S.lsModeV; }
+/* 레슨확인서 '시트로 보기': 시트 모양(색·합친 칸·굵기) 그대로, 탭 넘기기, 수강생 확인란 체크 */
+function lessonSheetBox(x) {
+  const pv = !!S.previewStu; S.lsh = S.lsh || {};
+  const k = (pv ? 'pv:' : '') + x.key, st = S.lsh[k] || (S.lsh[k] = {});
+  const box = el('div');
+  const load = tab => { st.busy = true; st.err = ''; draw(); const again = () => { if (box.isConnected) draw(); else render(); };
+    api('apiStudentLessonSheet', { key: x.key, tab: tab || '', pv }).then(R => { st.busy = false; st.R = R; again(); }).catch(e => { st.busy = false; st.err = (e && e.message) || '불러오지 못했어요'; again(); }); };
+  function draw() {
+    box.textContent = '';
+    const R = st.R;
+    if (!R) { box.appendChild(el('div', { class: 'muted' }, st.err || '레슨확인서 시트를 불러오는 중…')); if (!st.busy && !st.err) setTimeout(() => load(''), 0); return; }
+    const i = R.tabs.indexOf(R.tab);
+    const bar = el('div', { style: 'display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-bottom:8px' },
+      el('button', { class: 'btn', disabled: i <= 0, onclick: () => load(R.tabs[i - 1]) }, '◀ 이전'),
+      R.tabs.map(t => el('button', { class: 'btn' + (t === R.tab ? ' pri' : ''), style: 'padding:5px 10px', onclick: () => load(t) }, '확인서 ' + t.replace(/^\s*레슨\s*확인서\s*/, ''))),
+      el('button', { class: 'btn', disabled: i >= R.tabs.length - 1, onclick: () => load(R.tabs[i + 1]) }, '다음 ▶'),
+      el('div', { class: 'sp' }), el('button', { class: 'btn ghost', onclick: () => load(R.tab) }, st.busy ? '불러오는 중…' : '↻'));
+    box.appendChild(bar);
+    if (st.err) box.appendChild(el('div', { class: 'muted', style: 'margin-bottom:6px' }, st.err));
+    const span = {}, cover = {};
+    (R.merges || []).forEach(([r, c, h, w]) => { span[r + ',' + c] = [h, w]; for (let a = r; a < r + h; a++) for (let b = c; b < c + w; b++) if (a !== r || b !== c) cover[a + ',' + b] = 1; });
+    const tw = R.cols.reduce((a, b) => a + b, 0) || 1;
+    const tb = el('tbody');
+    const tbl = el('table', { class: 'psx lsx', style: 'border-collapse:collapse;table-layout:fixed;width:100%;min-width:' + (narrow() ? 540 : 620) + 'px' },
+      el('colgroup', null, R.cols.map(w => el('col', { style: 'width:' + (w / tw * 100).toFixed(2) + '%' }))));
+    R.v.forEach((row, r) => {
+      const tr = el('tr', { style: 'height:' + Math.max(22, Math.min(R.rows[r] || 21, 80)) + 'px' });
+      row.forEach((v, c) => {
+        if (cover[r + ',' + c]) return;
+        const sp = span[r + ',' + c], ck = R.ck[r + ',' + c];
+        const td = el('td', { style: 'border:1px solid #d5d5d5;padding:3px 5px;height:auto;overflow:visible;background:' + R.bg[r][c] + ';color:' + R.fc[r][c] + ';font-size:' + Math.max(10.5, Math.min(14, (R.fs[r][c] || 10) + 1.5)) + 'px;' + (R.b[r][c] ? 'font-weight:700;' : '') + 'text-align:' + (ck ? 'center' : ({ center: 'center', right: 'right' }[R.al[r][c]] || 'left')) });
+        if (sp) { if (sp[0] > 1) td.rowSpan = sp[0]; if (sp[1] > 1) td.colSpan = sp[1]; }
+        if (ck) {
+          const inp = el('input', { type: 'checkbox', style: 'width:18px;height:18px;margin:0;cursor:' + (ck.can && !pv ? 'pointer' : 'default') });
+          inp.checked = ck.on; inp.disabled = !(ck.can && !pv) && !ck.on;
+          inp.onclick = e => {
+            if (ck.on) { e.preventDefault(); return; }
+            if (pv) { e.preventDefault(); toast('미리보기에서는 누를 수 없어요.'); return; }
+            if (!ck.can) { e.preventDefault(); return; }
+            const lab = (row[0] || '').replace(/\s+/g, ' ').trim(), dt = (row[1] || '').trim();
+            if (!confirm(lab + ' (' + dt + ') 레슨을 받은 것이 맞나요?')) { e.preventDefault(); return; }
+            inp.disabled = true;
+            api('apiConfirmLesson', x.key, R.tab, ck.row).then(() => { toast('확인했어요. 고마워요!'); ck.on = true; ck.can = false; S.myLessons = null; draw(); }).catch(err => { inp.checked = false; inp.disabled = false; fail(err); });
+          };
+          td.appendChild(inp);
+        } else td.textContent = v;
+        tr.appendChild(td);
+      });
+      tb.appendChild(tr);
+    });
+    tbl.appendChild(tb);
+    box.appendChild(el('div', { style: 'overflow-x:auto;-webkit-overflow-scrolling:touch;border-radius:8px' }, tbl));
+    box.appendChild(el('p', { class: 'muted', style: 'font-size:12px;margin:8px 0 0' }, '레슨확인서 시트 모양 그대로예요 (옆으로 밀어서 보기). 수업을 받았으면 "수강생 확인란"을 체크해 주세요. · ' + R.tab.trim() + ' · ' + (R.at || '') + ' 기준'));
+  }
+  draw();
+  return box;
 }
 function confirmLesson(x, b, l, btn) {
   if (!confirm(l.label + ' (' + l.date + ') 레슨을 받은 것이 맞나요?')) return;
@@ -5704,6 +5765,7 @@ const Mock = {
   apiCouponUse(id, act) { return act === 'use' ? { status: '사용함', usedBy: '원장', usedAt: '12/18 14:10' } : act === 'undo' ? { status: '사용가능', usedBy: '', usedAt: '' } : { status: '취소', usedAt: '12/18 14:10' }; },
   apiReportReply(id, reply, st) { return { '상태': st, '답변': reply, '답변자': '원장', '답변일시': '12/18 14:05' }; },
   apiConsultSave(o) { return Object.assign({ row: o.row || 99 }, o.f, { '기타내용': [o.f['기타내용'], o.add ? '12/18 원장: ' + o.add : ''].filter(Boolean).join(' / ') }); },
+  apiStudentLessonSheet(o) { return Mock._lsheet ? Mock._lsheet(o) : { tab: '레슨확인서 1', tabs: ['레슨확인서 1', '레슨확인서 2'], cols: [100, 100, 100, 100, 100, 100, 100, 100, 100, 100], rows: [24, 24, 24], v: [['수강생 정보', '', '', '', '', '', '', '', '', ''], ['이름', '학생A', '과목', '드럼', '', '', '', '', '', ''], ['1회', '12/1', '', '8비트', '', '', '', '', '', '']], bg: [Array(10).fill('#d9ead3'), Array(10).fill('#ffffff'), Array(10).fill('#ffffff')], fc: [Array(10).fill('#000000'), Array(10).fill('#000000'), Array(10).fill('#000000')], b: [Array(10).fill(1), Array(10).fill(0), Array(10).fill(0)], al: [Array(10).fill('center'), Array(10).fill(''), Array(10).fill('')], fs: [Array(10).fill(10), Array(10).fill(10), Array(10).fill(10)], ck: { '2,9': { on: false, can: true, row: 21 } }, merges: [[0, 0, 1, 10], [2, 3, 1, 5]], at: '1/2 10:50' }; },
   apiStudentPreview(name, teacher) { return { guides: Mock._form().guides, kind: 'student', preview: true, today: '2026-12-18', me: { name }, bdayOn: true, birthdays: [], wifi: { name: 'academy-wifi', pw: 'example1234', note: '', on: true }, changeGuide: '당일 레슨 변경·취소는 앱으로 신청할 수 없어요. 담당 선생님께 먼저 연락해 주시고, 학원에도 전화나 카카오톡으로 꼭 알려 주세요.\n앱 신청은 레슨 전날 학원 마감 시간까지 할 수 있어요 (평일 밤 10시, 토요일 오후 3시 / 월요일 레슨은 토요일 오후 3시까지).', changes: [{ id: 'c1', at: '12/17 20:10', student: name, teacher, subject: '드럼', date: '20261222', time: '오후 7시', kind: '날짜·시간 변경', want: '같은 주 수요일 6시 이후', reason: '학교 행사', status: '확정', reply: '수요일 6시로 바꿨어요!', replyBy: teacher + ' 선생님', replyAt: '12/17 21:00' }], lessons: [{ key: name + '/' + teacher, name, teacher, subject: '드럼', status: '수강중', round: '3회', start: '12/1', deadline: '1/10', progress: '3/4', last: '12/15' }], practice: [{ name, teacher, subject: '보컬' }], pay: [{ key: name + '|' + teacher + '|3회|12/1', name, teacher, subject: '드럼', round: '3회', progress: '3/4', deadline: '1/10', rec: null }], payCfg: { self: '1. 데스크 카드 단말기에서 결제 누르기\n2. 금액 입력\n3. 카드 꽂기', bankNote: '입금할 때 보내는 분 이름을 수강생 이름으로 해 주세요.', qr: true },
     myLessons: [{ key: name + '/' + teacher, name, teacher, subject: '드럼', blocks: [{ round: '3회', regDate: '12/1', deadline: '1/10', tab: 's', feedback: '박자 연습 잘 하고 있어요.', lessons: [{ label: '1회', date: '12/8', content: '8비트 복습', confirmed: true }, { label: '2회', date: '12/15', content: '필인 연습', canConfirm: true, row: 23 }, { label: '3회', date: '' }, { label: '4회', date: '' }] }] }],
     reportGuide: '급한 일(수업 직전 취소·지각, 다침, 위험한 고장 등)은 여기 말고 카카오톡이나 전화로 바로 연락 주세요. 여기 남긴 글은 학원에서 확인하는 대로 답해 드려요.', ensembles: [{ id: 'e1', title: '겨울방학 밴드 합주반', intro: '방학 동안 밴드 합주를 배워요. 마지막 주에 작은 공연을 해요.', when: '1/10~2/28 매주 토요일 오후 3시', place: '합주실', fee: '10만원', due: '20261231', status: '모집중', survey: [{ id: 'q1', label: '희망 파트 (1지망)', type: 'one', options: ['보컬', '기타', '베이스', '드럼', '키보드'], required: true }, { id: 'q4', label: '가능한 요일·시간 (여러 개)', type: 'multi', options: ['평일 저녁', '토요일 오후'], required: true }, { id: 'q5', label: '하고 싶은 장르나 곡', type: 'text', options: [], required: false }], mine: null }, { id: 'e2', title: '봄학기 어쿠스틱 앙상블', intro: '통기타·보컬 중심 앙상블이에요.', when: '3월 개강 예정', fee: '10만원', status: '오픈 예정', survey: [], mine: null }], coupons: [{ id: 'c2', code: 'K7P2QX', name: '연습실 무료 이용권', text: '연습실 2시간 무료로 쓰세요.', issued: '20261210', expire: '20261222', status: '사용가능' }, { id: 'c1', code: 'M3T8AB', name: '레슨 1회 추가권', text: '다음 회차 등록 시 레슨 1회 추가', issued: '20261201', expire: '20270130', status: '사용함', usedAt: '12/15 17:20' }], reports: [{ id: 'r1', at: '12/17 18:02', kind: '연습실', place: '3번방', text: '에어컨 리모컨이 없어요', status: '처리완료', reply: '리모컨 가져다 두었어요.', replyAt: '12/17 18:30' }], events: [], holidays: [{ date: '2026-12-25', name: '크리스마스', off: true }], info: { heading: '안내문 (필독 공지)', items: [{ title: '수업 진행', text: '수업은 4회 단위로 진행됩니다.' }], account: [], phone: '010-3143-4878' }, kakao: '', social: [{ key: 'home', label: '홈페이지', url: '', on: true }] }; },
