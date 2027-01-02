@@ -1771,6 +1771,12 @@ function payCard(p) {
     if (pv) { if (act === 'choose') { p.rec = { method: rm, status: rm === 'pss' ? '요청' : '선택', memo }; p.pref = Object.assign({ method }, extra || {}); } else p.rec = act === 'qr' ? { method: 'spay', status: '요청' } : Object.assign({}, p.rec, { status: '확인필요' }); if (act === 'choose') { p.open = false; p.bankForm = false; } toast('미리보기라 학원에 전달되지는 않아요.'); render(); return; }
     api('apiPayChoose', p.key, method || '', act, extra || null).then(r => { p.rec = r; if (act === 'choose') p.pref = r.pref || Object.assign({ method }, extra || {}); if (act === 'choose') { p.open = false; p.bankForm = false; } toast(act === 'choose' ? '기본 등록 방법을 정했어요. 다음 회차부터도 이 방법으로 안내돼요.' : '학원에 알렸어요.'); render(); }).catch(fail);
   };
+  const unreg = +p.unreg || 0, paidNow = p.rec && (p.rec.status === '확인' || p.rec.status === '확인필요');
+  const unBox = unreg >= 1 && !paidNow ? el('div', { style: 'border-radius:10px;padding:9px 12px;margin:8px 0 2px;font-size:13.5px;line-height:1.6;' + (unreg >= 2 ? 'background:#fde4e4;border:1px solid #e9a9a9;color:#8a1f1f' : 'background:#fff0dc;border:1px solid #f0c48a;color:#7a4a05') },
+    unreg >= 2
+      ? [el('b', { style: 'font-size:14.5px' }, '⛔ 미납 2회 진행 · 다음 레슨부터 정지'), el('div', {}, '수강료가 확인되지 않은 상태로 레슨이 2회 진행되었어요. 학원 규정에 따라 ', el('b', {}, '납부가 확인될 때까지 다음 레슨부터 자동 정지'), '돼요.'), el('div', {}, '납부가 확인되면 바로 다시 진행해 드려요. 사정이 있으시면 학원 카카오톡으로 먼저 말씀해 주세요.')]
+      : [el('b', { style: 'font-size:14.5px' }, '⚠️ 미납 1회 진행'), el('div', {}, '새 회차 수강료가 아직 확인되지 않은 상태로 레슨 1회가 진행되었어요. ', el('b', {}, '다음 레슨 전까지 납부 부탁드려요.')), el('div', { style: 'font-size:12.5px' }, '※ 미납 상태로 레슨이 2회 진행되면, 납부가 확인될 때까지 다음 레슨부터 자동 정지돼요. 이미 납부하셨다면 "결제했어요"를 눌러 주세요.')]) : null;
+  if (unBox) { box.style.borderColor = unreg >= 2 ? '#e9a9a9' : '#f0c48a'; p.open = p.open !== false ? true : p.open; }
   if (p.rec && !p.choosing && !p.open) {
     const r0 = p.rec, st = r0.status === '확인' ? '✓ 납부 확인됨' : r0.status === '확인필요' ? '학원 확인 중' : r0.status === '요청' ? '학원에 요청함' : r0.status === '보냄' ? '학원이 보냄' : '선택함';
     const isDef = p.pref && (PAY_PM[p.pref.method] || p.pref.method) === r0.method || (p.pref && p.pref.method === 'card' && /^card/.test(r0.method));
@@ -1782,13 +1788,15 @@ function payCard(p) {
       isDef ? el('span', { style: 'font-size:11.5px;font-weight:700;background:#c9a227;color:#fff;border-radius:999px;padding:1px 8px' }, '⭐ 기본') : null,
       el('span', { class: PAY_ST_CLS[r0.status] || 'st' }, st),
       el('span', { style: 'margin-left:auto;font-size:12.5px;color:#7a5a10;font-weight:600' }, '펼치기 ▾')));
-    if (r0.status !== '확인' && r0.status !== '확인필요') box.appendChild(el('div', { class: 'muted', style: 'font-size:12px;margin-top:3px' }, (left > 0 ? '남은 레슨 ' + left + '회' : '이번 회차 레슨 끝') + (p.deadline ? ' · 마감일 ' + p.deadline : '') + ' · 눌러서 안내 보기'));
+    if (unBox) box.appendChild(el('div', { style: 'font-size:12.5px;font-weight:700;margin-top:3px;color:' + (unreg >= 2 ? '#8a1f1f' : '#7a4a05') }, unreg >= 2 ? '⛔ 미납 2회 · 납부 확인 전까지 다음 레슨부터 정지' : '⚠️ 미납 1회 · 다음 레슨 전까지 납부 부탁드려요'));
+    else if (r0.status !== '확인' && r0.status !== '확인필요') box.appendChild(el('div', { class: 'muted', style: 'font-size:12px;margin-top:3px' }, (left > 0 ? '남은 레슨 ' + left + '회' : '이번 회차 레슨 끝') + (p.deadline ? ' · 마감일 ' + p.deadline : '') + ' · 눌러서 안내 보기'));
     return box;
   }
-  box.appendChild(el('div', { style: 'display:flex;align-items:center' }, el('span', { style: 'font-weight:700;font-size:15.5px;color:#7a5a10' }, '🔔 다음 회차 등록 안내'),
+  box.appendChild(el('div', { style: 'display:flex;align-items:center' }, el('span', { style: 'font-weight:700;font-size:15.5px;color:' + (unBox ? (unreg >= 2 ? '#8a1f1f' : '#7a4a05') : '#7a5a10') }, unBox ? '🔔 수강료 납부 안내' : '🔔 다음 회차 등록 안내'),
     p.rec && !p.choosing ? el('button', { class: 'btn ghost', style: 'margin-left:auto;font-size:12.5px;padding:3px 10px', onclick: () => { p.open = false; render(); } }, '접기 ▴') : null));
-  box.appendChild(el('div', { style: 'font-size:13.5px;margin:6px 0 0;line-height:1.6' }, left > 0 ? '이번 회차 레슨이 ' + left + '회 남았어요. 다음 회차 수강료는 남은 레슨 전까지 준비해 주세요.' : '이번 회차 레슨이 모두 끝났어요. 다음 레슨 전에 납부 부탁드려요.',
-    p.deadline ? el('div', { class: 'muted', style: 'font-size:12.5px' }, '이번 회차 마감일 ' + p.deadline) : null));
+  box.appendChild(el('div', { style: 'font-size:13.5px;margin:6px 0 0;line-height:1.6' }, unBox ? '결제 방법 안내는 아래를 확인해 주세요.' : left > 0 ? '이번 회차 레슨이 ' + left + '회 남았어요. 다음 회차 수강료는 남은 레슨 전까지 준비해 주세요.' : '이번 회차 레슨이 모두 끝났어요. 다음 레슨 전에 납부 부탁드려요.',
+    !unBox && p.deadline ? el('div', { class: 'muted', style: 'font-size:12.5px' }, '이번 회차 마감일 ' + p.deadline) : null));
+  if (unBox) box.appendChild(unBox);
   const rec = p.rec;
   if (!rec || p.choosing) {
     box.appendChild(el('div', { style: 'font-weight:600;font-size:13.5px;margin:10px 0 2px' }, '기본 등록 방법을 골라 주세요 👇'));
