@@ -2666,7 +2666,7 @@ function lessonRecordPanel(x) {
   const blockView = (b, first) => {
     const done = b.lessons.filter(l => l.date && l.label !== '추가').length;
     const box = el('div', { style: first ? '' : 'margin-top:16px;padding-top:14px;border-top:1px dashed var(--line)' },
-      el('div', { style: 'display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:6px' },
+      el('div', { style: 'display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:6px;background:#fde4e4;border:1px solid #f6c9c9;border-radius:8px;padding:7px 10px' },
         el('b', null, (b.round || '회차') + ' · ' + done + '/4회 진행'),
         b.regDate ? el('span', { class: 'muted' }, '등록일 ' + b.regDate) : el('span', { class: 'st no' }, '등록 전'),
         b.deadline ? el('span', { class: 'muted' }, '마감일 ' + b.deadline) : null),
