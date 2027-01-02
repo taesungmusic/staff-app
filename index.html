@@ -2207,13 +2207,13 @@ function viewStudentPreview() {
   } else {
     const d = S.spv.data;
     if (d.practice === undefined && !d._pracAsk) { d._pracAsk = 1; const sel = S.spv.sel; api('apiPracticeStudent', sel.name, sel.teacher).then(() => { d.practice = [{ name: sel.name, teacher: sel.teacher }]; render(); }).catch(() => { d.practice = []; }); }
-    const tabs = [['mylesson', '레슨확인서'], ['sroom', '연습실 예약']].concat((d.practice || []).length ? [['practice', '연습 기록']] : [], [['change', '레슨 변경'], ['schedule', '일정'], ['notice', '안내문'], ['ensemble', '앙상블'], ['coupon', '쿠폰함'], ['report', '학원에 알리기']]);
+    const tabs = [['mylesson', '레슨확인서'], ['sroom', '연습실 예약']].concat((d.practice || []).length ? [['practice', '연습 기록']] : [], [['change', '레슨 변경'], ['schedule', '일정'], ['notice', '안내문'], ['guide', '이용 안내'], ['ensemble', '앙상블'], ['coupon', '쿠폰함'], ['report', '학원에 알리기']]);
     bar.appendChild(el('div', { style: 'display:flex;gap:6px;flex-wrap:wrap' }, tabs.map(([k, l]) => el('button', {
       style: 'border:0;border-radius:8px;padding:6px 10px;cursor:pointer;font-weight:600;' + (S.spv.tab === k ? 'background:#3a3935;color:#fff' : 'background:transparent;color:#ccc'),
       onclick: () => { S.spv.tab = k; S.pracMy = null; render(); } }, l))));
     const keep = { data: S.data, my: S.myLessons, pv: S.previewStu };
     S.data = d; S.myLessons = d.myLessons || []; S.previewStu = true;
-    try { body.appendChild(S.spv.tab === 'practice' ? studentPractice() : S.spv.tab === 'sroom' ? studentRoom() : S.spv.tab === 'change' ? studentChange() : S.spv.tab === 'schedule' ? studentSchedule() : S.spv.tab === 'notice' ? studentNotice() : S.spv.tab === 'report' ? studentReport() : S.spv.tab === 'coupon' ? studentCoupons() : S.spv.tab === 'ensemble' ? studentEnsemble() : studentLessons()); if (S.spv.tab !== 'report' && S.spv.tab !== 'change' && S.spv.tab !== 'sroom') body.appendChild(studentContact()); }
+    try { body.appendChild(S.spv.tab === 'practice' ? studentPractice() : S.spv.tab === 'sroom' ? studentRoom() : S.spv.tab === 'change' ? studentChange() : S.spv.tab === 'schedule' ? studentSchedule() : S.spv.tab === 'notice' ? studentNotice() : S.spv.tab === 'guide' ? studentGuide() : S.spv.tab === 'report' ? studentReport() : S.spv.tab === 'coupon' ? studentCoupons() : S.spv.tab === 'ensemble' ? studentEnsemble() : studentLessons()); if (S.spv.tab !== 'report' && S.spv.tab !== 'change' && S.spv.tab !== 'sroom') body.appendChild(studentContact()); }
     finally { S.data = keep.data; S.myLessons = keep.my; S.previewStu = keep.pv; }
   }
   if (narrow() && (S.spv.sel || S.spv.tab === 'apply')) return el('div', null, el('button', { class: 'btn ghost', style: 'margin-bottom:10px', onclick: () => { S.spv.sel = null; S.spv.data = null; if (S.spv.tab === 'apply') S.spv.tab = 'mylesson'; render(); toTop(); } }, '← 학생 고르기'), right);
@@ -2465,18 +2465,41 @@ function viewStudentEdit() {
     const rows = (cfg.social || []).map(l => ({ l, url: el('input', { type: 'text', value: l.url || '', placeholder: '비우면 "준비 중"으로 보여요 (https://...)', style: 'width:100%' }), on: el('input', { type: 'checkbox', checked: l.on !== false }) }));
     const table = el('table', null, el('thead', null, el('tr', null, el('th', { style: 'white-space:nowrap' }, '보이기'), el('th', null, '채널'), el('th', null, '주소'))),
       el('tbody', null, rows.map(r => el('tr', null, el('td', null, r.on), el('td', { style: 'white-space:nowrap' }, r.l.label), el('td', { style: 'width:100%' }, r.url)))));
+    const gds = (cfg.guides || []).map(g => Object.assign({}, g));
+    const gdBox = el('div');
+    const gdDraw = () => {
+      gdBox.textContent = '';
+      if (!gds.length) gdBox.appendChild(el('div', { class: 'muted' }, '안내가 없어요. 아래 "+ 안내 추가"를 눌러 주세요.'));
+      gds.forEach((g, i) => {
+        const on = el('input', { type: 'checkbox', checked: g.on !== false, onchange: e => { g.on = e.target.checked; } });
+        const grp = el('input', { type: 'text', value: g.group || '', placeholder: '묶음 (예: 악기·장비)', style: 'width:140px', oninput: e => { g.group = e.target.value; } });
+        const tit = el('input', { type: 'text', value: g.title || '', placeholder: '제목 (예: 드럼방 사용법)', style: 'flex:1;min-width:160px', oninput: e => { g.title = e.target.value; } });
+        const body = el('textarea', { rows: 3, style: 'width:100%;margin-top:6px', placeholder: '내용 (비워 두면 수강생 화면에 "준비 중"으로 보여요)', oninput: e => { g.body = e.target.value; } }, g.body || '');
+        const link = el('input', { type: 'text', value: g.link || '', placeholder: '영상·사진 주소 (선택, https://...)', style: 'width:100%;margin-top:6px', oninput: e => { g.link = e.target.value; } });
+        gdBox.appendChild(el('div', { style: 'border:1px solid var(--line);border-radius:10px;padding:10px;margin-bottom:8px' },
+          el('div', { style: 'display:flex;gap:6px;align-items:center;flex-wrap:wrap' }, el('label', { style: 'display:flex;gap:4px;align-items:center;margin:0' }, on, '보이기'), grp, tit,
+            el('button', { class: 'btn ghost', disabled: i === 0 ? true : null, onclick: () => { [gds[i - 1], gds[i]] = [gds[i], gds[i - 1]]; gdDraw(); } }, '↑'),
+            el('button', { class: 'btn ghost', disabled: i === gds.length - 1 ? true : null, onclick: () => { [gds[i + 1], gds[i]] = [gds[i], gds[i + 1]]; gdDraw(); } }, '↓'),
+            el('button', { class: 'btn ghost danger', onclick: () => { if (confirm('"' + (g.title || '') + '" 안내를 뺄까요?')) { gds.splice(i, 1); gdDraw(); } } }, '빼기')),
+          body, link,
+          el('div', { class: 'muted', style: 'font-size:12px;margin-top:4px' }, (String(g.body || '').trim() || g.link) ? '✅ 수강생에게 내용이 보여요' : '⏳ 지금은 "준비 중"으로 보여요')));
+      });
+    };
+    gdDraw();
+    const gdAdd = el('button', { class: 'btn', onclick: () => { const last = gds[gds.length - 1]; gds.push({ id: '', group: last ? last.group : '', title: '', body: '', link: '', on: true }); gdDraw(); } }, '+ 안내 추가');
     const guide = el('textarea', { rows: 3, style: 'width:100%' }, cfg.reportGuide || '');
     const cguide = el('textarea', { rows: 4, style: 'width:100%' }, cfg.changeGuide || '');
     const wf = cfg.wifi || {};
     const wName = el('input', { type: 'text', value: wf.name || '', placeholder: '와이파이 이름', style: 'width:100%' }), wPw = el('input', { type: 'text', value: wf.pw || '', placeholder: '비밀번호', style: 'width:100%' }), wNote = el('input', { type: 'text', value: wf.note || '', placeholder: '안내 (선택, 예: 2층은 tsmusic_5G가 더 빨라요)', style: 'width:100%' }), wOn = el('input', { type: 'checkbox', checked: wf.on !== false });
     const save = el('button', { class: 'btn pri', onclick: () => {
       save.disabled = true;
-      const c = Object.assign({}, cfg, { reportGuide: guide.value.trim(), changeGuide: cguide.value.trim(), wifi: { name: wName.value, pw: wPw.value, note: wNote.value, on: wOn.checked }, kakao: kakao.value.trim(), social: rows.map(r => ({ key: r.l.key, label: r.l.label, url: r.url.value.trim(), on: r.on.checked })) });
+      const c = Object.assign({}, cfg, { guides: gds.filter(g => String(g.title || '').trim()), reportGuide: guide.value.trim(), changeGuide: cguide.value.trim(), wifi: { name: wName.value, pw: wPw.value, note: wNote.value, on: wOn.checked }, kakao: kakao.value.trim(), social: rows.map(r => ({ key: r.l.key, label: r.l.label, url: r.url.value.trim(), on: r.on.checked })) });
       api('apiSaveFormConfig', c).then(() => toast('저장했어요. 수강생 화면에 바로 반영돼요.')).catch(fail).finally(() => { save.disabled = false; });
     } }, '저장');
     p.appendChild(el('div', { class: 'panel' },
       el('div', { class: 'toolbar' }, el('h2', { style: 'margin:0' }, '수강생 화면 편집'), el('div', { class: 'sp' }), save),
       el('p', { class: 'muted' }, '수강생이 로그인하면 보는 화면 아래쪽 "학원 문의" 칸이에요. 전화번호는 레슨확인서 원본에 적힌 번호가 나와요.'),
+      el('div', { class: 'exsec' }, el('h3', null, '📘 이용 안내 (드럼방·미디 컴퓨터 사용법 등)'), el('div', { class: 'muted', style: 'font-size:12.5px;margin-bottom:8px' }, '수강생 앱 "이용 안내" 메뉴에 이 순서대로 보여요. 내용을 비워 두면 "준비 중"으로 보이고, 내용을 적고 저장하면 바로 보여요. 유튜브나 구글 드라이브 영상 주소를 넣으면 "영상·사진 보기" 버튼이 생겨요.'), gdBox, gdAdd),
       el('div', { class: 'exsec' }, el('h3', null, '카카오톡 문의 버튼 주소'), kakao),
       el('div', { class: 'exsec' }, el('h3', null, '"학원에 알리기" 맨 위 안내 문구'), el('div', { class: 'muted', style: 'font-size:12.5px;margin-bottom:6px' }, '급한 일은 카톡·전화로 연락하라는 안내예요. 아래에 카카오톡·전화 버튼이 같이 나와요.'), guide),
       el('div', { class: 'exsec' }, el('h3', null, '학원 와이파이'), el('div', { class: 'muted', style: 'font-size:12.5px;margin-bottom:6px' }, '수강생 화면 아래에 이름·비밀번호와 복사 버튼이 나와요. 로그인한 수강생만 볼 수 있어요.'),
@@ -2588,7 +2611,7 @@ function renderStudent() {
   if (S.data.practice === undefined && !S.pracAsk) { S.pracAsk = 1; api('apiPracticeMy').then(r => { S.data.practice = (r || []).map(x => ({ name: x.name, teacher: x.teacher, subject: x.subject })); S.pracMy = r; render(); }).catch(() => { S.data.practice = []; }); }
   $('rolebar').style.display = 'none';
   const bs = document.querySelector('header .brand span'); if (bs) bs.textContent = '태성실용음악학원';
-  const tabs = [['mylesson', '레슨확인서'], ['sroom', '연습실 예약']].concat((S.data.practice || []).length ? [['practice', '연습 기록']] : [], [['change', '레슨 변경'], ['schedule', '일정'], ['notice', '안내문'], ['ensemble', '앙상블'], ['coupon', '쿠폰함'], ['report', '학원에 알리기']]);
+  const tabs = [['mylesson', '레슨확인서'], ['sroom', '연습실 예약']].concat((S.data.practice || []).length ? [['practice', '연습 기록']] : [], [['change', '레슨 변경'], ['schedule', '일정'], ['notice', '안내문'], ['guide', '이용 안내'], ['ensemble', '앙상블'], ['coupon', '쿠폰함'], ['report', '학원에 알리기']]);
   if (!tabs.some(t => t[0] === S.view)) S.view = 'mylesson';
   if ((S.data.practice || []).length) talkSummary();
   const nav = $('nav'); nav.textContent = '';
@@ -2599,7 +2622,7 @@ function renderStudent() {
     PREVIEW ? null : el('button', { class: 'out', onclick: () => { if (confirm('로그아웃할까요?')) { signOut(); S.data = null; showLogin(); } } }, '로그아웃')));
   const m = $('main'); m.textContent = '';
   const tn = trNote(); if (tn) m.appendChild(tn);
-  m.appendChild(S.view === 'practice' ? studentPractice() : S.view === 'sroom' ? studentRoom() : S.view === 'change' ? studentChange() : S.view === 'schedule' ? studentSchedule() : S.view === 'notice' ? studentNotice() : S.view === 'report' ? studentReport() : S.view === 'coupon' ? studentCoupons() : S.view === 'ensemble' ? studentEnsemble() : studentLessons());
+  m.appendChild(S.view === 'practice' ? studentPractice() : S.view === 'sroom' ? studentRoom() : S.view === 'change' ? studentChange() : S.view === 'schedule' ? studentSchedule() : S.view === 'notice' ? studentNotice() : S.view === 'guide' ? studentGuide() : S.view === 'report' ? studentReport() : S.view === 'coupon' ? studentCoupons() : S.view === 'ensemble' ? studentEnsemble() : studentLessons());
   if (S.view !== 'report' && S.view !== 'change' && S.view !== 'sroom' && S.view !== 'practice') m.appendChild(studentContact());
 }
 function studentLessons() {
@@ -2673,6 +2696,34 @@ function confirmLesson(x, b, l, btn) {
   btn.disabled = true; btn.textContent = '저장 중…';
   api('apiConfirmLesson', x.key, b.tab, l.row).then(() => { l.confirmed = true; render(); toast('확인했어요'); })
     .catch(e => { btn.disabled = false; btn.textContent = '확인'; fail(e); });
+}
+/** 이용 안내: 드럼방·미디 컴퓨터 사용법 등. 내용이 없으면 '준비 중' */
+function studentGuide() {
+  const list = (S.data.guides || []).filter(g => g.on !== false);
+  const p = el('div', { class: 'panel' }, el('h2', null, '이용 안내'),
+    el('div', { class: 'muted', style: 'font-size:13px;margin-bottom:10px' }, '처음 오셨거나 사용법이 궁금할 때 눌러 보세요.'));
+  if (!list.length) { p.appendChild(el('div', { class: 'empty' }, '아직 안내가 없어요.')); return p; }
+  S.guideOpen = S.guideOpen || {};
+  const groups = [];
+  list.forEach(g => { const k = g.group || '기타'; let G = groups.find(x => x.k === k); if (!G) groups.push(G = { k, items: [] }); G.items.push(g); });
+  groups.forEach(G => {
+    p.appendChild(el('div', { style: 'font-weight:700;font-size:13px;color:var(--sub);margin:14px 0 6px' }, G.k));
+    G.items.forEach(g => {
+      const ready = !!(String(g.body || '').trim() || g.link);
+      const open = !!S.guideOpen[g.id];
+      const head = el('div', { style: 'display:flex;align-items:center;gap:8px;padding:11px 12px;cursor:pointer', onclick: () => { S.guideOpen[g.id] = !open; render(); } },
+        el('span', { style: 'flex:1;font-weight:600' }, g.title),
+        ready ? null : el('span', { class: 'st', style: 'background:#f1efe8;color:#8a8578' }, '준비 중'),
+        el('span', { class: 'muted' }, open ? '▲' : '▼'));
+      const box = el('div', { style: 'border:1px solid var(--line);border-radius:10px;margin-bottom:6px;background:#fff' }, head);
+      if (open) box.appendChild(el('div', { style: 'padding:0 12px 12px;font-size:14px;line-height:1.6' },
+        ready ? [String(g.body || '').trim() ? el('div', { style: 'white-space:pre-wrap' }, g.body) : null,
+          safeLink(g.link) ? el('a', { class: 'btn', href: g.link, target: '_blank', rel: 'noopener', style: 'margin-top:8px' }, '▶ 영상·사진 보기') : null]
+          : el('div', { class: 'muted' }, '안내를 준비하고 있어요. 궁금한 점은 데스크나 선생님께 물어봐 주세요.')));
+      p.appendChild(box);
+    });
+  });
+  return p;
 }
 function studentNotice() {
   const info = S.data.info;
@@ -5470,7 +5521,7 @@ const Mock = {
   apiChatSince(v) { return { ver: 'v1', same: true }; },
   apiApproveApply() { return true; }, apiRejectApply() { return true; },
   apiFormConfig() { return Mock._form(); },
-  _form() { return { ref: { on: true, required: true, label: '학원을 어떻게 알게 되셨나요?', options: ['인스타그램', '네이버 검색', '블로그', '유튜브', '당근', '홈페이지', '지인 소개', '지나가다 간판 보고', '기타'] }, refLabel: '학원을 어떻게 알게 되셨나요?', refPaths: ['인스타그램', '네이버 검색', '블로그', '유튜브', '당근', '홈페이지', '지인 소개', '지나가다 간판 보고', '기타'], intro: '학원 수강생·학부모님만 신청할 수 있어요.', noticeCheck: '안내문을 모두 읽고 이해했어요.', privacyCheck: '수강 관리를 위해 위 정보를 사용하는 것을 확인했어요.', privacy: '· 받는 정보: 이름, 연락처', footer: '만 14세 미만은 보호자 연락처를 꼭 적어 주세요.', kakao: '', wifi: { name: 'academy-wifi', pw: 'example1234', note: '', on: true },
+  _form() { return { guides: [{ id: 'g1', group: '처음 오셨나요?', title: '학원 이용 순서 (처음 등록한 분)', body: '', link: '', on: true }, { id: 'g2', group: '악기·장비', title: '드럼방 사용법', body: '1. 불 켜기\n2. 스틱은 본인 것', link: '', on: true }, { id: 'g3', group: '컴퓨터', title: '미디 컴퓨터 켜고 끄기', body: '', link: '', on: true }], ref: { on: true, required: true, label: '학원을 어떻게 알게 되셨나요?', options: ['인스타그램', '네이버 검색', '블로그', '유튜브', '당근', '홈페이지', '지인 소개', '지나가다 간판 보고', '기타'] }, refLabel: '학원을 어떻게 알게 되셨나요?', refPaths: ['인스타그램', '네이버 검색', '블로그', '유튜브', '당근', '홈페이지', '지인 소개', '지나가다 간판 보고', '기타'], intro: '학원 수강생·학부모님만 신청할 수 있어요.', noticeCheck: '안내문을 모두 읽고 이해했어요.', privacyCheck: '수강 관리를 위해 위 정보를 사용하는 것을 확인했어요.', privacy: '· 받는 정보: 이름, 연락처', footer: '만 14세 미만은 보호자 연락처를 꼭 적어 주세요.', kakao: '', wifi: { name: 'academy-wifi', pw: 'example1234', note: '', on: true },
     fields: [{ key: '이름', label: '이름', placeholder: '이름', fixed: true, on: true, required: true }, { key: '연락처', label: '연락처', placeholder: '010-0000-0000', fixed: true, on: true, required: true }, { key: '자녀이름', label: '자녀(수강생) 이름', fixed: true, on: true, required: true },
       { key: '과목', label: '과목', type: 'select', options: ['보컬', '피아노', '드럼'], placeholder: '과목 고르기', on: true }, { key: '클래스', label: '취미/전문/입시', type: 'select', options: ['취미', '전문', '입시', '그룹'], on: true },
       { key: '출생연도', label: '출생연도 (4자리)', on: true }, { key: '성별', label: '성별', type: 'select', options: ['남', '여'], fixedOptions: true, on: true }, { key: '보호자관계', label: '보호자 관계', type: 'select', options: ['보호자 연락처', '성인'], fixedOptions: true, on: true },
@@ -5635,7 +5686,7 @@ const Mock = {
   apiCouponUse(id, act) { return act === 'use' ? { status: '사용함', usedBy: '원장', usedAt: '12/18 14:10' } : act === 'undo' ? { status: '사용가능', usedBy: '', usedAt: '' } : { status: '취소', usedAt: '12/18 14:10' }; },
   apiReportReply(id, reply, st) { return { '상태': st, '답변': reply, '답변자': '원장', '답변일시': '12/18 14:05' }; },
   apiConsultSave(o) { return Object.assign({ row: o.row || 99 }, o.f, { '기타내용': [o.f['기타내용'], o.add ? '12/18 원장: ' + o.add : ''].filter(Boolean).join(' / ') }); },
-  apiStudentPreview(name, teacher) { return { kind: 'student', preview: true, today: '2026-12-18', me: { name }, bdayOn: true, birthdays: [], wifi: { name: 'academy-wifi', pw: 'example1234', note: '', on: true }, changeGuide: '당일 레슨 변경·취소는 앱으로 신청할 수 없어요. 담당 선생님께 먼저 연락해 주시고, 학원에도 전화나 카카오톡으로 꼭 알려 주세요.\n앱 신청은 레슨 전날 학원 마감 시간까지 할 수 있어요 (평일 밤 10시, 토요일 오후 3시 / 월요일 레슨은 토요일 오후 3시까지).', changes: [{ id: 'c1', at: '12/17 20:10', student: name, teacher, subject: '드럼', date: '20261222', time: '오후 7시', kind: '날짜·시간 변경', want: '같은 주 수요일 6시 이후', reason: '학교 행사', status: '확정', reply: '수요일 6시로 바꿨어요!', replyBy: teacher + ' 선생님', replyAt: '12/17 21:00' }], lessons: [{ key: name + '/' + teacher, name, teacher, subject: '드럼', status: '수강중', round: '3회', start: '12/1', deadline: '1/10', progress: '3/4', last: '12/15' }], practice: [{ name, teacher, subject: '보컬' }], pay: [{ key: name + '|' + teacher + '|3회|12/1', name, teacher, subject: '드럼', round: '3회', progress: '3/4', deadline: '1/10', rec: null }], payCfg: { self: '1. 데스크 카드 단말기에서 결제 누르기\n2. 금액 입력\n3. 카드 꽂기', bankNote: '입금할 때 보내는 분 이름을 수강생 이름으로 해 주세요.', qr: true },
+  apiStudentPreview(name, teacher) { return { guides: Mock._form().guides, kind: 'student', preview: true, today: '2026-12-18', me: { name }, bdayOn: true, birthdays: [], wifi: { name: 'academy-wifi', pw: 'example1234', note: '', on: true }, changeGuide: '당일 레슨 변경·취소는 앱으로 신청할 수 없어요. 담당 선생님께 먼저 연락해 주시고, 학원에도 전화나 카카오톡으로 꼭 알려 주세요.\n앱 신청은 레슨 전날 학원 마감 시간까지 할 수 있어요 (평일 밤 10시, 토요일 오후 3시 / 월요일 레슨은 토요일 오후 3시까지).', changes: [{ id: 'c1', at: '12/17 20:10', student: name, teacher, subject: '드럼', date: '20261222', time: '오후 7시', kind: '날짜·시간 변경', want: '같은 주 수요일 6시 이후', reason: '학교 행사', status: '확정', reply: '수요일 6시로 바꿨어요!', replyBy: teacher + ' 선생님', replyAt: '12/17 21:00' }], lessons: [{ key: name + '/' + teacher, name, teacher, subject: '드럼', status: '수강중', round: '3회', start: '12/1', deadline: '1/10', progress: '3/4', last: '12/15' }], practice: [{ name, teacher, subject: '보컬' }], pay: [{ key: name + '|' + teacher + '|3회|12/1', name, teacher, subject: '드럼', round: '3회', progress: '3/4', deadline: '1/10', rec: null }], payCfg: { self: '1. 데스크 카드 단말기에서 결제 누르기\n2. 금액 입력\n3. 카드 꽂기', bankNote: '입금할 때 보내는 분 이름을 수강생 이름으로 해 주세요.', qr: true },
     myLessons: [{ key: name + '/' + teacher, name, teacher, subject: '드럼', blocks: [{ round: '3회', regDate: '12/1', deadline: '1/10', tab: 's', feedback: '박자 연습 잘 하고 있어요.', lessons: [{ label: '1회', date: '12/8', content: '8비트 복습', confirmed: true }, { label: '2회', date: '12/15', content: '필인 연습', canConfirm: true, row: 23 }, { label: '3회', date: '' }, { label: '4회', date: '' }] }] }],
     reportGuide: '급한 일(수업 직전 취소·지각, 다침, 위험한 고장 등)은 여기 말고 카카오톡이나 전화로 바로 연락 주세요. 여기 남긴 글은 학원에서 확인하는 대로 답해 드려요.', ensembles: [{ id: 'e1', title: '겨울방학 밴드 합주반', intro: '방학 동안 밴드 합주를 배워요. 마지막 주에 작은 공연을 해요.', when: '1/10~2/28 매주 토요일 오후 3시', place: '합주실', fee: '10만원', due: '20261231', status: '모집중', survey: [{ id: 'q1', label: '희망 파트 (1지망)', type: 'one', options: ['보컬', '기타', '베이스', '드럼', '키보드'], required: true }, { id: 'q4', label: '가능한 요일·시간 (여러 개)', type: 'multi', options: ['평일 저녁', '토요일 오후'], required: true }, { id: 'q5', label: '하고 싶은 장르나 곡', type: 'text', options: [], required: false }], mine: null }, { id: 'e2', title: '봄학기 어쿠스틱 앙상블', intro: '통기타·보컬 중심 앙상블이에요.', when: '3월 개강 예정', fee: '10만원', status: '오픈 예정', survey: [], mine: null }], coupons: [{ id: 'c2', code: 'K7P2QX', name: '연습실 무료 이용권', text: '연습실 2시간 무료로 쓰세요.', issued: '20261210', expire: '20261222', status: '사용가능' }, { id: 'c1', code: 'M3T8AB', name: '레슨 1회 추가권', text: '다음 회차 등록 시 레슨 1회 추가', issued: '20261201', expire: '20270130', status: '사용함', usedAt: '12/15 17:20' }], reports: [{ id: 'r1', at: '12/17 18:02', kind: '연습실', place: '3번방', text: '에어컨 리모컨이 없어요', status: '처리완료', reply: '리모컨 가져다 두었어요.', replyAt: '12/17 18:30' }], events: [], holidays: [{ date: '2026-12-25', name: '크리스마스', off: true }], info: { heading: '안내문 (필독 공지)', items: [{ title: '수업 진행', text: '수업은 4회 단위로 진행됩니다.' }], account: [], phone: '010-3143-4878' }, kakao: '', social: [{ key: 'home', label: '홈페이지', url: '', on: true }] }; },
   apiTeacherDocs(name, month) { const row = (t, c) => ({ time: t, cells: c }); const days = ['월요일', '화요일', '수요일', '목요일', '금요일', '토요일'];
@@ -5824,15 +5875,15 @@ function photoEditor(key, name) {
 const LANGS = [['ko', '한국어'], ['en', 'English'], ['zh-CN', '中文'], ['ja', '日本語']];
 let LANG = (() => { try { const v = localStorage.getItem('ts_lang'); return LANGS.some(l => l[0] === v) ? v : 'ko'; } catch (e) { return 'ko'; } })();
 const LDICT = {
-  en: { '내 레슨': 'My Lessons', '레슨확인서': 'Lesson Record', '연습실 예약': 'Room Booking', '레슨 변경': 'Reschedule', '연습실': 'Practice Rooms', '일정': 'Calendar', '안내문': 'Notices', '앙상블': 'Ensemble', '쿠폰함': 'Coupons', '학원에 알리기': 'Contact Us', '로그아웃': 'Log out', '🔔 알림': '🔔 Alerts', '🔕 알림': '🔕 Alerts',
+  en: { '내 레슨': 'My Lessons', '레슨확인서': 'Lesson Record', '연습실 예약': 'Room Booking', '레슨 변경': 'Reschedule', '연습실': 'Practice Rooms', '일정': 'Calendar', '안내문': 'Notices', '이용 안내': 'How-to', '앙상블': 'Ensemble', '쿠폰함': 'Coupons', '학원에 알리기': 'Contact Us', '로그아웃': 'Log out', '🔔 알림': '🔔 Alerts', '🔕 알림': '🔕 Alerts',
     '남은 레슨': 'Lessons left', '이번 회차 진행': 'This round', '등록일': 'Start date', '마감일': 'Deadline', '최근 레슨': 'Last lesson', '학원 문의': 'Contact the academy', '학원 와이파이': 'Academy Wi‑Fi', '이름': 'Name', '비밀번호': 'Password', '복사': 'Copy',
     '신청하기': 'Submit', '예약하기': 'Book', '보내기': 'Send', '확인': 'Confirm', '닫기': 'Close', '저장': 'Save', '새로고침': 'Refresh', '카카오톡': 'KakaoTalk', '카카오톡으로 문의': 'Ask on KakaoTalk', '사용 중': 'In use', '내 예약': 'My booking', '예약 가능': 'Available', '내 레슨 기록': 'My lesson record',
     '태성실용음악학원': 'Taesung Music Academy', '태성 앱': 'Taesung App', '구글 계정으로 로그인해 주세요. 처음 오신 수강생·학부모님은 로그인한 뒤 가입 신청을 하시면 돼요.': 'Please sign in with your Google account. New students and parents can apply after signing in.' },
-  'zh-CN': { '내 레슨': '我的课程', '레슨확인서': '课程确认单', '연습실 예약': '练习室预约', '레슨 변경': '课程调整', '연습실': '练习室', '일정': '日程', '안내문': '通知', '앙상블': '合奏', '쿠폰함': '优惠券', '학원에 알리기': '联系学院', '로그아웃': '退出登录', '🔔 알림': '🔔 通知', '🔕 알림': '🔕 通知',
+  'zh-CN': { '내 레슨': '我的课程', '레슨확인서': '课程确认单', '연습실 예약': '练习室预约', '레슨 변경': '课程调整', '연습실': '练习室', '일정': '日程', '안내문': '通知', '이용 안내': '使用指南', '앙상블': '合奏', '쿠폰함': '优惠券', '학원에 알리기': '联系学院', '로그아웃': '退出登录', '🔔 알림': '🔔 通知', '🔕 알림': '🔕 通知',
     '남은 레슨': '剩余课程', '이번 회차 진행': '本期进度', '등록일': '报名日', '마감일': '截止日', '최근 레슨': '最近上课', '학원 문의': '联系学院', '학원 와이파이': '学院 Wi‑Fi', '이름': '名称', '비밀번호': '密码', '복사': '复制',
     '신청하기': '提交', '예약하기': '预约', '보내기': '发送', '확인': '确认', '닫기': '关闭', '저장': '保存', '새로고침': '刷新', '카카오톡': 'KakaoTalk', '카카오톡으로 문의': '通过 KakaoTalk 咨询', '사용 중': '使用中', '내 예약': '我的预约', '예약 가능': '可预约',
     '태성실용음악학원': '泰成实用音乐学院', '태성 앱': '泰成 App', '구글 계정으로 로그인해 주세요. 처음 오신 수강생·학부모님은 로그인한 뒤 가입 신청을 하시면 돼요.': '请使用 Google 账号登录。新学员和家长登录后即可申请注册。' },
-  ja: { '내 레슨': 'マイレッスン', '레슨확인서': 'レッスン確認書', '연습실 예약': '練習室予約', '레슨 변경': 'レッスン変更', '연습실': '練習室', '일정': '予定', '안내문': 'お知らせ', '앙상블': 'アンサンブル', '쿠폰함': 'クーポン', '학원에 알리기': 'お問い合わせ', '로그아웃': 'ログアウト', '🔔 알림': '🔔 通知', '🔕 알림': '🔕 通知',
+  ja: { '내 레슨': 'マイレッスン', '레슨확인서': 'レッスン確認書', '연습실 예약': '練習室予約', '레슨 변경': 'レッスン変更', '연습실': '練習室', '일정': '予定', '안내문': 'お知らせ', '이용 안내': 'ご利用案内', '앙상블': 'アンサンブル', '쿠폰함': 'クーポン', '학원에 알리기': 'お問い合わせ', '로그아웃': 'ログアウト', '🔔 알림': '🔔 通知', '🔕 알림': '🔕 通知',
     '남은 레슨': '残りレッスン', '이번 회차 진행': '今回の進み具合', '등록일': '登録日', '마감일': '期限', '최근 레슨': '最近のレッスン', '학원 문의': 'お問い合わせ', '학원 와이파이': '教室の Wi‑Fi', '이름': '名前', '비밀번호': 'パスワード', '복사': 'コピー',
     '신청하기': '申し込む', '예약하기': '予約する', '보내기': '送信', '확인': '確認', '닫기': '閉じる', '저장': '保存', '새로고침': '更新', '카카오톡': 'KakaoTalk', '카카오톡으로 문의': 'KakaoTalk で問い合わせ', '사용 중': '使用中', '내 예약': '自分の予約', '예약 가능': '予約可',
     '태성실용음악학원': 'テソン実用音楽学院', '태성 앱': 'テソン アプリ', '구글 계정으로 로그인해 주세요. 처음 오신 수강생·학부모님은 로그인한 뒤 가입 신청을 하시면 돼요.': 'Google アカウントでログインしてください。初めての方はログイン後に入会申請ができます。' }
