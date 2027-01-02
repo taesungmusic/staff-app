@@ -1768,10 +1768,25 @@ function payCard(p) {
   const call = (act, method, extra) => {
     const rm = PAY_PM[method] || method;
     const memo = extra && rm === 'bank' ? (extra.receipt === 'Y' ? '현금영수증 신청: ' + (extra.receiptNo || '번호 없음') : '현금영수증 안 함') : '';
-    if (pv) { if (act === 'choose') { p.rec = { method: rm, status: rm === 'pss' ? '요청' : '선택', memo }; p.pref = Object.assign({ method }, extra || {}); } else p.rec = act === 'qr' ? { method: 'spay', status: '요청' } : Object.assign({}, p.rec, { status: '확인필요' }); toast('미리보기라 학원에 전달되지는 않아요.'); render(); return; }
-    api('apiPayChoose', p.key, method || '', act, extra || null).then(r => { p.rec = r; if (act === 'choose') p.pref = r.pref || Object.assign({ method }, extra || {}); toast(act === 'choose' ? '납부 방법을 학원에 알렸어요. 다음 회차부터도 이 방법으로 안내돼요.' : '학원에 알렸어요.'); render(); }).catch(fail);
+    if (pv) { if (act === 'choose') { p.rec = { method: rm, status: rm === 'pss' ? '요청' : '선택', memo }; p.pref = Object.assign({ method }, extra || {}); } else p.rec = act === 'qr' ? { method: 'spay', status: '요청' } : Object.assign({}, p.rec, { status: '확인필요' }); if (act === 'choose') { p.open = false; p.bankForm = false; } toast('미리보기라 학원에 전달되지는 않아요.'); render(); return; }
+    api('apiPayChoose', p.key, method || '', act, extra || null).then(r => { p.rec = r; if (act === 'choose') p.pref = r.pref || Object.assign({ method }, extra || {}); if (act === 'choose') { p.open = false; p.bankForm = false; } toast(act === 'choose' ? '기본 등록 방법을 정했어요. 다음 회차부터도 이 방법으로 안내돼요.' : '학원에 알렸어요.'); render(); }).catch(fail);
   };
-  box.appendChild(el('div', { style: 'font-weight:700;font-size:15.5px;color:#7a5a10' }, '🔔 다음 회차 등록 안내'));
+  if (p.rec && !p.choosing && !p.open) {
+    const r0 = p.rec, st = r0.status === '확인' ? '✓ 납부 확인됨' : r0.status === '확인필요' ? '학원 확인 중' : r0.status === '요청' ? '학원에 요청함' : r0.status === '보냄' ? '학원이 보냄' : '선택함';
+    const isDef = p.pref && (PAY_PM[p.pref.method] || p.pref.method) === r0.method || (p.pref && p.pref.method === 'card' && /^card/.test(r0.method));
+    box.style.cursor = 'pointer'; box.style.padding = '10px 14px';
+    box.onclick = () => { p.open = true; render(); };
+    box.appendChild(el('div', { style: 'display:flex;align-items:center;gap:8px;flex-wrap:wrap' },
+      el('span', { style: 'font-weight:700;font-size:14.5px;color:#7a5a10' }, '🔔 다음 회차 등록'),
+      el('b', { style: 'font-size:14px' }, PAY_M[r0.method] || '학원 기록'),
+      isDef ? el('span', { style: 'font-size:11.5px;font-weight:700;background:#c9a227;color:#fff;border-radius:999px;padding:1px 8px' }, '⭐ 기본') : null,
+      el('span', { class: PAY_ST_CLS[r0.status] || 'st' }, st),
+      el('span', { style: 'margin-left:auto;font-size:12.5px;color:#7a5a10;font-weight:600' }, '펼치기 ▾')));
+    if (r0.status !== '확인' && r0.status !== '확인필요') box.appendChild(el('div', { class: 'muted', style: 'font-size:12px;margin-top:3px' }, (left > 0 ? '남은 레슨 ' + left + '회' : '이번 회차 레슨 끝') + (p.deadline ? ' · 마감일 ' + p.deadline : '') + ' · 눌러서 안내 보기'));
+    return box;
+  }
+  box.appendChild(el('div', { style: 'display:flex;align-items:center' }, el('span', { style: 'font-weight:700;font-size:15.5px;color:#7a5a10' }, '🔔 다음 회차 등록 안내'),
+    p.rec && !p.choosing ? el('button', { class: 'btn ghost', style: 'margin-left:auto;font-size:12.5px;padding:3px 10px', onclick: () => { p.open = false; render(); } }, '접기 ▴') : null));
   box.appendChild(el('div', { style: 'font-size:13.5px;margin:6px 0 0;line-height:1.6' }, left > 0 ? '이번 회차 레슨이 ' + left + '회 남았어요. 다음 회차 수강료는 남은 레슨 전까지 준비해 주세요.' : '이번 회차 레슨이 모두 끝났어요. 다음 레슨 전에 납부 부탁드려요.',
     p.deadline ? el('div', { class: 'muted', style: 'font-size:12.5px' }, '이번 회차 마감일 ' + p.deadline) : null));
   const rec = p.rec;
@@ -1810,7 +1825,7 @@ function payCard(p) {
     return box;
   }
   const body = el('div', { style: 'background:#fff;border-radius:8px;padding:10px 12px;margin-top:10px;font-size:13.5px;line-height:1.6' });
-  body.appendChild(el('div', { style: 'display:flex;align-items:center;gap:8px;flex-wrap:wrap' }, el('b', null, PAY_M[rec.method] || '학원 기록'), rec.status ? el('span', { class: PAY_ST_CLS[rec.status] || 'st' }, rec.status === '확인필요' ? '학원 확인 중' : rec.status === '요청' ? '학원에 요청함' : rec.status === '선택' ? '선택함' : rec.status) : null));
+  body.appendChild(el('div', { style: 'display:flex;align-items:center;gap:8px;flex-wrap:wrap' }, el('b', null, PAY_M[rec.method] || '학원 기록'), p.pref && ((PAY_PM[p.pref.method] || p.pref.method) === rec.method || (p.pref.method === 'card' && /^card/.test(rec.method))) ? el('span', { style: 'font-size:11.5px;font-weight:700;background:#c9a227;color:#fff;border-radius:999px;padding:1px 8px' }, '⭐ 기본') : null, rec.status ? el('span', { class: PAY_ST_CLS[rec.status] || 'st' }, rec.status === '확인필요' ? '학원 확인 중' : rec.status === '요청' ? '학원에 요청함' : rec.status === '선택' ? '선택함' : rec.status) : null));
   const stt = payStatusText(rec); if (stt) body.appendChild(el('div', { style: 'margin-top:4px' }, stt));
   const acts = el('div', { style: 'display:flex;gap:6px;flex-wrap:wrap;margin-top:8px' });
   const done = rec.status === '확인', waiting = rec.status === '확인필요';
