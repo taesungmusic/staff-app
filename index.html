@@ -1892,9 +1892,12 @@ function viewPay() {
   const items = P.items.slice();
   const need = x => x.rec && (x.rec.status === '요청' || x.rec.status === '확인필요');
   const f = S.payF || 'todo';
-  const F = { todo: ['처리할 것', x => need(x)], none: ['아직 선택 안 함', x => !x.rec], pss: ['결제선생', x => x.rec && x.rec.method === 'pss'], card: ['현장 카드', x => x.rec && /^card/.test(x.rec.method)], bank: ['계좌이체', x => x.rec && x.rec.method === 'bank'], spay: ['서울페이', x => x.rec && x.rec.method === 'spay'], done: ['확인 끝', x => x.rec && x.rec.status === '확인'], all: ['전체', () => true] };
+  const pg = x => { const m = String(x.progress || '').match(/(\d+)\s*\/\s*(\d+)/); return m ? [+m[1], +m[2]] : [0, 0]; };
+  const stage = x => { const u = +x.unreg || 0, [d, t] = pg(x); return u >= 2 ? 'u2' : u >= 1 ? 'u1' : t && d >= t ? 's4' : t && d === t - 1 ? 's3' : ''; };
+  const ST = { s3: ['📌 3회 진행', 'background:#eef4ff;color:#2a4d8f;border:1px solid #c5d5f3'], s4: ['🔔 4회 완료', 'background:#fdf6e3;color:#7a5a10;border:1px solid #ecd9a6'], u1: ['⚠️ 미납 1회', 'background:#fff0dc;color:#7a4a05;border:1px solid #f0c48a'], u2: ['⛔ 미납 2회', 'background:#fde4e4;color:#8a1f1f;border:1px solid #e9a9a9'] };
+  const F = { todo: ['처리할 것', x => need(x)], s3: ['📌 3회 진행', x => stage(x) === 's3'], s4: ['🔔 4회 완료', x => stage(x) === 's4'], un: ['⚠️ 미납', x => /^u/.test(stage(x))], none: ['아직 선택 안 함', x => !x.rec], pss: ['결제선생', x => x.rec && x.rec.method === 'pss'], card: ['현장 카드', x => x.rec && /^card/.test(x.rec.method)], bank: ['계좌이체', x => x.rec && x.rec.method === 'bank'], spay: ['서울페이', x => x.rec && x.rec.method === 'spay'], done: ['확인 끝', x => x.rec && x.rec.status === '확인'], all: ['전체', () => true] };
   const head = el('div', { class: 'panel' }, el('h2', null, '수강료 납부 안내', el('span', { class: 'n' }, items.length + '명')),
-    el('div', { class: 'muted', style: 'font-size:12.5px;margin-bottom:8px' }, '이번 회차 레슨이 1회 이하로 남은 학생이에요. 학생이 앱에서 납부 방법을 고르면 여기 떠요. 다음 회차 등록일이 레슨확인서에 적히면 자동으로 빠져요.'),
+    el('div', { class: 'muted', style: 'font-size:12.5px;margin-bottom:8px' }, '3회 진행된 학생부터 미납 학생까지 나와요. 학생이 앱에서 납부 방법을 고르면 여기 떠요. 다음 회차 등록일이 레슨확인서에 적히면 자동으로 빠져요.'),
     el('div', { class: 'chips' }, Object.keys(F).map(k => el('button', { class: 'chip' + (f === k ? ' on' : ''), onclick: () => { S.payF = k; render(); } }, F[k][0] + ' ' + items.filter(F[k][1]).length))),
     el('a', { style: 'cursor:pointer;color:var(--sub);font-size:12.5px', onclick: () => { S.payList = null; render(); } }, '새로고침'));
   wrap.appendChild(head);
@@ -1912,7 +1915,7 @@ function viewPay() {
     if (!r || r.status !== '확인') acts.appendChild(el('button', { class: 'btn' + (r && r.status === '확인필요' ? ' pri' : ''), onclick: () => { if (confirm(x.name + ' 학생 납부를 확인했나요?')) mark(x, '확인'); } }, '납부 확인'));
     if (r) acts.appendChild(el('button', { class: 'btn ghost', onclick: () => { if (confirm('이 학생의 납부 안내 기록을 지우고 처음으로 되돌릴까요?')) mark(x, '취소'); } }, '되돌리기'));
     list.appendChild(el('div', { class: 'item' }, el('div', { style: 'flex:1;min-width:0' },
-      el('div', null, el('b', null, x.name), ' ', r && r.status ? el('span', { class: PAY_ST_CLS[r.status] || 'st' }, r.status === '확인필요' ? '확인 필요' : r.status === '요청' ? '보내야 함' : r.status) : el('span', { class: 'st' }, '미선택')),
+      el('div', null, el('b', null, x.name), ' ', stage(x) ? el('span', { style: 'font-size:11.5px;font-weight:700;border-radius:999px;padding:1px 8px;margin-right:4px;' + ST[stage(x)][1] }, ST[stage(x)][0]) : null, r && r.status ? el('span', { class: PAY_ST_CLS[r.status] || 'st' }, r.status === '확인필요' ? '확인 필요' : r.status === '요청' ? '보내야 함' : r.status) : el('span', { class: 'st' }, '미선택')),
       el('div', { style: 'font-size:13px;margin-top:2px' }, what),
       el('div', { class: 'muted', style: 'font-size:12px' }, sub),
       r ? el('div', { class: 'muted', style: 'font-size:12px' }, [r.at ? '선택 ' + r.at : '', r.paidAt ? '학생 알림 ' + r.paidAt : '', r.help ? r.help + ' 도움 ' + (r.helpAt || '') : '', r.by ? r.by + ' ' + r.status + ' ' + (r.byAt || '') : ''].filter(Boolean).join(' · ')) : null), acts));
