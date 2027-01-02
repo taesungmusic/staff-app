@@ -1790,6 +1790,9 @@ function payCard(p) {
         const drawSeg = () => { seg.textContent = ''; [['Y', '신청할게요'], ['N', '안 할게요']].forEach(([v, t]) => seg.appendChild(el('button', { class: 'btn' + (rc === v ? ' pri' : ''), onclick: () => { rc = v; noWrap.style.display = v === 'Y' ? '' : 'none'; drawSeg(); } }, t))); };
         drawSeg();
         box.appendChild(el('div', { style: 'background:#fff;border:1px solid #ecd9a6;border-radius:8px;padding:10px 12px;margin:-2px 0 8px' },
+          (() => { const acc = ((S.data.info || {}).account || []).filter(a => a && /\d{3,}/.test(a) && !/영수증/.test(a)); return el('div', { style: 'background:#f6f5f1;border-radius:8px;padding:8px 10px;margin-bottom:10px;font-size:13.5px' },
+            el('div', { class: 'muted', style: 'font-size:12px' }, '학원 계좌'), acc.length ? acc.map(a => el('div', { 'data-notr': '1', style: 'font-weight:700' }, a)) : el('div', { class: 'muted' }, '계좌 안내는 학원에 문의해 주세요.'),
+            el('div', { style: 'font-size:12.5px;margin-top:4px' }, '보내는 분 이름은 꼭 수강생 이름 "', el('b', { 'data-notr': '1' }, p.name), '"(으)로 해 주세요.')); })(),
           el('b', { style: 'font-size:13.5px' }, '현금영수증을 신청할까요?'), seg, noWrap,
           el('div', { style: 'display:flex;gap:6px;margin-top:8px' }, el('button', { class: 'btn pri', onclick: () => {
             const v = no.value.replace(/[^0-9-]/g, '');
