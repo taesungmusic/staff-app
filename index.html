@@ -1771,7 +1771,7 @@ function payCard(p) {
     if (pv) { if (act === 'choose') { p.rec = { method: rm, status: rm === 'pss' ? '요청' : '선택', memo }; p.pref = Object.assign({ method }, extra || {}); } else p.rec = act === 'qr' ? { method: 'spay', status: '요청' } : Object.assign({}, p.rec, { status: '확인필요' }); if (act === 'choose') { p.open = false; p.bankForm = false; } toast('미리보기라 학원에 전달되지는 않아요.'); render(); return; }
     api('apiPayChoose', p.key, method || '', act, extra || null).then(r => { p.rec = r; if (act === 'choose') p.pref = r.pref || Object.assign({ method }, extra || {}); if (act === 'choose') { p.open = false; p.bankForm = false; } toast(act === 'choose' ? '기본 등록 방법을 정했어요. 다음 회차부터도 이 방법으로 안내돼요.' : '학원에 알렸어요.'); render(); }).catch(fail);
   };
-  const unreg = +p.unreg || 0, paidNow = p.rec && (p.rec.status === '확인' || p.rec.status === '확인필요');
+  const unreg = +p.unreg || 0, paidNow = p.rec && (p.rec.status === '확인' || p.rec.status === '확인필요' || (p.rec.method === 'pss' && p.rec.status !== '보냄'));
   const unBox = unreg >= 1 && !paidNow ? el('div', { style: 'border-radius:10px;padding:9px 12px;margin:8px 0 2px;font-size:13.5px;line-height:1.6;' + (unreg >= 2 ? 'background:#fde4e4;border:1px solid #e9a9a9;color:#8a1f1f' : 'background:#fff0dc;border:1px solid #f0c48a;color:#7a4a05') },
     unreg >= 2
       ? [el('b', { style: 'font-size:14.5px' }, '⛔ 미납 2회 진행 · 다음 레슨부터 정지'), el('div', {}, '수강료가 확인되지 않은 상태로 레슨이 2회 진행되었어요. 학원 규정에 따라 ', el('b', {}, '납부가 확인될 때까지 다음 레슨부터 자동 정지'), '돼요.'), el('div', {}, '납부가 확인되면 바로 다시 진행해 드려요. 사정이 있으시면 학원 카카오톡으로 먼저 말씀해 주세요.')]
@@ -1806,7 +1806,7 @@ function payCard(p) {
       const btn = el('button', { class: 'btn paypick', style: 'display:flex;align-items:center;gap:10px;width:100%;margin-bottom:8px;text-align:left;padding:11px 12px;border-radius:12px;border:1.5px solid ' + (on || open ? '#c9a227' : '#d8d2c0') + ';background:' + (on || open ? '#fffaea' : '#fff') + ';box-shadow:0 1px 3px rgba(0,0,0,.08);cursor:pointer',
         onclick: () => { if (k === 'bank') { p.bankForm = true; render(); return; } p.choosing = false; call('choose', k); } },
         el('span', { style: 'flex:none;width:20px;height:20px;border-radius:50%;border:2px solid ' + (on || open ? '#c9a227' : '#b9b2a0') + ';display:flex;align-items:center;justify-content:center' }, on || open ? el('span', { style: 'width:10px;height:10px;border-radius:50%;background:#c9a227' }) : null),
-        el('span', { style: 'flex:1;display:flex;flex-direction:column;min-width:0' }, el('b', { style: 'white-space:normal' }, PAY_M[m]), el('span', { class: 'muted', style: 'font-size:12px;font-weight:400;white-space:normal;line-height:1.45' }, PAY_HINT[m])),
+        el('span', { style: 'flex:1;display:flex;flex-direction:column;min-width:0' }, el('b', { style: 'white-space:normal' }, PAY_M[m], k === 'pss' ? el('span', { style: 'margin-left:6px;font-size:11px;font-weight:700;background:#2f6f3e;color:#fff;border-radius:999px;padding:1px 7px;vertical-align:middle' }, '추천') : null), el('span', { class: 'muted', style: 'font-size:12px;font-weight:400;white-space:normal;line-height:1.45' }, PAY_HINT[m])),
         el('span', { style: 'flex:none;font-size:12.5px;font-weight:700;padding:5px 10px;border-radius:999px;' + (on ? 'background:#c9a227;color:#fff' : 'background:#f3eedf;color:#7a5a10') }, on ? '✓ 선택됨' : '선택하기 ›'));
       box.appendChild(btn);
       if (k === 'bank' && p.bankForm) {
@@ -1898,6 +1898,7 @@ function viewPay() {
     el('div', { class: 'chips' }, Object.keys(F).map(k => el('button', { class: 'chip' + (f === k ? ' on' : ''), onclick: () => { S.payF = k; render(); } }, F[k][0] + ' ' + items.filter(F[k][1]).length))),
     el('a', { style: 'cursor:pointer;color:var(--sub);font-size:12.5px', onclick: () => { S.payList = null; render(); } }, '새로고침'));
   wrap.appendChild(head);
+  wrap.appendChild(pssPanel(P, need));
   const list = el('div', { class: 'panel' });
   const shown = items.filter(F[f][1]).sort((a, b) => (need(b) - need(a)) || a.name.localeCompare(b.name, 'ko'));
   if (!shown.length) list.appendChild(el('div', { class: 'muted' }, '해당하는 학생이 없어요.'));
@@ -1919,6 +1920,39 @@ function viewPay() {
   wrap.appendChild(list);
   if (S.data.me.role === '원장') wrap.appendChild(paySetupPanel(P));
   return wrap;
+}
+function pssPanel(P, need) {
+  const items = P.items, toSend = items.filter(x => x.rec && x.rec.method === 'pss' && x.rec.status === '요청'), waiting = items.filter(x => x.rec && x.rec.method === 'pss' && x.rec.status === '보냄');
+  let tpl = ''; try { tpl = localStorage.getItem('ts_pssReason') || ''; } catch (e) {}
+  tpl = tpl || '태성실용음악학원 {이름} {과목} 레슨 (다음 회차)';
+  const amt = x => { const f = String(x.fee || '').replace(/[^0-9.]/g, ''); if (!f) return ''; const n = +f; return String(n < 1000 ? Math.round(n * 10000) : n); };
+  const reason = x => tpl.replace(/\{이름\}/g, x.name).replace(/\{과목\}/g, x.subject || '').replace(/\{선생님\}/g, x.teacher || '').replace(/\s+/g, ' ').trim();
+  const copy = (t, what) => { if (!t) return toast(what + ' 정보가 없어요.', true); (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(() => toast(what + ' 복사했어요.')).catch(() => { window.prompt(what + ' (길게 눌러 복사)', t); }); };
+  const mark = (x, st) => api('apiPayMark', x.key, st).then(r => { x.rec = r; toast(st === '보냄' ? '보냄으로 표시했어요. 학생에게 카톡 확인 알림이 가요.' : '결제 완료로 표시했어요.'); S.data.payOpen = P.items.filter(need).length; render(); }).catch(fail);
+  const box = el('div', { class: 'panel' }, el('h2', null, '📨 결제선생 보낼 목록', el('span', { class: 'n' }, toSend.length + '명')),
+    el('div', { class: 'muted', style: 'font-size:12.5px;margin-bottom:8px' }, '결제선생 매니저앱에서 번호·금액·청구사유를 붙여넣어 보내고, 여기서 "보냄"을 눌러 주세요. 결제가 확인되면 "결제 완료"를 누르면 끝이에요.'));
+  const tIn = el('input', { type: 'text', style: 'width:100%;font-size:13px', value: tpl });
+  tIn.addEventListener('change', () => { try { localStorage.setItem('ts_pssReason', tIn.value.trim()); } catch (e) {} render(); });
+  box.appendChild(el('details', { style: 'margin-bottom:8px' }, el('summary', { style: 'cursor:pointer;font-size:12.5px;color:var(--sub)' }, '청구사유 문구 바꾸기'), el('div', { class: 'muted', style: 'font-size:12px;margin:4px 0' }, '{이름} {과목} {선생님}은 학생마다 바뀌어요. 이 기기에만 저장돼요.'), tIn));
+  if (!toSend.length) box.appendChild(el('div', { class: 'muted' }, '지금 보낼 학생이 없어요.'));
+  toSend.forEach(x => {
+    const a = amt(x), why = reason(x);
+    box.appendChild(el('div', { class: 'item', style: 'flex-wrap:wrap' }, el('div', { style: 'flex:1;min-width:180px' },
+      el('div', null, el('b', null, x.name), ' ', el('span', { class: 'muted' }, x.teacher + ' · ' + (x.subject || '')), x.unreg ? el('span', { style: 'margin-left:6px;font-size:11.5px;font-weight:700;color:' + (x.unreg >= 2 ? '#8a1f1f' : '#7a4a05') }, x.unreg >= 2 ? '⛔ 미납 2회' : '⚠️ 미납 1회') : null),
+      el('div', { style: 'font-size:12.5px;margin-top:2px' }, (x.phone || '번호 없음') + ' · ' + (a ? Number(a).toLocaleString() + '원' : '금액 없음')),
+      el('div', { class: 'muted', style: 'font-size:12px' }, why)),
+      el('div', { class: 'acts', style: 'flex-wrap:wrap' },
+        el('button', { class: 'btn', onclick: () => copy(x.phone, '번호') }, '번호 복사'),
+        el('button', { class: 'btn', onclick: () => copy(a, '금액') }, '금액 복사'),
+        el('button', { class: 'btn', onclick: () => copy(why, '청구사유') }, '사유 복사'),
+        el('button', { class: 'btn pri', onclick: () => mark(x, '보냄') }, '보냄'))));
+  });
+  if (waiting.length) {
+    box.appendChild(el('div', { style: 'font-weight:700;margin:12px 0 4px' }, '⏳ 결제 기다리는 중 ' + waiting.length + '명'));
+    waiting.forEach(x => box.appendChild(el('div', { class: 'item' }, el('div', { style: 'flex:1;min-width:0' }, el('b', null, x.name), ' ', el('span', { class: 'muted', style: 'font-size:12px' }, x.teacher + ' · ' + (x.rec.byAt ? '보냄 ' + x.rec.byAt : '')), x.unreg ? el('span', { style: 'margin-left:6px;font-size:11.5px;font-weight:700;color:' + (x.unreg >= 2 ? '#8a1f1f' : '#7a4a05') }, x.unreg >= 2 ? '⛔ 미납 2회' : '⚠️ 미납 1회') : null),
+      el('div', { class: 'acts' }, el('button', { class: 'btn', onclick: () => copy(x.phone, '번호') }, '번호 복사'), el('button', { class: 'btn pri', onclick: () => { if (confirm(x.name + ' 결제선생 결제를 확인했나요?')) mark(x, '확인'); } }, '결제 완료')))));
+  }
+  return box;
 }
 function paySetupPanel(P) {
   const c = P.cfg || {};
@@ -5796,7 +5830,7 @@ const Mock = {
       stalled: [{ teacher: '선생님B', name: '학생C', subject: '보컬', url: sh, round: '2회', pay: '8월 지급', count: 1, last: '8/10', fee: -67500, key: 'k3' }], ledger: JSON.parse(JSON.stringify(MOCK_PL)) }; },
   apiPayLedgerSave(o) { const r = { id: 'l' + Date.now() + Math.random(), kind: o.kind, month: o.month || '', teacher: o.teacher || '', student: o.student || '', amount: o.amount || 0, text: o.text || '', state: '', key: o.key || '', at: '12/31 14:40', doneAt: '' }; MOCK_PL.push(r); return JSON.parse(JSON.stringify(r)); },
   apiPayLedgerState(id, st) { const r = MOCK_PL.find(x => x.id === id); r.state = st; r.doneAt = '12/31 14:41'; return JSON.parse(JSON.stringify(r)); },
-  apiPayList() { MOCK_PAY = MOCK_PAY || { items: [{ key: 'k1', name: '학생B', teacher: '선생님A', subject: '드럼', fee: '18', round: '3회', progress: '3/4', deadline: '1/10', last: '12/15', rec: { method: 'pss', status: '요청', at: '12/24 18:00' } }, { key: 'k2', name: '학생C', teacher: '선생님A', subject: '보컬', fee: '20', round: '5회', progress: '4/4', deadline: '12/30', rec: { method: 'card_self', status: '확인필요', at: '12/23 10:00', paidAt: '12/24 19:10' } }, { key: 'k3', name: '학생D', teacher: '선생님B', subject: '피아노', fee: '18', round: '2회', progress: '3/4', deadline: '1/5', rec: null }, { key: 'k4', name: '학생E', teacher: '선생님B', subject: '기타', fee: '18', round: '7회', progress: '3/4', deadline: '1/8', rec: { method: 'bank', status: '확인', by: '원장', byAt: '12/24 12:00' } }], cfg: { self: '', bankNote: '입금할 때 보내는 분 이름을 수강생 이름으로 해 주세요.', qr: '' } }; return JSON.parse(JSON.stringify(MOCK_PAY)); },
+  apiPayList() { MOCK_PAY = MOCK_PAY || { items: [{ key: 'k1', name: '학생B', teacher: '선생님A', subject: '드럼', fee: '18', phone: '010-0000-0000', unreg: 1, round: '3회', progress: '3/4', deadline: '1/10', last: '12/15', rec: { method: 'pss', status: '요청', at: '12/24 18:00' } }, { key: 'k2', name: '학생C', teacher: '선생님A', subject: '보컬', fee: '20', round: '5회', progress: '4/4', deadline: '12/30', rec: { method: 'card_self', status: '확인필요', at: '12/23 10:00', paidAt: '12/24 19:10' } }, { key: 'k3', name: '학생D', teacher: '선생님B', subject: '피아노', fee: '18', round: '2회', progress: '3/4', deadline: '1/5', rec: null }, { key: 'k4', name: '학생E', teacher: '선생님B', subject: '기타', fee: '18', round: '7회', progress: '3/4', deadline: '1/8', rec: { method: 'bank', status: '확인', by: '원장', byAt: '12/24 12:00' } }], cfg: { self: '', bankNote: '입금할 때 보내는 분 이름을 수강생 이름으로 해 주세요.', qr: '' } }; return JSON.parse(JSON.stringify(MOCK_PAY)); },
   apiPayMark(key, st) { const x = MOCK_PAY.items.find(i => i.key === key); x.rec = st === '취소' ? null : Object.assign({}, x.rec, { status: st, by: '원장', byAt: '12/25 10:30' }); return x.rec; },
   apiPaySetup(o) { MOCK_PAY.cfg = Object.assign(MOCK_PAY.cfg, o); return {}; },
   apiPayTeacher() { return MOCK_PT; },
