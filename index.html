@@ -1750,7 +1750,7 @@ function consultEdit(r) {
 /* ---------- 수강료 납부 안내 (3회차 끝나면 학생이 방법을 고르고, 학원·선생님이 처리) ---------- */
 const PAY_M = { pss: '결제선생 링크 받기', card_visit: '카드 결제 (학원 방문 · 자율결제)', card_self: '카드 · 자율결제', bank: '계좌이체', spay: '서울페이' };
 const PAY_PICK = ['pss', 'card', 'bank', 'spay'], PAY_PM = { pss: 'pss', card: 'card_visit', bank: 'bank', spay: 'spay' };
-const PAY_HINT = { pss: '레슨이 끝나갈 때 학원에서 카카오톡으로 결제 링크를 보내 드려요 (카드·간편결제)', card_visit: '학원 데스크에서 결제 — 학원·담당 선생님이 도와드리거나 단말기로 직접(자율결제)', card_self: '데스크 단말기에서 직접 결제', bank: '학원 계좌로 입금 · 현금영수증 신청 가능', spay: '학원 서울페이 QR로 결제하고 알려 주기' };
+const PAY_HINT = { pss: '레슨이 끝나갈 때 학원에서 카카오톡으로 결제 링크를 보내 드려요 (카드·간편결제)', card_visit: '학원 데스크에서 결제 — 학원·담당 선생님이 도와드리거나 단말기로 직접(자율결제, 옆 칸에 이름 적기)', card_self: '데스크 단말기에서 직접 결제', bank: '학원 계좌로 입금 · 현금영수증 신청 가능', spay: '학원 서울페이 QR로 결제하고 알려 주기' };
 const PAY_ST_CLS = { '요청': 'st no', '확인필요': 'st go', '보냄': 'st', '선택': 'st', '확인': 'st ok' };
 function payStatusText(rec) {
   if (!rec) return '';
@@ -1818,14 +1818,14 @@ function payCard(p) {
     if (rec.method === 'card_visit') {
       body.appendChild(el('div', { style: 'margin-top:4px' }, '레슨 날 학원 데스크에서 카드로 결제해 주세요. 학원이나 담당 선생님이 도와드려요. 직접 하셔도 돼요(자율결제).'));
       if (cfg.self) body.appendChild(el('details', { style: 'margin-top:4px' }, el('summary', { style: 'cursor:pointer;font-size:12.5px;color:var(--sub)' }, '자율결제 방법 보기'), el('div', { style: 'white-space:pre-wrap;margin-top:4px' }, cfg.self)));
-      body.appendChild(el('div', { style: 'font-size:13px;margin-top:6px;background:#fff7e0;border-radius:8px;padding:6px 10px' }, '자율결제로 직접 결제하셨다면 꼭 학원 카카오톡으로 "', el('b', { 'data-notr': '1' }, p.name), ' 자율결제 했어요"라고 보내 주시고, 아래 "결제했어요"도 눌러 주세요.'));
+      body.appendChild(el('div', { style: 'font-size:13px;margin-top:6px;background:#fff7e0;border-radius:8px;padding:6px 10px' }, '자율결제로 직접 결제하셨다면', el('div', { style: 'margin-top:3px' }, '① 카드 단말기 옆 ', el('b', {}, '이름 적는 칸'), '에 수강생 이름 "', el('b', { 'data-notr': '1' }, p.name), '"을(를) 꼭 적어 주세요.'), el('div', {}, '② 학원 카카오톡으로 "', el('b', { 'data-notr': '1' }, p.name), ' 자율결제 했어요"라고 보내 주세요.'), el('div', {}, '③ 아래 "결제했어요"도 눌러 주세요.')));
       if (S.data.kakao) acts.appendChild(el('a', { class: 'btn', href: S.data.kakao, target: '_blank' }, '카카오톡으로 알리기'));
       if (phone) acts.appendChild(el('a', { class: 'btn', href: 'tel:' + phone.replace(/[^0-9+]/g, '') }, '📞 학원에 전화하기'));
       acts.appendChild(el('button', { class: 'btn pri', onclick: () => call('paid') }, '결제했어요'));
     }
     if (rec.method === 'card_self') {
       body.appendChild(el('div', { style: 'margin-top:4px;white-space:pre-wrap' }, cfg.self || '자율결제 방법은 학원에서 곧 안내해 드릴게요. 데스크에 문의해 주세요.'));
-      body.appendChild(el('div', { class: 'muted', style: 'font-size:12.5px;margin-top:4px' }, '결제 후 꼭 학원 카카오톡으로 "' + p.name + ' 자율결제 했어요"라고 알려 주세요. 아래 "결제했어요"를 눌러도 학원에 바로 알려져요.'));
+      body.appendChild(el('div', { class: 'muted', style: 'font-size:12.5px;margin-top:4px' }, '결제 후 카드 단말기 옆 이름 적는 칸에 "' + p.name + '"을(를) 적고, 학원 카카오톡으로 "' + p.name + ' 자율결제 했어요"라고 알려 주세요. 아래 "결제했어요"를 눌러도 학원에 바로 알려져요.'));
       if (S.data.kakao) acts.appendChild(el('a', { class: 'btn', href: S.data.kakao, target: '_blank' }, '카카오톡으로 알리기'));
       if (phone) acts.appendChild(el('a', { class: 'btn', href: 'sms:' + phone.replace(/[^0-9+]/g, '') + '?body=' + encodeURIComponent(p.name + ' 수강료 자율결제 했어요') }, '문자로 알리기'));
       acts.appendChild(el('button', { class: 'btn pri', onclick: () => call('paid') }, '결제했어요'));
