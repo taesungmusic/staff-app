@@ -2678,9 +2678,9 @@ function lessonRecordPanel(x) {
           l.attend ? el('div', { class: 'muted', style: 'font-size:12px' }, l.attend) : null, l.change ? el('div', { class: 'muted', style: 'font-size:12px' }, '변경 ' + l.change) : null),
         el('div', { style: 'flex:1;white-space:pre-wrap;font-size:13.5px' }, l.content),
         el('div', null, l.confirmed ? el('span', { class: 'st ok' }, '✓ 확인함') : l.canConfirm ? el('button', { class: 'btn pri', onclick: pv ? () => toast('미리보기에서는 누를 수 없어요.') : e => confirmLesson(x, b, l, e.target) }, '확인') : '')))),
-      el('div', { style: 'margin-top:10px;display:flex;border:1px solid #cfe3c4;border-radius:8px;overflow:hidden' },
+      !b.feedback ? null : el('div', { style: 'margin-top:10px;display:flex;border:1px solid #cfe3c4;border-radius:8px;overflow:hidden' },
         el('div', { style: 'background:#b6d7a8;font-weight:700;padding:10px 12px;min-width:76px;display:flex;align-items:center;justify-content:center;text-align:center' }, '선생님 피드백'),
-        el('div', { style: 'flex:1;background:#e6f2e0;padding:10px 12px;white-space:pre-wrap;min-height:44px' }, b.feedback || el('span', { class: 'muted' }, '아직 남긴 피드백이 없어요.'))));
+        el('div', { style: 'flex:1;background:#e6f2e0;padding:10px 12px;white-space:pre-wrap;min-height:44px' }, b.feedback)));
     return box;
   };
   const cur = x.blocks[0];
