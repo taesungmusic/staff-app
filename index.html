@@ -1776,7 +1776,7 @@ function payCard(p) {
   const rec = p.rec;
   if (!rec || p.choosing) {
     box.appendChild(el('div', { style: 'font-weight:600;font-size:13.5px;margin:10px 0 2px' }, '납부 방법을 골라 주세요'));
-    box.appendChild(el('div', { class: 'muted', style: 'font-size:12px;margin-bottom:6px' }, '한 번 고르면 다음 회차부터도 같은 방법으로 안내돼요. 언제든 바꿀 수 있어요.'));
+    box.appendChild(el('div', { class: 'muted', style: 'font-size:12px;margin-bottom:6px' }, '한 번 고르면 다음 회차부터도 같은 방법으로 안내돼요. 언제든 바꿀 수 있어요. 4회 레슨이 끝날 때까지 고르지 않으면 결제선생 링크로 보내 드려요.'));
     PAY_PICK.forEach(k => { const m = PAY_PM[k], on = rec ? rec.method === m || (k === 'card' && /^card/.test(rec.method)) : p.pref && p.pref.method === k;
       const btn = el('button', { class: 'btn', style: 'display:flex;flex-direction:column;align-items:flex-start;width:100%;margin-bottom:6px;text-align:left;background:#fff' + (on ? ';border-color:#c9a227' : ''),
         onclick: () => { if (k === 'bank') { p.bankForm = true; render(); return; } p.choosing = false; call('choose', k); } }, el('b', { style: 'white-space:normal' }, PAY_M[m]), el('span', { class: 'muted', style: 'font-size:12px;font-weight:400;white-space:normal;line-height:1.45' }, PAY_HINT[m]));
@@ -1847,7 +1847,9 @@ function payCard(p) {
       acts.appendChild(el('button', { class: 'btn pri', onclick: () => call('paid') }, '결제했어요'));
     }
   }
-  if (p.pref || rec.method) body.appendChild(el('div', { class: 'muted', style: 'font-size:12px;margin-top:6px' }, '🔁 다음 회차에도 이 방법으로 안내해 드려요.'));
+  const auto = /^방법 미선택/.test(rec.memo || '');
+  if (auto) body.appendChild(el('div', { style: 'font-size:13px;margin-top:6px;background:#eef4ff;border-radius:8px;padding:6px 10px' }, '4회 레슨이 끝날 때까지 방법을 고르지 않아 결제선생 링크로 안내돼요. 다른 방법을 원하시면 "방법 바꾸기"를 눌러 주세요.'));
+  else if (p.pref || rec.method) body.appendChild(el('div', { class: 'muted', style: 'font-size:12px;margin-top:6px' }, '🔁 다음 회차에도 이 방법으로 안내해 드려요.'));
   if (!done) acts.appendChild(el('button', { class: 'btn ghost', onclick: () => { p.choosing = true; render(); } }, '방법 바꾸기'));
   if (acts.children.length) body.appendChild(acts);
   box.appendChild(body);
