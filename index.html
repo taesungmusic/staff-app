@@ -1820,7 +1820,6 @@ function payCard(p) {
       if (cfg.self) body.appendChild(el('details', { style: 'margin-top:4px' }, el('summary', { style: 'cursor:pointer;font-size:12.5px;color:var(--sub)' }, '자율결제 방법 보기'), el('div', { style: 'white-space:pre-wrap;margin-top:4px' }, cfg.self)));
       body.appendChild(el('div', { style: 'font-size:13px;margin-top:6px;background:#fff7e0;border-radius:8px;padding:6px 10px' }, '자율결제로 직접 결제하셨다면', el('div', { style: 'margin-top:3px' }, '① 카드 단말기 옆 ', el('b', {}, '이름 적는 칸'), '에 수강생 이름 "', el('b', { 'data-notr': '1' }, p.name), '"을(를) 꼭 적어 주세요.'), el('div', {}, '② 학원 카카오톡으로 "', el('b', { 'data-notr': '1' }, p.name), ' 자율결제 했어요"라고 보내 주세요.'), el('div', {}, '③ 아래 "결제했어요"도 눌러 주세요.')));
       if (S.data.kakao) acts.appendChild(el('a', { class: 'btn', href: S.data.kakao, target: '_blank' }, '카카오톡으로 알리기'));
-      if (phone) acts.appendChild(el('a', { class: 'btn', href: 'tel:' + phone.replace(/[^0-9+]/g, '') }, '📞 학원에 전화하기'));
       acts.appendChild(el('button', { class: 'btn pri', onclick: () => call('paid') }, '결제했어요'));
     }
     if (rec.method === 'card_self') {
