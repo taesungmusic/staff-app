@@ -1924,6 +1924,12 @@ function viewPay() {
   if (S.data.me.role === '원장') wrap.appendChild(paySetupPanel(P));
   return wrap;
 }
+function payStageBadge(x) {
+  const m = String(x.progress || '').match(/(\d+)\s*\/\s*(\d+)/), d = m ? +m[1] : 0, t = m ? +m[2] : 0, u = +x.unreg || 0;
+  const k = u >= 2 ? 'u2' : u >= 1 ? 'u1' : t && d >= t ? 's4' : t && d === t - 1 ? 's3' : '';
+  const ST = { s3: ['📌 3회 진행', 'background:#eef4ff;color:#2a4d8f;border:1px solid #c5d5f3'], s4: ['🔔 4회 완료', 'background:#fdf6e3;color:#7a5a10;border:1px solid #ecd9a6'], u1: ['⚠️ 미납 1회', 'background:#fff0dc;color:#7a4a05;border:1px solid #f0c48a'], u2: ['⛔ 미납 2회', 'background:#fde4e4;color:#8a1f1f;border:1px solid #e9a9a9'] };
+  return k ? el('span', { style: 'margin-left:6px;font-size:11.5px;font-weight:700;border-radius:999px;padding:1px 8px;' + ST[k][1] }, ST[k][0]) : null;
+}
 function pssPanel(P, need) {
   const items = P.items, toSend = items.filter(x => x.rec && x.rec.method === 'pss' && x.rec.status === '요청'), waiting = items.filter(x => x.rec && x.rec.method === 'pss' && x.rec.status === '보냄');
   const PS = P.pss = P.pss || {};
@@ -1954,7 +1960,7 @@ function pssPanel(P, need) {
   toSend.forEach(x => {
     const a = amt(x), why = reason(x);
     box.appendChild(el('div', { class: 'item', style: 'flex-wrap:wrap' }, el('div', { style: 'flex:1;min-width:180px' },
-      el('div', null, el('b', null, x.name), ' ', el('span', { class: 'muted' }, x.teacher + ' · ' + (x.subject || '')), x.unreg ? el('span', { style: 'margin-left:6px;font-size:11.5px;font-weight:700;color:' + (x.unreg >= 2 ? '#8a1f1f' : '#7a4a05') }, x.unreg >= 2 ? '⛔ 미납 2회' : '⚠️ 미납 1회') : null),
+      el('div', null, el('b', null, x.name), ' ', el('span', { class: 'muted' }, x.teacher + ' · ' + (x.subject || '')), payStageBadge(x)),
       el('div', { style: 'font-size:12.5px;margin-top:2px' }, (x.phone || '번호 없음') + ' · ' + (a ? Number(a).toLocaleString() + '원' : '금액 없음')),
       el('div', { class: 'muted', style: 'font-size:12px' }, why)),
       el('div', { class: 'acts', style: 'flex-wrap:wrap' },
@@ -1966,7 +1972,7 @@ function pssPanel(P, need) {
   });
   if (waiting.length) {
     box.appendChild(el('div', { style: 'font-weight:700;margin:12px 0 4px' }, '⏳ 결제 기다리는 중 ' + waiting.length + '명'));
-    waiting.forEach(x => box.appendChild(el('div', { class: 'item' }, el('div', { style: 'flex:1;min-width:0' }, el('b', null, x.name), ' ', el('span', { class: 'muted', style: 'font-size:12px' }, x.teacher + ' · ' + (x.rec.byAt ? '보냄 ' + x.rec.byAt : '')), x.unreg ? el('span', { style: 'margin-left:6px;font-size:11.5px;font-weight:700;color:' + (x.unreg >= 2 ? '#8a1f1f' : '#7a4a05') }, x.unreg >= 2 ? '⛔ 미납 2회' : '⚠️ 미납 1회') : null),
+    waiting.forEach(x => box.appendChild(el('div', { class: 'item' }, el('div', { style: 'flex:1;min-width:0' }, el('b', null, x.name), ' ', el('span', { class: 'muted', style: 'font-size:12px' }, x.teacher + ' · ' + (x.rec.byAt ? '보냄 ' + x.rec.byAt : '')), payStageBadge(x)),
       el('div', { class: 'acts' }, el('button', { class: 'btn', onclick: () => copy(x.phone, '번호') }, '번호 복사'), el('button', { class: 'btn pri', onclick: () => { if (confirm(x.name + ' 결제선생 결제를 확인했나요?')) mark(x, '확인'); } }, '결제 완료')))));
   }
   return box;
