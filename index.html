@@ -5615,7 +5615,7 @@ const Mock = {
   apiStudentRoomSheet(o) { const R = JSON.parse(JSON.stringify(window.__RS_MOCK || {})); if (!R.v) throw new Error('미리보기 데이터 없음'); const P = rsPrep(R); R.s = R.v.map(() => Array(R.nc).fill(''));
     for (let r = P.hr + 1; r <= P.lastT; r++) for (let c = 1; c < R.nc; c++) { if (P.timeCols[c] || P.cover[r + ',' + c] || !(R.v[P.hr][c] || '').trim() || /대기|일정/.test(R.v[P.hr][c])) continue; const v = (R.v[r][c] || '').trim();
       const x = !v ? ((r * 3 + c) % 11 === 0 ? 'book' : 'free') : ((r * 7 + c) % 9 === 0 ? 'lesson' : 'busy'); R.s[r][c] = x; R.note[r][c] = '';
-      if (x === 'busy') { R.v[r][c] = '사용중'; R.bg[r][c] = '#e8e6e1'; R.fc[r][c] = '#8a877f'; } if (x === 'lesson') R.v[r][c] = '내 레슨'; if (x === 'book') { R.v[r][c] = '학생B'; R.bg[r][c] = '#a4c2f4'; } }
+      if (x === 'busy') { R.v[r][c] = '사용중'; R.bg[r][c] = '#e8e6e1'; R.fc[r][c] = '#8a877f'; } if (x === 'lesson') R.v[r][c] = (R.names || [])[0] || '내 레슨'; if (x === 'book') { R.v[r][c] = '학생B'; R.bg[r][c] = '#a4c2f4'; } }
     for (let r = 0; r < P.hr; r++) for (let c = 0; c < R.nc; c++) if (r || c) R.v[r][c] = '';
     const days = ['월', '화', '수', '목', '금', '토'].map((d, i) => ({ tab: d + '요일', day: d, date: '1/' + (4 + i) }));
     return Object.assign(R, { tab: (o && o.tab) || '금요일', days, date: '1/8', names: ['학생B'], pro: false, rules: [{ name: '학생B', cls: '취미', dayMax: 2, adv: 1, pro: false }], mine: 1 }); },
