@@ -230,6 +230,7 @@ label.flab{display:block;font-size:12.5px;color:var(--sub);margin:10px 0 4px}
 @media (max-width:760px){.rolebar{padding:6px 12px}}
 .newcnt{display:inline-block;background:#c0392b;color:#fff;border-radius:9px;font-size:11px;padding:0 6px;margin-left:6px;vertical-align:middle}
 details.rck>summary{list-style:none}details.rck>summary::-webkit-details-marker{display:none}
+.paypick:active{transform:scale(.98);background:#fff3c8!important}
 </style>
 </head>
 <body>
@@ -1775,11 +1776,15 @@ function payCard(p) {
     p.deadline ? el('div', { class: 'muted', style: 'font-size:12.5px' }, '이번 회차 마감일 ' + p.deadline) : null));
   const rec = p.rec;
   if (!rec || p.choosing) {
-    box.appendChild(el('div', { style: 'font-weight:600;font-size:13.5px;margin:10px 0 2px' }, '납부 방법을 골라 주세요'));
+    box.appendChild(el('div', { style: 'font-weight:600;font-size:13.5px;margin:10px 0 2px' }, '납부 방법을 골라 주세요 👇'));
     box.appendChild(el('div', { class: 'muted', style: 'font-size:12px;margin-bottom:6px' }, '한 번 고르면 다음 회차부터도 같은 방법으로 안내돼요. 언제든 바꿀 수 있어요. 4회 레슨이 끝날 때까지 고르지 않으면 결제선생 링크로 보내 드려요.'));
     PAY_PICK.forEach(k => { const m = PAY_PM[k], on = rec ? rec.method === m || (k === 'card' && /^card/.test(rec.method)) : p.pref && p.pref.method === k;
-      const btn = el('button', { class: 'btn', style: 'display:flex;flex-direction:column;align-items:flex-start;width:100%;margin-bottom:6px;text-align:left;background:#fff' + (on ? ';border-color:#c9a227' : ''),
-        onclick: () => { if (k === 'bank') { p.bankForm = true; render(); return; } p.choosing = false; call('choose', k); } }, el('b', { style: 'white-space:normal' }, PAY_M[m]), el('span', { class: 'muted', style: 'font-size:12px;font-weight:400;white-space:normal;line-height:1.45' }, PAY_HINT[m]));
+      const open = k === 'bank' && p.bankForm;
+      const btn = el('button', { class: 'btn paypick', style: 'display:flex;align-items:center;gap:10px;width:100%;margin-bottom:8px;text-align:left;padding:11px 12px;border-radius:12px;border:1.5px solid ' + (on || open ? '#c9a227' : '#d8d2c0') + ';background:' + (on || open ? '#fffaea' : '#fff') + ';box-shadow:0 1px 3px rgba(0,0,0,.08);cursor:pointer',
+        onclick: () => { if (k === 'bank') { p.bankForm = true; render(); return; } p.choosing = false; call('choose', k); } },
+        el('span', { style: 'flex:none;width:20px;height:20px;border-radius:50%;border:2px solid ' + (on || open ? '#c9a227' : '#b9b2a0') + ';display:flex;align-items:center;justify-content:center' }, on || open ? el('span', { style: 'width:10px;height:10px;border-radius:50%;background:#c9a227' }) : null),
+        el('span', { style: 'flex:1;display:flex;flex-direction:column;min-width:0' }, el('b', { style: 'white-space:normal' }, PAY_M[m]), el('span', { class: 'muted', style: 'font-size:12px;font-weight:400;white-space:normal;line-height:1.45' }, PAY_HINT[m])),
+        el('span', { style: 'flex:none;font-size:12.5px;font-weight:700;padding:5px 10px;border-radius:999px;' + (on ? 'background:#c9a227;color:#fff' : 'background:#f3eedf;color:#7a5a10') }, on ? '✓ 선택됨' : '선택하기 ›'));
       box.appendChild(btn);
       if (k === 'bank' && p.bankForm) {
         const pr = p.pref || {};
