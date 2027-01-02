@@ -1776,8 +1776,8 @@ function payCard(p) {
     p.deadline ? el('div', { class: 'muted', style: 'font-size:12.5px' }, '이번 회차 마감일 ' + p.deadline) : null));
   const rec = p.rec;
   if (!rec || p.choosing) {
-    box.appendChild(el('div', { style: 'font-weight:600;font-size:13.5px;margin:10px 0 2px' }, '납부 방법을 골라 주세요 👇'));
-    box.appendChild(el('div', { class: 'muted', style: 'font-size:12px;margin-bottom:6px' }, '한 번 고르면 다음 회차부터도 같은 방법으로 안내돼요. 언제든 바꿀 수 있어요. 4회 레슨이 끝날 때까지 고르지 않으면 결제선생 링크로 보내 드려요.'));
+    box.appendChild(el('div', { style: 'font-weight:600;font-size:13.5px;margin:10px 0 2px' }, '기본 등록 방법을 골라 주세요 👇'));
+    box.appendChild(el('div', { class: 'muted', style: 'font-size:12px;margin-bottom:6px' }, '처음 한 번 고르면 다음 회차부터 이 방법으로 안내해 드려요. ', el('b', {}, '그때그때 다른 방법으로 내셔도 괜찮아요'), ' — 그 방법에 맞게만 해 주시면 돼요. 4회 레슨이 끝날 때까지 고르지 않으면 결제선생 링크로 보내 드려요.'));
     PAY_PICK.forEach(k => { const m = PAY_PM[k], on = rec ? rec.method === m || (k === 'card' && /^card/.test(rec.method)) : p.pref && p.pref.method === k;
       const open = k === 'bank' && p.bankForm;
       const btn = el('button', { class: 'btn paypick', style: 'display:flex;align-items:center;gap:10px;width:100%;margin-bottom:8px;text-align:left;padding:11px 12px;border-radius:12px;border:1.5px solid ' + (on || open ? '#c9a227' : '#d8d2c0') + ';background:' + (on || open ? '#fffaea' : '#fff') + ';box-shadow:0 1px 3px rgba(0,0,0,.08);cursor:pointer',
@@ -1829,7 +1829,7 @@ function payCard(p) {
       if (S.data.kakao) acts.appendChild(el('a', { class: 'btn ghost', style: 'font-size:12.5px;opacity:.85', href: S.data.kakao, target: '_blank' }, '카카오톡으로 알리기 (선택)'));
     }
     if (rec.method === 'bank') {
-      const acc = (info.account || []).filter(Boolean);
+      const acc = (info.account || []).filter(a => a && /\d{3,}/.test(a) && !/영수증/.test(a));
       body.appendChild(el('div', { style: 'margin-top:4px;background:#f6f5f1;border-radius:8px;padding:8px 10px', 'data-notr': '1' }, acc.length ? acc.map(a => el('div', null, a)) : el('div', { class: 'muted' }, '계좌 안내는 학원에 문의해 주세요.')));
       body.appendChild(el('div', { style: 'font-size:13px;margin-top:6px;background:#fff7e0;border-radius:8px;padding:6px 10px' }, '입금하실 때 보내는 분 이름을 꼭 수강생 이름 "', el('b', { 'data-notr': '1' }, p.name), '"(으)로 해 주세요.'));
       if (cfg.bankNote && !/수강생 이름/.test(cfg.bankNote)) body.appendChild(el('div', { class: 'muted', style: 'font-size:12.5px;margin-top:4px' }, cfg.bankNote));
@@ -1853,8 +1853,9 @@ function payCard(p) {
   }
   const auto = /^방법 미선택/.test(rec.memo || '');
   if (auto) body.appendChild(el('div', { style: 'font-size:13px;margin-top:6px;background:#eef4ff;border-radius:8px;padding:6px 10px' }, '4회 레슨이 끝날 때까지 방법을 고르지 않아 결제선생 링크로 안내돼요. 다른 방법을 원하시면 "방법 바꾸기"를 눌러 주세요.'));
-  else if (p.pref || rec.method) body.appendChild(el('div', { class: 'muted', style: 'font-size:12px;margin-top:6px' }, '🔁 다음 회차에도 이 방법으로 안내해 드려요.'));
-  if (!done) acts.appendChild(el('button', { class: 'btn ghost', onclick: () => { p.choosing = true; render(); } }, '방법 바꾸기'));
+  else if (p.pref || rec.method) body.appendChild(el('div', { class: 'muted', style: 'font-size:12px;margin-top:6px' }, '🔁 기본 등록 방법이에요. 다음 회차에도 이 방법으로 안내해 드려요.'));
+  if (!done) body.appendChild(el('div', { style: 'font-size:12.5px;margin-top:6px;background:#f1f6ec;border-radius:8px;padding:6px 10px;line-height:1.55' }, el('b', {}, '다른 방법으로 내셔도 괜찮아요.'), ' 그 방법에 맞게만 해 주세요.', el('div', { class: 'muted', style: 'font-size:12px' }, '· 계좌이체: 수강생 이름으로 입금 · 카드 자율결제: 단말기 옆 칸에 이름 적기 · 서울페이/카드: "결제했어요" 누르기 · 결제선생: 학원에 링크 요청')));
+  if (!done) acts.appendChild(el('button', { class: 'btn', onclick: () => { p.choosing = true; render(); } }, '기본 방법 바꾸기'));
   if (acts.children.length) body.appendChild(acts);
   box.appendChild(body);
   return box;
