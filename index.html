@@ -2629,8 +2629,15 @@ function renderStudent() {
 }
 function studentLessons() {
   const p = el('div', { class: 'stack' });
-  const L = S.data.lessons || [];
-  if (!L.length) p.appendChild(el('div', { class: 'panel' }, el('div', { class: 'empty' }, '연결된 레슨 정보가 아직 없어요. 학원에 문의해 주세요.')));
+  const LA = S.data.lessons || [];
+  if (!LA.length) p.appendChild(el('div', { class: 'panel' }, el('div', { class: 'empty' }, '연결된 레슨 정보가 아직 없어요. 학원에 문의해 주세요.')));
+  const subKey = x => x.name + '|' + x.teacher + '|' + x.subject;
+  const multi = LA.length > 1;
+  if (multi && !LA.some(l => subKey(l) === S.lsSel)) S.lsSel = subKey(LA[0]);
+  if (multi) p.appendChild(el('div', { style: 'display:flex;gap:8px;flex-wrap:wrap' }, LA.map(l => { const on = subKey(l) === S.lsSel;
+    return el('button', { class: 'btn' + (on ? ' pri' : ''), style: 'padding:8px 14px;border-radius:999px;text-align:left;line-height:1.25', onclick: () => { S.lsSel = subKey(l); render(); } },
+      el('b', null, l.subject || '레슨'), el('div', { style: 'font-size:11.5px;opacity:.8' }, (new Set(LA.map(y => y.name)).size > 1 ? l.name + ' · ' : '') + l.teacher + ' 선생님')); })));
+  const L = multi ? LA.filter(l => subKey(l) === S.lsSel) : LA;
   L.forEach(l => {
     const dl = l.deadline ? parseD(l.deadline) : null; const left = dl ? dd(todayD(), dl) : null;
     const pm = String(l.progress || '').match(/(\d+)\s*\/\s*(\d+)/), done = pm ? +pm[1] : null, tot = pm ? +pm[2] : 4, remain = pm ? Math.max(0, tot - done) : null;
@@ -2651,7 +2658,7 @@ function studentLessons() {
   });
   const rec = el('div', { class: 'stack' }, el('div', { class: 'panel' }, el('div', { class: 'empty' }, '레슨 기록을 불러오는 중…')));
   p.appendChild(rec);
-  const draw = list => { rec.textContent = ''; list.forEach(x => rec.appendChild(lessonRecordPanel(x))); };
+  const draw = list => { rec.textContent = ''; list.filter(x => !multi || subKey(x) === S.lsSel || !LA.some(l => subKey(l) === subKey(x))).forEach(x => rec.appendChild(lessonRecordPanel(x))); };
   if (S.myLessons) draw(S.myLessons);
   else api('apiMyLessons').then(list => { S.myLessons = list; draw(list); }).catch(e => { rec.textContent = ''; rec.appendChild(el('div', { class: 'panel' }, el('div', { class: 'empty' }, e.message))); });
   return p;
