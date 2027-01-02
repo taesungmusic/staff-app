@@ -2207,13 +2207,13 @@ function viewStudentPreview() {
   } else {
     const d = S.spv.data;
     if (d.practice === undefined && !d._pracAsk) { d._pracAsk = 1; const sel = S.spv.sel; api('apiPracticeStudent', sel.name, sel.teacher).then(() => { d.practice = [{ name: sel.name, teacher: sel.teacher }]; render(); }).catch(() => { d.practice = []; }); }
-    const tabs = [['mylesson', '레슨확인서'], ['sroom', '연습실 예약']].concat((d.practice || []).length ? [['practice', '연습 기록']] : [], [['change', '레슨 변경'], ['schedule', '일정'], ['notice', '안내문'], ['guide', '이용 안내'], ['ensemble', '앙상블'], ['coupon', '쿠폰함'], ['report', '학원에 알리기']]);
+    const tabs = [['mylesson', '레슨확인서'], ['sroom', '연습실 예약']].concat((d.practice || []).length ? [['practice', '연습 기록']] : [], [['change', '레슨 변경'], ['schedule', '일정'], ['notice', '안내'], ['coupon', '쿠폰함'], ['report', '학원에 알리기']]);
     bar.appendChild(el('div', { style: 'display:flex;gap:6px;flex-wrap:wrap' }, tabs.map(([k, l]) => el('button', {
       style: 'border:0;border-radius:8px;padding:6px 10px;cursor:pointer;font-weight:600;' + (S.spv.tab === k ? 'background:#3a3935;color:#fff' : 'background:transparent;color:#ccc'),
       onclick: () => { S.spv.tab = k; S.pracMy = null; render(); } }, l))));
     const keep = { data: S.data, my: S.myLessons, pv: S.previewStu };
     S.data = d; S.myLessons = d.myLessons || []; S.previewStu = true;
-    try { body.appendChild(S.spv.tab === 'practice' ? studentPractice() : S.spv.tab === 'sroom' ? studentRoom() : S.spv.tab === 'change' ? studentChange() : S.spv.tab === 'schedule' ? studentSchedule() : S.spv.tab === 'notice' ? studentNotice() : S.spv.tab === 'guide' ? studentGuide() : S.spv.tab === 'report' ? studentReport() : S.spv.tab === 'coupon' ? studentCoupons() : S.spv.tab === 'ensemble' ? studentEnsemble() : studentLessons()); if (S.spv.tab !== 'report' && S.spv.tab !== 'change' && S.spv.tab !== 'sroom') body.appendChild(studentContact()); }
+    try { body.appendChild(S.spv.tab === 'practice' ? studentPractice() : S.spv.tab === 'sroom' ? studentRoom() : S.spv.tab === 'change' ? studentChange() : S.spv.tab === 'schedule' ? studentScheduleAll() : S.spv.tab === 'notice' ? studentInfoAll() : S.spv.tab === 'guide' ? studentGuide() : S.spv.tab === 'report' ? studentReport() : S.spv.tab === 'coupon' ? studentCoupons() : S.spv.tab === 'ensemble' ? studentEnsemble() : studentLessons()); if (S.spv.tab !== 'report' && S.spv.tab !== 'change' && S.spv.tab !== 'sroom') body.appendChild(studentContact()); }
     finally { S.data = keep.data; S.myLessons = keep.my; S.previewStu = keep.pv; }
   }
   if (narrow() && (S.spv.sel || S.spv.tab === 'apply')) return el('div', null, el('button', { class: 'btn ghost', style: 'margin-bottom:10px', onclick: () => { S.spv.sel = null; S.spv.data = null; if (S.spv.tab === 'apply') S.spv.tab = 'mylesson'; render(); toTop(); } }, '← 학생 고르기'), right);
@@ -2611,7 +2611,9 @@ function renderStudent() {
   if (S.data.practice === undefined && !S.pracAsk) { S.pracAsk = 1; api('apiPracticeMy').then(r => { S.data.practice = (r || []).map(x => ({ name: x.name, teacher: x.teacher, subject: x.subject })); S.pracMy = r; render(); }).catch(() => { S.data.practice = []; }); }
   $('rolebar').style.display = 'none';
   const bs = document.querySelector('header .brand span'); if (bs) bs.textContent = '태성실용음악학원';
-  const tabs = [['mylesson', '레슨확인서'], ['sroom', '연습실 예약']].concat((S.data.practice || []).length ? [['practice', '연습 기록']] : [], [['change', '레슨 변경'], ['schedule', '일정'], ['notice', '안내문'], ['guide', '이용 안내'], ['ensemble', '앙상블'], ['coupon', '쿠폰함'], ['report', '학원에 알리기']]);
+  const tabs = [['mylesson', '레슨확인서'], ['sroom', '연습실 예약']].concat((S.data.practice || []).length ? [['practice', '연습 기록']] : [], [['change', '레슨 변경'], ['schedule', '일정'], ['notice', '안내'], ['coupon', '쿠폰함'], ['report', '학원에 알리기']]);
+  if (S.view === 'ensemble') S.view = 'schedule';
+  if (S.view === 'guide') { S.view = 'notice'; S.infoSub = 'guide'; }
   if (!tabs.some(t => t[0] === S.view)) S.view = 'mylesson';
   if ((S.data.practice || []).length) talkSummary();
   const nav = $('nav'); nav.textContent = '';
@@ -2622,7 +2624,7 @@ function renderStudent() {
     PREVIEW ? null : el('button', { class: 'out', onclick: () => { if (confirm('로그아웃할까요?')) { signOut(); S.data = null; showLogin(); } } }, '로그아웃')));
   const m = $('main'); m.textContent = '';
   const tn = trNote(); if (tn) m.appendChild(tn);
-  m.appendChild(S.view === 'practice' ? studentPractice() : S.view === 'sroom' ? studentRoom() : S.view === 'change' ? studentChange() : S.view === 'schedule' ? studentSchedule() : S.view === 'notice' ? studentNotice() : S.view === 'guide' ? studentGuide() : S.view === 'report' ? studentReport() : S.view === 'coupon' ? studentCoupons() : S.view === 'ensemble' ? studentEnsemble() : studentLessons());
+  m.appendChild(S.view === 'practice' ? studentPractice() : S.view === 'sroom' ? studentRoom() : S.view === 'change' ? studentChange() : S.view === 'schedule' ? studentScheduleAll() : S.view === 'notice' ? studentInfoAll() : S.view === 'guide' ? studentGuide() : S.view === 'report' ? studentReport() : S.view === 'coupon' ? studentCoupons() : S.view === 'ensemble' ? studentEnsemble() : studentLessons());
   if (S.view !== 'report' && S.view !== 'change' && S.view !== 'sroom' && S.view !== 'practice') m.appendChild(studentContact());
 }
 function studentLessons() {
@@ -2723,6 +2725,22 @@ function studentGuide() {
       p.appendChild(box);
     });
   });
+  return p;
+}
+/** 일정 탭: 열린 앙상블이 있으면 맨 위에, 그 아래 학원 일정 */
+function studentScheduleAll() {
+  const p = el('div', { class: 'stack' });
+  if ((S.data.ensembles || []).length) p.appendChild(studentEnsemble());
+  p.appendChild(studentSchedule());
+  return p;
+}
+/** 안내 탭: 학원 규정(안내문) / 이용 방법(이용 안내) */
+function studentInfoAll() {
+  const sub = S.infoSub === 'guide' ? 'guide' : 'notice';
+  const p = el('div', { class: 'stack' });
+  p.appendChild(el('div', { class: 'chips', style: 'margin:0 0 4px' },
+    [['notice', '학원 규정'], ['guide', '이용 방법']].map(([k, l]) => el('button', { class: 'chip' + (sub === k ? ' on' : ''), onclick: () => { S.infoSub = k; render(); } }, l))));
+  p.appendChild(sub === 'guide' ? studentGuide() : studentNotice());
   return p;
 }
 function studentNotice() {
@@ -5875,15 +5893,15 @@ function photoEditor(key, name) {
 const LANGS = [['ko', '한국어'], ['en', 'English'], ['zh-CN', '中文'], ['ja', '日本語']];
 let LANG = (() => { try { const v = localStorage.getItem('ts_lang'); return LANGS.some(l => l[0] === v) ? v : 'ko'; } catch (e) { return 'ko'; } })();
 const LDICT = {
-  en: { '내 레슨': 'My Lessons', '레슨확인서': 'Lesson Record', '연습실 예약': 'Room Booking', '레슨 변경': 'Reschedule', '연습실': 'Practice Rooms', '일정': 'Calendar', '안내문': 'Notices', '이용 안내': 'How-to', '앙상블': 'Ensemble', '쿠폰함': 'Coupons', '학원에 알리기': 'Contact Us', '로그아웃': 'Log out', '🔔 알림': '🔔 Alerts', '🔕 알림': '🔕 Alerts',
+  en: { '내 레슨': 'My Lessons', '레슨확인서': 'Lesson Record', '연습실 예약': 'Room Booking', '레슨 변경': 'Reschedule', '연습실': 'Practice Rooms', '일정': 'Calendar', '안내문': 'Notices', '이용 안내': 'How-to', '안내': 'Info', '학원 규정': 'Rules', '이용 방법': 'How-to', '앙상블': 'Ensemble', '쿠폰함': 'Coupons', '학원에 알리기': 'Contact Us', '로그아웃': 'Log out', '🔔 알림': '🔔 Alerts', '🔕 알림': '🔕 Alerts',
     '남은 레슨': 'Lessons left', '이번 회차 진행': 'This round', '등록일': 'Start date', '마감일': 'Deadline', '최근 레슨': 'Last lesson', '학원 문의': 'Contact the academy', '학원 와이파이': 'Academy Wi‑Fi', '이름': 'Name', '비밀번호': 'Password', '복사': 'Copy',
     '신청하기': 'Submit', '예약하기': 'Book', '보내기': 'Send', '확인': 'Confirm', '닫기': 'Close', '저장': 'Save', '새로고침': 'Refresh', '카카오톡': 'KakaoTalk', '카카오톡으로 문의': 'Ask on KakaoTalk', '사용 중': 'In use', '내 예약': 'My booking', '예약 가능': 'Available', '내 레슨 기록': 'My lesson record',
     '태성실용음악학원': 'Taesung Music Academy', '태성 앱': 'Taesung App', '구글 계정으로 로그인해 주세요. 처음 오신 수강생·학부모님은 로그인한 뒤 가입 신청을 하시면 돼요.': 'Please sign in with your Google account. New students and parents can apply after signing in.' },
-  'zh-CN': { '내 레슨': '我的课程', '레슨확인서': '课程确认单', '연습실 예약': '练习室预约', '레슨 변경': '课程调整', '연습실': '练习室', '일정': '日程', '안내문': '通知', '이용 안내': '使用指南', '앙상블': '合奏', '쿠폰함': '优惠券', '학원에 알리기': '联系学院', '로그아웃': '退出登录', '🔔 알림': '🔔 通知', '🔕 알림': '🔕 通知',
+  'zh-CN': { '내 레슨': '我的课程', '레슨확인서': '课程确认单', '연습실 예약': '练习室预约', '레슨 변경': '课程调整', '연습실': '练习室', '일정': '日程', '안내문': '通知', '이용 안내': '使用指南', '안내': '指南', '학원 규정': '学院规定', '이용 방법': '使用方法', '앙상블': '合奏', '쿠폰함': '优惠券', '학원에 알리기': '联系学院', '로그아웃': '退出登录', '🔔 알림': '🔔 通知', '🔕 알림': '🔕 通知',
     '남은 레슨': '剩余课程', '이번 회차 진행': '本期进度', '등록일': '报名日', '마감일': '截止日', '최근 레슨': '最近上课', '학원 문의': '联系学院', '학원 와이파이': '学院 Wi‑Fi', '이름': '名称', '비밀번호': '密码', '복사': '复制',
     '신청하기': '提交', '예약하기': '预约', '보내기': '发送', '확인': '确认', '닫기': '关闭', '저장': '保存', '새로고침': '刷新', '카카오톡': 'KakaoTalk', '카카오톡으로 문의': '通过 KakaoTalk 咨询', '사용 중': '使用中', '내 예약': '我的预约', '예약 가능': '可预约',
     '태성실용음악학원': '泰成实用音乐学院', '태성 앱': '泰成 App', '구글 계정으로 로그인해 주세요. 처음 오신 수강생·학부모님은 로그인한 뒤 가입 신청을 하시면 돼요.': '请使用 Google 账号登录。新学员和家长登录后即可申请注册。' },
-  ja: { '내 레슨': 'マイレッスン', '레슨확인서': 'レッスン確認書', '연습실 예약': '練習室予約', '레슨 변경': 'レッスン変更', '연습실': '練習室', '일정': '予定', '안내문': 'お知らせ', '이용 안내': 'ご利用案内', '앙상블': 'アンサンブル', '쿠폰함': 'クーポン', '학원에 알리기': 'お問い合わせ', '로그아웃': 'ログアウト', '🔔 알림': '🔔 通知', '🔕 알림': '🔕 通知',
+  ja: { '내 레슨': 'マイレッスン', '레슨확인서': 'レッスン確認書', '연습실 예약': '練習室予約', '레슨 변경': 'レッスン変更', '연습실': '練習室', '일정': '予定', '안내문': 'お知らせ', '이용 안내': 'ご利用案内', '안내': '案内', '학원 규정': '学院の規定', '이용 방법': 'ご利用方法', '앙상블': 'アンサンブル', '쿠폰함': 'クーポン', '학원에 알리기': 'お問い合わせ', '로그아웃': 'ログアウト', '🔔 알림': '🔔 通知', '🔕 알림': '🔕 通知',
     '남은 레슨': '残りレッスン', '이번 회차 진행': '今回の進み具合', '등록일': '登録日', '마감일': '期限', '최근 레슨': '最近のレッスン', '학원 문의': 'お問い合わせ', '학원 와이파이': '教室の Wi‑Fi', '이름': '名前', '비밀번호': 'パスワード', '복사': 'コピー',
     '신청하기': '申し込む', '예약하기': '予約する', '보내기': '送信', '확인': '確認', '닫기': '閉じる', '저장': '保存', '새로고침': '更新', '카카오톡': 'KakaoTalk', '카카오톡으로 문의': 'KakaoTalk で問い合わせ', '사용 중': '使用中', '내 예약': '自分の予約', '예약 가능': '予約可',
     '태성실용음악학원': 'テソン実用音楽学院', '태성 앱': 'テソン アプリ', '구글 계정으로 로그인해 주세요. 처음 오신 수강생·학부모님은 로그인한 뒤 가입 신청을 하시면 돼요.': 'Google アカウントでログインしてください。初めての方はログイン後に入会申請ができます。' }
